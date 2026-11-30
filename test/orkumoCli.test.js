@@ -101,6 +101,7 @@ async function cli(argv, routes = {}, extra = {}) {
     cwd: '/home/example',
     now: NOW,
     scriptDir: extra.scriptDir ?? '/nowhere/bin',
+    ...(extra.deps || {}),
   });
   return { code, out: out.join('\n'), err: err.join('\n'), calls: api.calls };
 }
@@ -323,7 +324,7 @@ describe('commands', () => {
 
   it('send: replies to a background job', async () => {
     const { code, out, calls } = await cli(['send', 'job1', 'please', 'rebase'], {
-      'POST /agents/job1/reply': () => [200, { delivered: true, mode: 'attach' }],
+      'POST /agents/job1/reply': () => [200, { id: 'm-1', delivered: true, queued: false }],
     });
     expect(code).toBe(0);
     expect(calls[1]).toMatchObject({
@@ -331,16 +332,19 @@ describe('commands', () => {
       route: '/agents/job1/reply',
       body: { text: '[via orkumo send, sender unknown]\n\nplease rebase' },
     });
-    expect(out).toBe('Sent to job1 (fix login).');
+    expect(out).toBe('Sent to job1 (fix login) (m-1).');
   });
 
   it('send: says "queued" when the job is mid-turn', async () => {
     const { code, out } = await cli(['send', 'job1', 'later'], {
-      'POST /agents/job1/reply': () => [200, { delivered: false, queued: true, mode: 'attach' }],
+      'POST /agents/job1/reply': () => [
+        200,
+        { id: 'm-1', delivered: false, queued: true, position: 2 },
+      ],
     });
     expect(code).toBe(0);
     expect(out).toBe(
-      'Queued for job1 (fix login): it is mid-turn and reads the message when the turn ends.'
+      'Queued for job1 (fix login) at position 2 (m-1): Orkumo delivers it once the agent has finished its current turn and the messages before it.'
     );
   });
 
@@ -807,6 +811,215 @@ describe('commands', () => {
 
   it('help: prints usage', async () => {
     expect((await cli(['help'])).out).toMatch(/orkumo agents/);
+  });
+});
+
+describe('delivery queue (orkumo send / orkumo queue)', () => {
+  const queued = (over = {}) => ({
+    id: 'm-1',
+    delivered: false,
+    queued: true,
+    position: 2,
+    ...over,
+  });
+
+  it('send: marks the message as from the CLI and names the sender', async () => {
+    const { code, out, calls } = await cli(
+      ['send', 'job1', 'please', 'rebase'],
+      {
+        'POST /agents/job1/reply': () => [200, { id: 'm-1', delivered: true, queued: false }],
+      },
+      { env: { ORKUMO_AGENT_ID: 'orch-9' } }
+    );
+    expect(code).toBe(0);
+    expect(calls[1].body).toMatchObject({
+      source: 'cli',
+      from: 'orch-9',
+      text: '[from agent orch-9 via orkumo send]\n\nplease rebase',
+    });
+    expect(out).toBe('Sent to job1 (fix login) (m-1).');
+  });
+
+  it('send: no sender id, no "from" in the body', async () => {
+    const { calls } = await cli(['send', 'job1', 'hi'], {
+      'POST /agents/job1/reply': () => [200, { id: 'm-1', delivered: true, queued: false }],
+    });
+    expect(calls[1].body.source).toBe('cli');
+    expect(calls[1].body).not.toHaveProperty('from');
+  });
+
+  it('send --answer: answers the dialog of the agent', async () => {
+    const { code, calls } = await cli(['send', '--answer', 'job1', 'yes'], {
+      'POST /agents/job1/reply': () => [200, { id: 'm-1', delivered: true, queued: false }],
+    });
+    expect(code).toBe(0);
+    expect(calls[1].body.source).toBe('answer');
+  });
+
+  it('send: a held message names its position and its id', async () => {
+    const { code, out } = await cli(['send', 'job1', 'later'], {
+      'POST /agents/job1/reply': () => [200, queued()],
+    });
+    expect(code).toBe(0);
+    expect(out).toBe(
+      'Queued for job1 (fix login) at position 2 (m-1): Orkumo delivers it once the agent has finished its current turn and the messages before it.'
+    );
+  });
+
+  it('send: an agent that waits for a dialog asks for --answer', async () => {
+    const { code, out } = await cli(['send', 'job1', 'later'], {
+      'POST /agents/job1/reply': () => [200, queued({ blocked: 'dialog' })],
+    });
+    expect(code).toBe(0);
+    expect(out).toContain('job1 (fix login) is waiting on a dialog; answer it with --answer.');
+  });
+
+  it('send --json: prints the answer of the server', async () => {
+    const { code, out } = await cli(['send', '--json', 'job1', 'later'], {
+      'POST /agents/job1/reply': () => [200, queued()],
+    });
+    expect(code).toBe(0);
+    expect(JSON.parse(out)).toEqual({ id: 'm-1', delivered: false, queued: true, position: 2 });
+  });
+
+  it('send --wait: waits until the queue delivered the message', async () => {
+    const { code, out, calls } = await cli(
+      ['send', '--wait', 'job1', 'later'],
+      {
+        'POST /agents/job1/reply': () => [200, queued()],
+        'GET /agents/delivery-queue/m-1': () => [
+          200,
+          { state: 'delivered', deliveredAt: '2026-11-13T12:00:05.000Z' },
+        ],
+      },
+      { deps: { waitInterval: 1 } }
+    );
+    expect(code).toBe(0);
+    expect(out).toBe('Delivered to job1 (fix login) 2026-11-13T12:00:05.000Z');
+    expect(calls.filter((c) => c.route === '/agents/delivery-queue/m-1').length).toBe(1);
+  });
+
+  it('send --wait: a dropped message exits 1 with its reason', async () => {
+    const { code, err } = await cli(
+      ['send', '--wait', 'job1', 'later'],
+      {
+        'POST /agents/job1/reply': () => [200, queued()],
+        'GET /agents/delivery-queue/m-1': () => [
+          200,
+          { state: 'dropped', reason: 'agent not running' },
+        ],
+      },
+      { deps: { waitInterval: 1 } }
+    );
+    expect(code).toBe(1);
+    expect(err).toMatch(/agent not running/);
+  });
+
+  it('send --wait: the timeout exits 2 and names the position', async () => {
+    let clock = 0;
+    const { code, err } = await cli(
+      ['send', '--wait', '--timeout', '1', 'job1', 'later'],
+      {
+        'POST /agents/job1/reply': () => [200, queued()],
+        'GET /agents/delivery-queue/m-1': () => [200, { state: 'held', position: 2 }],
+      },
+      { deps: { waitInterval: 1, clock: () => (clock += 2000) } }
+    );
+    expect(code).toBe(2);
+    expect(err).toMatch(/still queued at position 2/);
+  });
+
+  it('send --wait: a waiting dialog is named on the timeout', async () => {
+    let clock = 0;
+    const { code, err } = await cli(
+      ['send', '--wait', '--timeout', '1', 'job1', 'later'],
+      {
+        'POST /agents/job1/reply': () => [200, queued()],
+        'GET /agents/delivery-queue/m-1': () => [200, { state: 'held', blocked: 'dialog' }],
+      },
+      { deps: { waitInterval: 1, clock: () => (clock += 2000) } }
+    );
+    expect(code).toBe(2);
+    expect(err).toMatch(/waiting on a dialog; answer it with --answer/);
+  });
+
+  it('send --wait: --timeout takes seconds', async () => {
+    const { code, err } = await cli(['send', '--wait', '--timeout', 'x', 'job1', 'later'], {
+      'POST /agents/job1/reply': () => [200, queued()],
+    });
+    expect(code).toBe(2);
+    expect(err).toMatch(/--timeout takes a number of seconds/);
+  });
+
+  it('queue: lists the held messages of every agent and the history', async () => {
+    const { code, out } = await cli(['queue'], {
+      'GET /agents/delivery-queue': () => [
+        200,
+        {
+          targets: [
+            {
+              key: 'pane:work-1',
+              blocked: 'dialog',
+              entries: [
+                {
+                  id: 'm-1',
+                  text: '[from agent job1 via orkumo send]\n\nPlease rebase',
+                  source: 'cli',
+                  from: 'job1',
+                  createdAt: '2026-11-13T11:58:00.000Z',
+                  position: 2,
+                },
+              ],
+            },
+          ],
+          history: [
+            {
+              id: 'm-0',
+              key: 'job:job1',
+              text: 'done',
+              createdAt: '2026-11-13T11:00:00.000Z',
+              deliveredAt: '2026-11-13T11:00:05.000Z',
+            },
+          ],
+        },
+      ],
+    });
+    expect(code).toBe(0);
+    expect(out).toContain('interactive-77 (tty)  blocked: dialog');
+    expect(out).toContain('#2  2m ago  from job1  Please rebase');
+    expect(out).toContain('History:');
+    expect(out).toContain('delivered  2026-11-13T11:00:05.000Z  job1 (fix login)  done');
+  });
+
+  it('queue: an empty queue says so', async () => {
+    const { code, out } = await cli(['queue'], {
+      'GET /agents/delivery-queue': () => [200, { targets: [], history: [] }],
+    });
+    expect(code).toBe(0);
+    expect(out).toBe('No held messages.');
+  });
+
+  it('queue <agent>: asks the server only for that target', async () => {
+    const { code, calls } = await cli(['queue', 'interactive-77'], {
+      'GET /agents/delivery-queue': () => [200, { targets: [], history: [] }],
+    });
+    expect(code).toBe(0);
+    expect(calls.map((c) => c.route)).toContain('/agents/delivery-queue?target=pane%3Awork-1');
+  });
+
+  it('queue <agent>: a job agent filters by its job id', async () => {
+    const { calls } = await cli(['queue', 'job1'], {
+      'GET /agents/delivery-queue': () => [200, { targets: [], history: [] }],
+    });
+    expect(calls.map((c) => c.route)).toContain('/agents/delivery-queue?target=job%3Ajob1');
+  });
+
+  it('queue --json: prints the answer of the server', async () => {
+    const { code, out } = await cli(['queue', '--json'], {
+      'GET /agents/delivery-queue': () => [200, { targets: [], history: [] }],
+    });
+    expect(code).toBe(0);
+    expect(JSON.parse(out)).toEqual({ targets: [], history: [] });
   });
 });
 

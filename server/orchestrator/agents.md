@@ -40,7 +40,8 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `orkumo agents [--all] [--json]`                                                                   | Agents with state, project, branch, waiting-for, PRs, last answer      |
 | `orkumo show <id> [--last N]`                                                                      | Recent transcript turns of one agent                                   |
-| `orkumo send <id> <message>`                                                                       | Message a running agent (background job or Orkumo pane)                |
+| `orkumo send <id> <message>`                                                                       | Message a running agent; held until its turn ends                      |
+| `orkumo queue [id]`                                                                                | Held messages of the agents and what was delivered                     |
 | `orkumo start --project <path\|name> [--harness claude\|omp] [--name n] [--orchestrator] <prompt>` | Start a new agent; `--orchestrator`: with Remote Control (Claude app)  |
 | `orkumo thread open "<title>"`                                                                     | Open a thread in your chat for a topic without an agent                |
 | `orkumo thread list` / `messages [<id>\|main]`                                                     | Your chat's threads with entry counts; entry keys of one or main       |
