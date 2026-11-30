@@ -46,7 +46,7 @@ new one instead.
 
 Every message starts with `[from agent <id> "<name>" via orkumo send]` (sender from
 `ORKUMO_AGENT_ID`, else the calling Claude Code or omp session), so the receiver knows it is not
-from Hape. Don't write your own sender line.
+from {{OWNER}}. Don't write your own sender line.
 
 ## start
 
@@ -58,7 +58,7 @@ orkumo start --project <path|name> [--harness claude|omp] [--name <name>] [--orc
 prefix is enough). Default harness: Orkumo's default. Claude Code starts as a background session
 (`claude --bg`, `--name` names it); Oh My Pi starts in an Orkumo pane in the project and shows up in
 the rail (it names its session itself). `--orchestrator` (Claude Code only) starts it with Remote
-Control, so Hape reaches it from the Claude app; name it `<topic>-orchestrator`. Workers run
+Control, so {{OWNER}} reaches it from the Claude app; name it `<topic>-orchestrator`. Workers run
 without. The prompt is the agent's whole briefing: goal, context, acceptance criteria, what to
 report.
 
@@ -83,15 +83,15 @@ opens one named after the agent; its messages and your answers to them land ther
 
 Names: Orkumo names threads after their project (linked agent, status task, or the project your
 answer names). On your first answer in a new thread without a project name: name it after the
-project with `orkumo thread rename <id> "<Project · Topic>"` (≤ 4 words). A thread Hape renamed
+project with `orkumo thread rename <id> "<Project · Topic>"` (≤ 4 words). A thread {{OWNER}} renamed
 keeps his name; rename refuses it.
 
 Tidy-up: on "räum die Unterhaltung auf" / "tidy up the conversation", run `orkumo thread list`
 and `orkumo thread messages main`, group threads and main-chat entries by project, agent or topic,
 `merge` duplicate threads, `move` scattered entries (keys from `messages`) into their thread,
-`rename` each thread to its project, so each group ends with exactly one thread. Then send Hape a
+`rename` each thread to its project, so each group ends with exactly one thread. Then send {{OWNER}} a
 short list "Thread → Inhalt". This only stores an assignment layer over your transcript, which
-stays untouched; the chat regroups live; `orkumo thread undo` (or Hape's "Undo tidy-up") takes
+stays untouched; the chat regroups live; `orkumo thread undo` (or {{OWNER}}'s "Undo tidy-up") takes
 back one step at a time. Thread ids: full id or a unique prefix.
 
 ## report
@@ -101,7 +101,7 @@ orkumo report -             # status report as JSON on stdin
 orkumo report <file>
 ```
 
-Sends your full current state (projects, tasks, inbox for Hape) to Orkumo's Status view; rules in
+Sends your full current state (projects, tasks, inbox for {{OWNER}}) to Orkumo's Status view; rules in
 AGENTS.md under "Status report". Schema and example: `report.schema.json` and
 `report.example.json` next to the CLI (`{{CLI}}`). An invalid report exits non-zero and lists every
 error; nothing is stored. Answers come back as messages starting with `[Status answer]`,
@@ -126,6 +126,29 @@ orkumo stop <id>
 ```
 
 Stops a background job, an Oh My Pi session or the agent of an Orkumo pane.
+
+Workers are yours to stop. **An orchestrator is not**: `orkumo stop <orchestrator>` is refused
+("agents may not stop it", exit 1), as are deleting or respawning one; only {{OWNER}} stops it, in the
+Orkumo UI. You may stop yourself. Never stop or start an orchestrator to reset it: a session is
+reset with the **Handoff + Reset** button in its pane ({{OWNER}} clicks it); it keeps its role, threads
+and status report. A role has one live holder: starting a second session for a held role is
+refused (409): use the session that holds it.
+
+## handoff-reset
+
+```
+orkumo handoff-reset [--pane <id>] [--auto] [--session <id>] [--json]
+```
+
+Starts Handoff + Reset in a pane: the agent writes a handoff file, the pane is reset (`/clear`,
+omp `/new`) and the new session continues from the file. The pane is `--pane`, else the pane of
+this session (`ORKUMO_PANE_ID`), else the background job of this session (`CLAUDE_JOB_DIR`).
+`--auto` says the compaction threshold fired: the job then waits for the running turn to end.
+`--session <id>` names the session of the caller: the server refuses the start when that is not
+the session running in the pane (a child session that inherits the pane id must not reset the
+pane of its parent). Exit 0 started, 3 a job is already running, 2 the pane cannot be reset,
+1 Orkumo is unreachable or the automatic handoff of this pane is cooling down.
+Use it when a session is too full to continue; {{OWNER}} clicks the same thing in the UI.
 
 ## projects
 
