@@ -370,17 +370,21 @@ export function answerTarget(session) {
 }
 
 /**
- * Types `text` into the orchestrator over `route` (answerTarget); null when delivered, else the
- * refusal as `{ status, error }`
+ * Delivers `text` to the orchestrator over `route` (answerTarget) through the delivery queue:
+ * both branches use the same `submit(target, text, { source: 'answer' })`, so a busy orchestrator
+ * holds the message instead of typing it into the running turn.
+ *
+ * Returns the queue's answer (`{ id, delivered, queued, position? }`), or the refusal as
+ * `{ status, error }` when the orchestrator cannot be reached (its pane is not running).
  */
-export async function deliverText(route, text, { typeIntoPanePty, replySession }) {
-  if (route.via === 'pane') {
-    if (!typeIntoPanePty(route.paneId, text))
-      return { status: 409, error: 'The orchestrator pane is not running' };
-  } else {
-    await replySession(route.id, text, { mode: 'auto' });
+export async function deliverText(route, text, { submit }) {
+  try {
+    return await submit(route, text, { source: 'answer' });
+  } catch (error) {
+    // a refusal the route knows (the orchestrator's pane is not running)
+    if (error?.status) return { status: error.status, error: error.message };
+    throw error;
   }
-  return null;
 }
 
 /** Attachments of an instruction lie in the upload routes' dirs (`agent-images`, `agent-files`) */

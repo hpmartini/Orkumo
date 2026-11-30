@@ -19,6 +19,7 @@ import {
   instructText,
   attachmentsAllowed,
   deliverText,
+  httpError,
 } from '../server/services/orchestratorReports.js';
 import example from '../server/orchestrator/report.example.json';
 
@@ -527,21 +528,27 @@ describe('instructions (AC-15)', () => {
     expect(attachmentsAllowed([], dirs)).toBe(true);
   });
 
-  it('are typed into the pane or sent as a reply, else refused', async () => {
-    const typed = [];
+  it('go through the queue as an answer, else refused', async () => {
+    const sent = [];
     const deps = {
-      typeIntoPanePty: (paneId, text) => typed.push([paneId, text]) > 0 && paneId === 'p1',
-      replySession: async (id, text, opts) => typed.push([id, text, opts]),
+      submit: async (target, text, options) => {
+        sent.push([target, text, options]);
+        if (target.paneId === 'gone') throw httpError(409, 'The orchestrator pane is not running');
+        return { id: 'm1', delivered: true, queued: false };
+      },
     };
-    expect(await deliverText({ via: 'pane', paneId: 'p1' }, 'hi', deps)).toBeNull();
-    expect(await deliverText({ via: 'reply', id: 'job' }, 'hi', deps)).toBeNull();
+    const answered = { id: 'm1', delivered: true, queued: false };
+    expect(await deliverText({ via: 'pane', paneId: 'p1' }, 'hi', deps)).toEqual(answered);
+    expect(await deliverText({ via: 'reply', id: 'job' }, 'hi', deps)).toEqual(answered);
     expect(await deliverText({ via: 'pane', paneId: 'gone' }, 'hi', deps)).toEqual({
       status: 409,
       error: 'The orchestrator pane is not running',
     });
-    expect(typed.slice(0, 2)).toEqual([
-      ['p1', 'hi'],
-      ['job', 'hi', { mode: 'auto' }],
+    // both branches use the same submission, as the answer of an orchestrator
+    expect(sent).toEqual([
+      [{ via: 'pane', paneId: 'p1' }, 'hi', { source: 'answer' }],
+      [{ via: 'reply', id: 'job' }, 'hi', { source: 'answer' }],
+      [{ via: 'pane', paneId: 'gone' }, 'hi', { source: 'answer' }],
     ]);
   });
 });

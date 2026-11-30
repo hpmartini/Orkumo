@@ -40,6 +40,8 @@ import {
 } from './services/ptyService.js';
 import { startQuickAgent } from './services/quickAgent.js';
 import { listOmpSessions } from './services/ompSessions.js';
+import { createDeliveryQueue, TargetNotConnectedError } from './services/deliveryQueue.js';
+import { createDeliveryProbe } from './services/deliveryProbe.js';
 import {
   createHandoffReset,
   createPaneLookup,
@@ -1475,6 +1477,11 @@ const agentDispatchSchema = z.object({
     .regex(/^[\w.:-]{1,200}$/)
     .optional(),
 });
+// Who sent a message and where it came from: the delivery queue keeps both with the message
+const messageSenderSchema = {
+  from: z.string().max(200).optional(),
+  source: z.enum(['cli', 'ui', 'answer']).optional(),
+};
 const agentReplySchema = z.object({
   // typed into the agent like a pane message: no control characters besides tab / newline (an ESC or
   // Ctrl-D would end the paste and act as keys)
@@ -1485,6 +1492,7 @@ const agentReplySchema = z.object({
     // eslint-disable-next-line no-control-regex
     .refine((t) => !/[\x00-\x08\x0b-\x1f\x7f]/.test(t), 'Text must not contain control characters'),
   mode: z.enum(['auto', 'attach', 'resume']).optional(),
+  ...messageSenderSchema,
 });
 const agentRemoveSchema = z.object({
   discardUnpushed: z.string().max(200).optional().nullable(),
@@ -1501,6 +1509,75 @@ function sendAgentError(res, error) {
   const status = error?.status || 500;
   res.status(status).json({ ...error?.details, error: error?.message || 'Agent operation failed' });
 }
+
+// ---------------------------------------------------------------------------
+// Delivery queue: one FIFO per agent target (a pane or a background job). A message goes out
+// when the target runs no turn and waits for nothing, so the harness reads one message per turn
+// instead of a block of text (briefings/2026-11-30-einzelzustellung.md).
+// ---------------------------------------------------------------------------
+const deliveryQueue = createDeliveryQueue({
+  file: path.join(getDataPath(), 'delivery-queue.json'),
+  probe: createDeliveryProbe({
+    listRows: () => agentService.currentSessions(),
+    ptySessions: getAllPtySessions,
+  }),
+  deliver: async (target, text) => {
+    if (target.via === 'pane') {
+      // A pane whose terminal is gone (a server restart before the holder came back) is no
+      // error: the queue keeps the message and waits for the pane (Fix B).
+      if (!typeIntoPanePty(target.paneId, text)) throw new TargetNotConnectedError();
+      return;
+    }
+    await agentService.replySession(target.id, text, { mode: 'attach' });
+  },
+  onChange: () => agentService.triggerRefresh(),
+});
+
+/** Does the pane run an agent terminal? (the pane's PTY, not the row of a session) */
+const paneHasPty = (paneId) => getAllPtySessions().some((s) => paneIdOf(s.id) === paneId);
+
+/** A background job with a live process: its messages go through the delivery queue */
+async function isLiveJob(id) {
+  const sessions = await agentService.currentSessions().catch(() => []);
+  return sessions.some((row) => row.kind === 'background' && row.id === id && !!row.pid);
+}
+
+/**
+ * The messages the delivery queue holds for an agent row: a background job by its id, a pane by
+ * its pane id. A row that waits for nothing keeps its shape (no `held` field).
+ */
+function withHeldMessages(sessions) {
+  const held = deliveryQueue.held();
+  if (held.length === 0) return sessions;
+  const byKey = new Map(held.map((entry) => [entry.key, entry.entries]));
+  return sessions.map((row) => {
+    const key =
+      row.kind === 'background' ? `job:${row.id}` : row.paneId ? `pane:${row.paneId}` : null;
+    const entries = key ? byKey.get(key) : null;
+    return entries ? { ...row, held: entries } : row;
+  });
+}
+
+/**
+ * GET /api/agents/delivery-queue - the messages that wait for an agent and the history of the
+ * last deliveries. `?target=pane:<paneId>|job:<id>` narrows both lists to one target.
+ */
+app.get('/api/agents/delivery-queue', (req, res) => {
+  const target = typeof req.query.target === 'string' ? req.query.target.trim() : '';
+  res.json({
+    targets: deliveryQueue.held(target || undefined),
+    history: deliveryQueue.history(target || undefined),
+  });
+});
+
+/** The state of one message: held (with its position), delivered or dropped */
+app.get(
+  '/api/agents/delivery-queue/:id',
+  validateParams(z.string().min(1).max(200)),
+  (req, res) => {
+    res.json(deliveryQueue.status(req.params.id));
+  }
+);
 
 /**
  * Scope directory for listing/discovery. An explicit ?cwd= must lie inside the configured
@@ -1547,7 +1624,7 @@ app.get('/api/agents', async (req, res) => {
       agentService.readClaudeUserSettings(),
     ]);
     res.json({
-      sessions,
+      sessions: withHeldMessages(sessions),
       daemon,
       userSettings,
       cli: { installed: true, path: cliPath },
@@ -1590,7 +1667,7 @@ app.get('/api/agents/stream', (req, res) => {
       // client gone
     }
   };
-  const onSessions = (sessions) => send('sessions', sessions);
+  const onSessions = (sessions) => send('sessions', withHeldMessages(sessions));
   const onNotify = (notification) => send('notify', notification);
   const onError = (error) => send('agent-error', error);
   const onSettings = () => send('settings', {});
@@ -2130,11 +2207,18 @@ app.post(
         (await refuseEnding(req, res, { ref: req.params.id }))
       )
         return;
-      res.json(
-        await agentService.replySession(req.params.id, req.body.text, {
-          mode: req.body.mode || 'auto',
-        })
-      );
+      const mode = req.body.mode || 'auto';
+      // A running job gets its messages one per turn: the queue holds them until its turn ends
+      if (mode !== 'resume' && (await isLiveJob(req.params.id))) {
+        res.json(
+          await deliveryQueue.submit({ via: 'job', id: req.params.id }, req.body.text, {
+            source: req.body.source ?? 'ui',
+            from: req.body.from ?? null,
+          })
+        );
+        return;
+      }
+      res.json(await agentService.replySession(req.params.id, req.body.text, { mode }));
     } catch (error) {
       sendAgentError(res, error);
     }
@@ -2220,7 +2304,7 @@ app.post(
   agentLimiter,
   sameSiteOnly,
   validateParams(z.string().regex(/^[\w.:-]{1,200}$/)),
-  validate(z.object({ text: typedTextSchema(100000) })),
+  validate(z.object({ text: typedTextSchema(100000), ...messageSenderSchema })),
   async (req, res) => {
     // `/exit` or a `!` shell line ends the agent like a stop does
     if (
@@ -2228,9 +2312,16 @@ app.post(
       (await refuseEnding(req, res, { paneId: req.params.paneId }))
     )
       return;
-    if (!typeIntoPanePty(req.params.paneId, req.body.text))
+    // 404 only when the pane has no agent terminal at all: a pane whose agent is busy keeps the
+    // message in the queue until its turn ends
+    if (!paneHasPty(req.params.paneId))
       return res.status(404).json({ error: 'No agent runs in this pane' });
-    res.json({ delivered: true });
+    res.json(
+      await deliveryQueue.submit({ via: 'pane', paneId: req.params.paneId }, req.body.text, {
+        source: req.body.source ?? 'ui',
+        from: req.body.from ?? null,
+      })
+    );
   }
 );
 
@@ -2670,8 +2761,20 @@ app.get('/api/orchestrator/reports', async (req, res) => {
 });
 
 /**
+ * The delivery of an answer to an orchestrator: the queue types it in when the orchestrator is
+ * idle and holds it while it works. A pane that is not there cannot be reached at all (the
+ * answer would wait for a pane that may never come back).
+ */
+const submitToOrchestrator = async (target, text, options) => {
+  if (target.via === 'pane' && !paneHasPty(target.paneId))
+    throw orchestratorReports.httpError(409, 'The orchestrator pane is not running');
+  return deliveryQueue.submit(target, text, options);
+};
+
+/**
  * Types `text` into orchestrator `id` the way `orkumo send` does (answers and instructions);
- * null when delivered, else the refusal as `{ status, error }`
+ * the queue's answer (`{ id, delivered, queued, position? }`), else the refusal as
+ * `{ status, error }`
  */
 async function deliverToOrchestrator(id, state, text, max) {
   const session = orchestratorReports.orchestratorSessionOf(
@@ -2686,10 +2789,7 @@ async function deliverToOrchestrator(id, state, text, max) {
   // Titles and labels come from the report: the typed text must not carry control characters
   const typed = typedTextSchema(max).safeParse(text);
   if (!typed.success) return { status: 400, error: typed.error.issues[0].message };
-  return orchestratorReports.deliverText(route, typed.data, {
-    typeIntoPanePty,
-    replySession: agentService.replySession,
-  });
+  return orchestratorReports.deliverText(route, typed.data, { submit: submitToOrchestrator });
 }
 
 /** An answer from the Status view, typed into the orchestrator like `orkumo send` does (AC-4) */
@@ -2714,21 +2814,21 @@ app.post(
     const option = entry.options?.find((o) => o.id === req.body.option);
     if (req.body.option && !option) return res.status(400).json({ error: 'Unknown option' });
     try {
-      const refused = await deliverToOrchestrator(
+      const outcome = await deliverToOrchestrator(
         req.params.id,
         state,
         orchestratorReports.answerText(entry, option, req.body.text),
         8000
       );
-      if (refused) return res.status(refused.status).json({ error: refused.error });
+      if (outcome.status) return res.status(outcome.status).json({ error: outcome.error });
       const answer = { option: option?.id ?? null, text: req.body.text ?? null };
       try {
         const saved = reportStore.answer(req.params.id, entry.id, answer);
-        res.json({ delivered: true, answer: saved.answers[entry.id] });
+        res.json({ ...outcome, answer: saved.answers[entry.id] });
       } catch (error) {
         // A report that came in meanwhile already closed the entry: the message still went out
         if (error.status !== 404) throw error;
-        res.json({ delivered: true, answer });
+        res.json({ ...outcome, answer });
       }
     } catch (error) {
       sendAgentError(res, error);
@@ -2789,14 +2889,14 @@ app.post(
       if (!session) return res.status(409).json({ error: 'The orchestrator is not running' });
       const thread = threadStore.create(orchestrator.threadOwnerKey(session), bound);
       // the tag, the header (title, refs), 8000 characters of text and ten attachment lines
-      const refused = await deliverToOrchestrator(
+      const outcome = await deliverToOrchestrator(
         req.params.id,
         state,
         orchestratorThreads.threadText(thread, text),
         100000
       );
-      if (refused) return res.status(refused.status).json({ error: refused.error });
-      res.status(201).json({ delivered: true, thread: thread.id });
+      if (outcome.status) return res.status(outcome.status).json({ error: outcome.error });
+      res.status(201).json({ ...outcome, thread: thread.id });
     } catch (error) {
       sendAgentError(res, error);
     }
@@ -4719,6 +4819,9 @@ async function startServer() {
   const modules = await moduleHost.load(getModulesDir());
   // Agents that outlived the previous server: back before a pane can ask for them
   if (!isRunningInDocker) await restoreHeldPtys();
+  // The delivery queue pumps the messages that waited for an agent: only now, after the held
+  // PTYs are back, so a pane is not read as "gone" while its terminal is still being restored
+  deliveryQueue.start();
   // Orchestrator workspace (AGENTS.md, settings, skills, `orkumo` CLI): refreshed every start
   try {
     const { dir, changed } = ensureOrchestratorWorkspace();
@@ -4772,6 +4875,9 @@ async function startServer() {
 // Cleanup function for graceful shutdown
 function cleanup() {
   console.log('\n[Server] Shutting down gracefully...');
+
+  // The delivery queue stops pumping; the messages it holds stay on disk
+  deliveryQueue.stop();
 
   // Kill code-server if we started it
   if (codeServerProcess) {
