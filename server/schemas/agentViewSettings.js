@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const optionalShortString = z.string().max(200).optional().nullable();
 
 /** Owner name written into the orchestrator templates: plain words only (it lands in Markdown) */
-export const OWNER_NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,59}$/u;
+export const OWNER_NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .'-]{0,59}$/u;
 export const DEFAULT_OWNER_NAME = 'the owner';
 
 /** PUT /api/settings/agent-view body; strict, so every new preference must be listed here */

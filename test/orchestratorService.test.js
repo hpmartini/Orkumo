@@ -249,6 +249,10 @@ describe('orchestratorBriefing', () => {
     const text = orchestratorBriefing('/data/orchestrator');
     expect(text).toContain('/data/orchestrator/AGENTS.md');
     expect(text).toContain('"/data/orchestrator-bin/orkumo" agents');
+    expect(text).toContain('give the owner a short status');
+    expect(orchestratorBriefing('/data/orchestrator', 'Hape')).toContain(
+      'give Hape a short status'
+    );
   });
 });
 

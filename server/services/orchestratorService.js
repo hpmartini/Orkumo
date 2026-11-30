@@ -128,10 +128,7 @@ export function ensureOrchestratorWorkspace({
 }) {
   const cli = orchestratorCli(dir);
   const binDir = orchestratorBinDir(dir);
-  const owner =
-    typeof ownerName === 'string' && OWNER_NAME_PATTERN.test(ownerName.trim())
-      ? ownerName.trim()
-      : DEFAULT_OWNER_NAME;
+  const owner = ownerFor(ownerName);
   const template = (name) => fs.readFileSync(path.join(templates, name), 'utf8');
   // {{Owner}} starts a sentence, {{OWNER}} does not
   const fill = (text) =>
@@ -140,7 +137,7 @@ export function ensureOrchestratorWorkspace({
       .replaceAll('{{CLI}}', cli)
       .replaceAll('{{BIN}}', binDir)
       .replaceAll('{{API_URL}}', apiUrl)
-      .replaceAll('{{Owner}}', owner[0].toUpperCase() + owner.slice(1))
+      .replaceAll('{{Owner}}', capitalized(owner))
       .replaceAll('{{OWNER}}', owner);
   const changed = [];
   const write = (rel, content, mode = RO) => {
@@ -196,14 +193,21 @@ export function ensureOrchestratorWorkspace({
 const RO = 0o444;
 const shellQuote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
+/** Owner the generated texts name: the setting when it is plain words, else "the owner" */
+export const ownerFor = (name) =>
+  typeof name === 'string' && OWNER_NAME_PATTERN.test(name.trim())
+    ? name.trim()
+    : DEFAULT_OWNER_NAME;
+const capitalized = (s) => s[0].toUpperCase() + s.slice(1);
+
 /** Typed into / replied to a session that was just marked as orchestrator */
-export function orchestratorBriefing(dir = orchestratorDir()) {
+export function orchestratorBriefing(dir = orchestratorDir(), ownerName) {
   const cli = orchestratorCli(dir);
   return (
     `You are now an Orkumo orchestrator. Read ${path.join(dir, 'AGENTS.md')} and follow it from now on: ` +
     `coordinate the agents running in Orkumo, never execute work yourself, never spawn sub-agents; ` +
     `hand out work only with the orkumo CLI ("${cli}" help). ` +
-    `Start with "${cli}" agents and give Hape a short status in German.`
+    `Start with "${cli}" agents and give ${ownerFor(ownerName)} a short status in German.`
   );
 }
 
@@ -253,8 +257,8 @@ export const sessionRole = (session, roles = {}) =>
   [session.id, session.sessionId, session.paneId].map((k) => k && roles[k]).find(Boolean) ?? null;
 
 /** First message of a new orchestrator started in the workspace (AGENTS.md is loaded already) */
-export const ORCHESTRATOR_START_PROMPT =
-  'Survey the agents running in Orkumo (orkumo agents) and give Hape a short status in German, then wait for his instructions.';
+export const orchestratorStartPrompt = (ownerName) =>
+  `Survey the agents running in Orkumo (orkumo agents) and give ${ownerFor(ownerName)} a short status in German, then wait for his instructions.`;
 
 /** A marked session: by row id, transcript uuid or pane id (ids change when a pane resumes) */
 export function isOrchestratorSession(session, ids) {
@@ -499,7 +503,7 @@ export const ORCHESTRATOR_PANE_PREFIX = 'orch-';
  * Only the UI (Hape) can end an orchestrator, and the orchestrator itself (`caller.paneId` is the
  * pane it runs in, sent by the CLI as X-Orkumo-Pane). Workers and finished sessions are free.
  * @param {{ session: object|null, paneId?: string|null, caller: { ui: boolean, paneId?: string|null },
- *   settings: { orchestrators?: string[] } }} opts - `paneId`: the pane a pane route names
+ *   settings: { orchestrators?: string[], ownerName?: string } }} opts - `paneId`: the pane a pane route names
  */
 export function stopRefusal({ session, paneId = session?.paneId, caller, settings }) {
   if (caller.ui || (session && isFinished(session))) return null;
@@ -509,7 +513,7 @@ export function stopRefusal({ session, paneId = session?.paneId, caller, setting
   const name = session?.name || session?.id || paneId;
   return {
     status: 403,
-    error: `${name} is an orchestrator; agents may not stop it. Only Hape can, in the Orkumo UI.`,
+    error: `${name} is an orchestrator; agents may not stop it. Only ${ownerFor(settings.ownerName)} can, in the Orkumo UI.`,
   };
 }
 

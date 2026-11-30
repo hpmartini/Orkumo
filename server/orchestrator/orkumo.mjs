@@ -821,8 +821,7 @@ export async function run(argv, deps = {}) {
         } catch (error) {
           // 409 = a job is already running, 400/404 = the pane cannot be reset: own exit codes
           if (error instanceof CliError && error.status) {
-            const code =
-              error.status === 409 ? 3 : error.status === 400 || error.status === 404 ? 2 : 1;
+            const code = error.status === 409 ? 3 : error.status === 400 || error.status === 404 ? 2 : 1;
             throw new CliError(error.message, code);
           }
           throw error;
