@@ -2301,7 +2301,10 @@ app.delete(
 // (server/services/orchestratorService.js; workspace <data>/orchestrator, set up at start)
 // ---------------------------------------------------------------------------
 const ensureOrchestratorWorkspace = () =>
-  orchestrator.ensureOrchestratorWorkspace({ apiUrl: `http://127.0.0.1:${PORT}/api` });
+  orchestrator.ensureOrchestratorWorkspace({
+    apiUrl: `http://127.0.0.1:${PORT}/api`,
+    ownerName: settingsService.getAgentViewSettings().ownerName,
+  });
 const orchestratorTranscriptDeps = {
   getTranscriptTail: agentService.getTranscriptTail,
   readTranscriptTail: agentService.readTranscriptTail,
@@ -3388,7 +3391,7 @@ app.get('/api/orchestrator/workspace', (req, res) => {
   res.json({
     dir,
     cli: orchestrator.orchestratorCli(dir),
-    briefing: orchestrator.orchestratorBriefing(dir),
+    briefing: orchestrator.orchestratorBriefing(dir, settingsService.getAgentViewSettings().ownerName),
   });
 });
 
@@ -3462,7 +3465,7 @@ app.post('/api/orchestrator/start', agentLimiter, sameSiteOnly, (req, res) => {
           cwd: dir,
           prompt: role
             ? orchestrator.roleStartPrompt(role)
-            : orchestrator.ORCHESTRATOR_START_PROMPT,
+            : orchestrator.orchestratorStartPrompt(settingsService.getAgentViewSettings().ownerName),
           name: role,
           model,
           permissionMode,

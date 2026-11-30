@@ -16,6 +16,7 @@ import { fileURLToPath } from 'url';
 import { getDataPath } from './dataPath.js';
 import { QUICK_HARNESSES, startQuickAgent } from './quickAgent.js';
 import { findOmpSessionFile, readOmpTranscriptTail } from './ompSessions.js';
+import { DEFAULT_OWNER_NAME, OWNER_NAME_PATTERN } from '../schemas/agentViewSettings.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -111,7 +112,9 @@ export function claudeSettings({ dir, cli }) {
  * Creates or refreshes the orchestrator workspace (idempotent). Generated files are rewritten
  * from the templates and kept read-only; NOTES.md belongs to the orchestrators and is only
  * created when missing. The CLI goes to `orchestrator-bin/` next to the workspace.
- * @param {{ apiUrl: string, dataDir?: string, dir?: string, templates?: string, nodeFallback?: string }} opts
+ * @param {{ apiUrl: string, dataDir?: string, dir?: string, templates?: string, nodeFallback?: string, ownerName?: string }} opts
+ *   ownerName: who the templates name (setting `agentView.ownerName`); "the owner" when unset or
+ *   not plain words
  * @returns {{ dir: string, cli: string, changed: string[] }} changed: workspace-relative paths
  *   written, `orchestrator-bin/…` for the CLI
  */
@@ -121,16 +124,21 @@ export function ensureOrchestratorWorkspace({
   dir = orchestratorDir(dataDir),
   templates = templatesDir(),
   nodeFallback = process.execPath,
+  ownerName,
 }) {
   const cli = orchestratorCli(dir);
   const binDir = orchestratorBinDir(dir);
+  const owner = ownerFor(ownerName);
   const template = (name) => fs.readFileSync(path.join(templates, name), 'utf8');
+  // {{Owner}} starts a sentence, {{OWNER}} does not
   const fill = (text) =>
     text
       .replaceAll('{{WORKSPACE}}', dir)
       .replaceAll('{{CLI}}', cli)
       .replaceAll('{{BIN}}', binDir)
-      .replaceAll('{{API_URL}}', apiUrl);
+      .replaceAll('{{API_URL}}', apiUrl)
+      .replaceAll('{{Owner}}', capitalized(owner))
+      .replaceAll('{{OWNER}}', owner);
   const changed = [];
   const write = (rel, content, mode = RO) => {
     if (writeIfChanged(path.join(dir, rel), content, mode)) changed.push(rel);
@@ -147,7 +155,7 @@ export function ensureOrchestratorWorkspace({
   write('AGENTS.md', fill(template('agents.md')));
   if (linkClaudeMd(dir)) changed.push('CLAUDE.md');
   const notes = path.join(dir, 'NOTES.md');
-  if (!fs.existsSync(notes)) write('NOTES.md', template('notes.md'), 0o644);
+  if (!fs.existsSync(notes)) write('NOTES.md', fill(template('notes.md')), 0o644);
   write('.claude/settings.json', `${JSON.stringify(claudeSettings({ dir, cli }), null, 2)}\n`);
   const skill = fill(template('skill.md'));
   // omp reads project skills from .omp/skills (and Claude's from .claude/skills)
@@ -163,7 +171,7 @@ export function ensureOrchestratorWorkspace({
   writeBin('report.example.json', template('report.example.json'), RO);
   writeBin(
     'orkumo.json',
-    `${JSON.stringify({ apiUrl, tokenFile: path.join(dataDir, 'remote-token'), workspace: dir }, null, 2)}\n`,
+    `${JSON.stringify({ apiUrl, tokenFile: path.join(dataDir, 'remote-token'), workspace: dir, owner }, null, 2)}\n`,
     RO
   );
   // node from PATH; else the runtime of this server (Electron's, run as plain node)
@@ -185,14 +193,21 @@ export function ensureOrchestratorWorkspace({
 const RO = 0o444;
 const shellQuote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
+/** Owner the generated texts name: the setting when it is plain words, else "the owner" */
+export const ownerFor = (name) =>
+  typeof name === 'string' && OWNER_NAME_PATTERN.test(name.trim())
+    ? name.trim()
+    : DEFAULT_OWNER_NAME;
+const capitalized = (s) => s[0].toUpperCase() + s.slice(1);
+
 /** Typed into / replied to a session that was just marked as orchestrator */
-export function orchestratorBriefing(dir = orchestratorDir()) {
+export function orchestratorBriefing(dir = orchestratorDir(), ownerName) {
   const cli = orchestratorCli(dir);
   return (
     `You are now an Orkumo orchestrator. Read ${path.join(dir, 'AGENTS.md')} and follow it from now on: ` +
     `coordinate the agents running in Orkumo, never execute work yourself, never spawn sub-agents; ` +
     `hand out work only with the orkumo CLI ("${cli}" help). ` +
-    `Start with "${cli}" agents and give Hape a short status in German.`
+    `Start with "${cli}" agents and give ${ownerFor(ownerName)} a short status in German.`
   );
 }
 
@@ -242,8 +257,8 @@ export const sessionRole = (session, roles = {}) =>
   [session.id, session.sessionId, session.paneId].map((k) => k && roles[k]).find(Boolean) ?? null;
 
 /** First message of a new orchestrator started in the workspace (AGENTS.md is loaded already) */
-export const ORCHESTRATOR_START_PROMPT =
-  'Survey the agents running in Orkumo (orkumo agents) and give Hape a short status in German, then wait for his instructions.';
+export const orchestratorStartPrompt = (ownerName) =>
+  `Survey the agents running in Orkumo (orkumo agents) and give ${ownerFor(ownerName)} a short status in German, then wait for his instructions.`;
 
 /** A marked session: by row id, transcript uuid or pane id (ids change when a pane resumes) */
 export function isOrchestratorSession(session, ids) {
@@ -488,7 +503,7 @@ export const ORCHESTRATOR_PANE_PREFIX = 'orch-';
  * Only the UI (Hape) can end an orchestrator, and the orchestrator itself (`caller.paneId` is the
  * pane it runs in, sent by the CLI as X-Orkumo-Pane). Workers and finished sessions are free.
  * @param {{ session: object|null, paneId?: string|null, caller: { ui: boolean, paneId?: string|null },
- *   settings: { orchestrators?: string[] } }} opts - `paneId`: the pane a pane route names
+ *   settings: { orchestrators?: string[], ownerName?: string } }} opts - `paneId`: the pane a pane route names
  */
 export function stopRefusal({ session, paneId = session?.paneId, caller, settings }) {
   if (caller.ui || (session && isFinished(session))) return null;
@@ -498,7 +513,7 @@ export function stopRefusal({ session, paneId = session?.paneId, caller, setting
   const name = session?.name || session?.id || paneId;
   return {
     status: 403,
-    error: `${name} is an orchestrator; agents may not stop it. Only Hape can, in the Orkumo UI.`,
+    error: `${name} is an orchestrator; agents may not stop it. Only ${ownerFor(settings.ownerName)} can, in the Orkumo UI.`,
   };
 }
 

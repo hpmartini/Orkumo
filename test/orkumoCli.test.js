@@ -174,6 +174,7 @@ describe('loadConfig', () => {
       apiUrl: 'http://127.0.0.1:4555/api',
       token: 'secret',
       workspace: dir,
+      owner: 'the owner',
     });
     expect(
       loadConfig({ env: { ORKUMO_API_URL: 'http://x/api', ORKUMO_TOKEN: 't' }, scriptDir })
@@ -185,6 +186,7 @@ describe('loadConfig', () => {
       apiUrl: 'http://127.0.0.1:3099/api',
       token: null,
       workspace: path.join(dir, 'orchestrator'),
+      owner: 'the owner',
     });
   });
 
@@ -765,6 +767,22 @@ describe('commands', () => {
   it('projects: lists name, path and agent count', async () => {
     const { out } = await cli(['projects']);
     expect(out).toBe('App  /p/app  (1 agent)\nApi  /p/api');
+  });
+
+  it('projects: names the owner from orkumo.json when there are none', async () => {
+    const empty = { 'GET /orchestrator/projects': () => [200, { projects: [] }] };
+    expect((await cli(['projects'], empty)).out).toBe(
+      "No projects. The owner adds project directories in Orkumo's settings."
+    );
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-owner-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'orkumo.json'), JSON.stringify({ owner: 'Kim' }));
+      expect((await cli(['projects'], empty, { scriptDir: dir })).out).toBe(
+        "No projects. Kim adds project directories in Orkumo's settings."
+      );
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('reports API errors with the route and an unreachable server with the fix', async () => {

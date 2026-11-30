@@ -2,6 +2,7 @@ import fs from 'fs';
 import { randomUUID } from 'crypto';
 import { getDataFilePath, ensureDataDirectory } from './dataPath.js';
 import * as projectContexts from './projectContexts.js';
+import { DEFAULT_OWNER_NAME } from '../schemas/agentViewSettings.js';
 
 // Settings file path - stored in persistent data directory
 const SETTINGS_FILE = getDataFilePath('settings.json');
@@ -49,6 +50,7 @@ export const DEFAULT_AGENT_VIEW_SETTINGS = {
   orchestrators: [],
   orchestratorRoles: {}, // orchestrator session key -> role id (roles/<id>.md)
   handoffResetTokens: 150000, // context size above which a pane offers Handoff + Reset
+  ownerName: DEFAULT_OWNER_NAME, // who the orchestrator templates name (orchestratorService.js)
   cardDensity: 'comfortable', // 'comfortable' | 'compact'
   // Card element -> slot (#159); mirrors DEFAULT_AGENT_CARD_FIELDS in types.ts
   cardFields: {

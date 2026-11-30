@@ -44,8 +44,12 @@ describe('stopRefusal', () => {
   it('refuses an agent stopping a marked orchestrator, naming it', () => {
     expect(stopRefusal({ session: pane, caller: agent, settings: marked })).toEqual({
       status: 403,
-      error: 'boss is an orchestrator; agents may not stop it. Only Hape can, in the Orkumo UI.',
+      error:
+        'boss is an orchestrator; agents may not stop it. Only the owner can, in the Orkumo UI.',
     });
+    expect(
+      stopRefusal({ session: pane, caller: agent, settings: { ...marked, ownerName: 'Kim' } }).error
+    ).toBe('boss is an orchestrator; agents may not stop it. Only Kim can, in the Orkumo UI.');
   });
   it('allows the UI, the orchestrator itself (its own pane) and workers', () => {
     expect(stopRefusal({ session: pane, caller: { ui: true }, settings: marked })).toBeNull();
@@ -639,7 +643,7 @@ describe('stopping an orchestrator (server + CLI)', () => {
     const run = cli(['stop', 'chiefjob'], { ORKUMO_AGENT_ID: 'workerj1' });
     expect(run.status).toBe(1);
     expect(run.stderr).toContain(
-      'chief is an orchestrator; agents may not stop it. Only Hape can, in the Orkumo UI.'
+      'chief is an orchestrator; agents may not stop it. Only the owner can, in the Orkumo UI.'
     );
   });
 
