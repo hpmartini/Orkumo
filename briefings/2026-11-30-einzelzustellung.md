@@ -25,13 +25,18 @@ Reihenfolge, mit erkennbarem Absender; der Absender sieht, ob und wann sie zuges
    geht erst, wenn dieser Turn begonnen und geendet hat (Signal: siehe „Turn-Signal“). Startet
    kein Turn (z. B. Slash-Befehl ohne Antwort), gibt eine Frist das Ziel frei.
 4. Wartet der Agent auf eine Eingabe in einem Dialog (Berechtigung, AskUserQuestion, omp ask),
-   wird nicht zugestellt: der Text würde den Dialog beantworten.
+   wird nicht zugestellt: der Text würde den Dialog beantworten. Wartende Nachrichten melden
+   dann `blocked: dialog` (`orkumo queue`, `send --wait`). Eine ausdrückliche Antwort
+   (`orkumo send --answer`, `source: 'answer'`) geht bei leerer Warteschlange sofort in den
+   Dialog: so beantwortet ein Orchestrator die Frage eines Workers wie heute.
 5. Ausnahmen, die nie zurückgehalten werden: Dialog-Antworten und Tasten aus der UI (Esc/Stop,
    nummerierte Wahl, `!`-Shellzeilen), Handoff + Reset (eigene Turn-Wartelogik).
 6. Persistenz: `<data>/delivery-queue.json` (atomar geschrieben bei jeder Änderung). Nach einem
-   Neustart des Servers laufen die Warteschlangen weiter. Ein Ziel, das 60 s am Stück nicht
-   läuft (Pane ohne PTY, Job ohne Prozess), verwirft seine Nachrichten sichtbar: Eintrag mit
-   Grund im Verlauf (`dropped`), Server-Log, `orkumo queue` und UI zeigen ihn.
+   Neustart des Servers laufen die Warteschlangen weiter. „Pane nicht verbunden“ beim Tippen
+   (PTY nach Neustart noch nicht wieder angebunden) zählt als „läuft nicht“, nicht als Fehler:
+   die Nachricht bleibt. Ein Ziel, das 60 s am Stück nicht läuft (Pane ohne PTY, Job ohne
+   Prozess), verwirft seine Nachrichten sichtbar: Eintrag mit Grund im Verlauf (`dropped`),
+   Server-Log, `orkumo queue` und UI zeigen ihn.
 7. Verlauf: die letzten 50 zugestellten/verworfenen Nachrichten je Ziel mit Zeitpunkt
    (`deliveredAt` / `droppedAt`, `reason`).
 8. Absender: `orkumo send` setzt wie heute die Absenderzeile; jeder Eintrag trägt `source`
