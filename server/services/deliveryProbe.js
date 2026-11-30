@@ -19,7 +19,8 @@
  */
 import fsp from 'fs/promises';
 import { paneIdOf } from '../../config/ptyEnv.js';
-import * as ompSessions from './ompSessions.js';
+import { IDLE_STOPS } from './ompSessions.js';
+import { isTurnActive } from './agentService.js';
 import { TRANSCRIPT_READERS } from './chatTranscripts.js';
 
 /**
@@ -27,12 +28,6 @@ import { TRANSCRIPT_READERS } from './chatTranscripts.js';
  * terminal printed this recently (the same window as handoffReset.js).
  */
 const PTY_QUIET_MS = 3000;
-
-/**
- * omp ends a turn with one of these stop reasons (research §5.4). The set is
- * `ompSessions.IDLE_STOPS` when that module exports it; the list below is the same set.
- */
-const IDLE_STOPS = new Set(ompSessions.IDLE_STOPS ?? ['stop', 'aborted', 'error', 'length']);
 
 /** The transcript of a session, following a session switch; null when there is none */
 const defaultLocate = async (harness, sessionId, { cwd, jobId } = {}) => {
@@ -91,17 +86,14 @@ const harnessOf = (row) => {
 
 /**
  * Does the row run a turn right now?
- * - a Claude job: `tempo` is the live turn signal, `status` the fallback for a job file without
- *   it, and a finished job (`state: 'done'`) or an idle one runs no turn. This mirrors
- *   agentService.isTurnActive, which is not exported.
+ * - a Claude job: `agentService.isTurnActive` decides — `tempo` is the live turn signal, `status`
+ *   the fallback for a job file without it, and a finished job (`state: 'done'`) or an idle one
+ *   runs no turn.
  * - a Claude terminal or app session: its `status`.
  * - omp: its status or its display state.
  */
 const busyOf = (row, harness) => {
-  if (row.kind === 'background') {
-    if (row.state === 'done' || row.status === 'idle') return false;
-    return row.tempo ? row.tempo === 'active' : row.status === 'busy';
-  }
+  if (row.kind === 'background') return isTurnActive(row, row.state);
   if (harness === 'omp') return row.status === 'busy' || row.displayState === 'working';
   return row.status === 'busy';
 };

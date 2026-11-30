@@ -7,6 +7,8 @@ import path from 'path';
 vi.mock('node-pty', () => ({ spawn: vi.fn() }));
 
 const { createDeliveryProbe } = await import('../server/services/deliveryProbe.js');
+const { IDLE_STOPS } = await import('../server/services/ompSessions.js');
+const { isTurnActive } = await import('../server/services/agentService.js');
 
 const NOW = 1_700_000_000_000;
 const PANE = { via: 'pane', paneId: 'p1' };
@@ -218,6 +220,20 @@ describe('deliveryProbe - pane', () => {
     expect((await probe(PANE)).turns).toBe(2);
   });
 
+  it('counts every stop reason of ompSessions.IDLE_STOPS as a turn end', async () => {
+    // the probe shares the set with ompSessions, so a new stop reason counts in both places
+    for (const stopReason of IDLE_STOPS) {
+      const file = transcript(`omp-${stopReason}.jsonl`, [ompAssistant(stopReason)]);
+      const { probe } = setup({
+        rows: [ompRow()],
+        ptys: [pty('p1')],
+        locate: () => file,
+      });
+
+      expect((await probe(PANE)).turns).toBe(1);
+    }
+  });
+
   it('reports a dialog for a Claude permission prompt', async () => {
     const { probe } = setup({
       rows: [claudeRow({ status: 'waiting', waitingFor: 'permission prompt' })],
@@ -356,6 +372,22 @@ describe('deliveryProbe - background job', () => {
       dialog: false,
       turns: null,
     });
+  });
+
+  it('agrees with agentService.isTurnActive about a busy job', async () => {
+    const cases = [
+      { status: 'busy', tempo: 'active', state: 'working' },
+      { status: 'busy', tempo: 'idle', state: 'working' },
+      { status: 'busy', tempo: null, state: 'working' },
+      { status: 'busy', tempo: null, state: 'done' },
+      { status: 'idle', tempo: null, state: 'working' },
+    ];
+    for (const over of cases) {
+      const row = jobRow(over);
+      const { probe } = setup({ rows: [row], locate: () => null });
+
+      expect((await probe(JOB)).busy).toBe(isTurnActive(row, row.state));
+    }
   });
 
   it('reports no dialog for a job that waits for no answer', async () => {

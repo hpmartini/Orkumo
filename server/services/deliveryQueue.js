@@ -8,6 +8,14 @@
  * The queue is persisted in `<data>/delivery-queue.json` (atomically, tmp + rename) so a server
  * restart continues the queues and keeps the turn the agent is in.
  *
+ * A target that waits for an answer in a dialog is not typed into: the text would answer the
+ * dialog instead of arriving as a message. Its waiting messages report `blocked: 'dialog'`. An
+ * explicit answer (`source: 'answer'`) is the exception: it goes into the dialog as soon as the
+ * queue of the target is empty.
+ *
+ * A target that cannot be typed into (its terminal is not attached after a server restart) is no
+ * error: the message stays and waits for the target, like a target that runs nothing.
+ *
  * `start()` resumes the pumping of the persisted queues after a server restore, `stop()` stops it
  * again; the queues stay on disk either way.
  */
@@ -17,6 +25,22 @@ import path from 'path';
 /** A pane is addressed by its pane id, a background job by its job id. */
 export const targetKey = (target) =>
   target.via === 'pane' ? `pane:${target.paneId}` : `job:${target.id}`;
+
+/**
+ * A delivery that cannot reach its target: the pane's agent terminal is not attached (a server
+ * restart before the holder came back). The queue keeps the message and waits for the target
+ * instead of dropping it.
+ */
+export class TargetNotConnectedError extends Error {
+  constructor(message = 'the target is not connected') {
+    super(message);
+    this.name = 'TargetNotConnectedError';
+    this.code = 'TARGET_NOT_CONNECTED';
+  }
+}
+
+/** Whether a failed delivery means "the target is not there" (see TargetNotConnectedError). */
+export const isTargetNotConnected = (error) => error?.code === 'TARGET_NOT_CONNECTED';
 
 const STORE_VERSION = 1;
 
@@ -35,10 +59,12 @@ export function createDeliveryQueue({
   log = console,
 }) {
   /**
-   * key -> { key, target, held: record[], inFlight, notRunningSince, idlePolls }
+   * key -> { key, target, held: record[], inFlight, notRunningSince, notConnectedSince, idlePolls, blocked }
    *
    * `idlePolls` counts the polls since the last busy one. It belongs to the target, not to the
    * in-flight message, so the in-flight message keeps the shape { id, at, turns0, sawBusy }.
+   * `notConnectedSince` marks the moment the target could not be typed into (its terminal is not
+   * attached); `blocked` names the reason its messages wait ('dialog').
    */
   const targets = new Map();
   /** key -> record[] (delivered/dropped), capped at historyMax */
@@ -61,7 +87,16 @@ export function createDeliveryQueue({
   const getTarget = (key, target) => {
     let entry = targets.get(key);
     if (!entry) {
-      entry = { key, target, held: [], inFlight: null, notRunningSince: null, idlePolls: 0 };
+      entry = {
+        key,
+        target,
+        held: [],
+        inFlight: null,
+        notRunningSince: null,
+        notConnectedSince: null,
+        idlePolls: 0,
+        blocked: null,
+      };
       targets.set(key, entry);
     } else if (target) {
       entry.target = target;
@@ -256,10 +291,28 @@ export function createDeliveryQueue({
   };
 
   /**
-   * A target is ready for the next message when it runs no turn and waits for no dialog answer.
+   * The reason the messages of a target wait: 'dialog' when it waits for an answer, else null.
    */
-  const ready = (probeResult) =>
-    !!probeResult && probeResult.running && !probeResult.busy && !probeResult.dialog;
+  const blockedOf = (probeResult) => (probeResult?.dialog ? 'dialog' : null);
+
+  /**
+   * A target is ready for a message when it runs no turn. An answer for a dialog is the
+   * exception: it is meant for the dialog and goes in while the target waits for an answer.
+   */
+  const readyFor = (probeResult, record) => {
+    if (!probeResult || !probeResult.running || probeResult.busy) return false;
+    if (record.source === 'answer') return true;
+    return !probeResult.dialog;
+  };
+
+  /**
+   * Types a message into the target. `false` from the delivery means "the target is not there"
+   * (its terminal is not attached) — the same as a TargetNotConnectedError.
+   */
+  const deliverTo = async (target, text) => {
+    const outcome = await deliver(target, text);
+    if (outcome === false) throw new TargetNotConnectedError();
+  };
 
   const probeTarget = async (target) => {
     try {
@@ -279,6 +332,8 @@ export function createDeliveryQueue({
   const pumpTarget = async (entry) => {
     const { ok, result } = await probeTarget(entry.target);
     if (!ok) return;
+    entry.blocked = blockedOf(result);
+
     if (!result.running) {
       if (entry.notRunningSince === null) entry.notRunningSince = now();
       else if (now() - entry.notRunningSince >= goneMs) {
@@ -286,7 +341,13 @@ export function createDeliveryQueue({
       }
       return;
     }
-    entry.notRunningSince = null;
+    if (entry.notConnectedSince === null) {
+      entry.notRunningSince = null;
+    } else if (now() - entry.notConnectedSince >= goneMs) {
+      // the terminal of the target stayed away: its messages wait no longer
+      dropGone(entry);
+      return;
+    }
 
     if (entry.inFlight) {
       const flight = entry.inFlight;
@@ -305,18 +366,31 @@ export function createDeliveryQueue({
           (flight.sawBusy && entry.idlePolls >= 2) ||
           (!flight.sawBusy && now() - flight.at >= startGraceMs);
         if (!over) return;
+        // The poll that sees the turn end frees the turn only: the next poll (idle again)
+        // delivers the next message, so it cannot slip into the turn that just ended.
         entry.inFlight = null;
         entry.idlePolls = 0;
         persist();
+        return;
       }
     }
 
     while (entry.held.length > 0) {
-      if (!ready(result)) return;
       const record = entry.held[0];
+      if (!readyFor(result, record)) return;
       try {
-        await deliver(entry.target, record.text);
+        await deliverTo(entry.target, record.text);
       } catch (err) {
+        if (isTargetNotConnected(err)) {
+          // The terminal of the target is not attached: the message stays and waits for it,
+          // the same deadline as a target that runs nothing.
+          if (entry.notConnectedSince === null) {
+            entry.notConnectedSince = now();
+            log.warn?.(`delivery queue: ${entry.key} is not connected: ${err.message}`);
+          }
+          persist();
+          return;
+        }
         entry.held.shift();
         markDropped(record, err.message);
         log.warn?.(`delivery queue: delivery to ${entry.key} failed: ${err.message}`);
@@ -324,6 +398,7 @@ export function createDeliveryQueue({
         persist();
         continue; // the next message still gets its chance
       }
+      entry.notConnectedSince = null;
       entry.held.shift();
       markDelivered(record);
       entry.inFlight = {
@@ -341,6 +416,8 @@ export function createDeliveryQueue({
   const dropGone = (entry) => {
     const dropped = entry.held.splice(0, entry.held.length);
     entry.inFlight = null;
+    // the next message gets a fresh deadline: the target may come back
+    entry.notConnectedSince = null;
     for (const record of dropped) {
       markDropped(record, 'agent not running');
     }
@@ -398,21 +475,38 @@ export function createDeliveryQueue({
       };
       records.set(record.id, record);
       const { ok, result } = await probeTarget(target);
+      if (ok) entry.blocked = blockedOf(result);
       if (ok && !result.running && entry.notRunningSince === null) {
         // the deadline for "the agent is gone" starts with the first sign of it
         entry.notRunningSince = now();
       }
-      const canDeliver = ok && ready(result) && entry.held.length === 0 && !entry.inFlight;
+      const canDeliver =
+        ok && readyFor(result, record) && entry.held.length === 0 && !entry.inFlight;
       if (canDeliver) {
         try {
-          await deliver(target, text);
+          await deliverTo(target, text);
         } catch (err) {
+          if (isTargetNotConnected(err)) {
+            // The terminal of the target is not attached: the message waits for it like a
+            // target that runs nothing.
+            if (entry.notConnectedSince === null) {
+              entry.notConnectedSince = now();
+              log.warn?.(`delivery queue: ${key} is not connected: ${err.message}`);
+            }
+            entry.held.push(record);
+            records.set(record.id, record);
+            persist();
+            onChange();
+            schedulePump();
+            return { id: record.id, delivered: false, queued: true, position: entry.held.length };
+          }
           markDropped(record, err.message);
           log.warn?.(`delivery queue: delivery to ${key} failed: ${err.message}`);
           onChange();
           persist();
           return { id: record.id, delivered: false, queued: false };
         }
+        entry.notConnectedSince = null;
         markDelivered(record);
         entry.inFlight = {
           id: record.id,
@@ -430,7 +524,14 @@ export function createDeliveryQueue({
       persist();
       onChange();
       schedulePump();
-      return { id: record.id, delivered: false, queued: true, position: entry.held.length };
+      const response = {
+        id: record.id,
+        delivered: false,
+        queued: true,
+        position: entry.held.length,
+      };
+      if (entry.blocked) response.blocked = entry.blocked;
+      return response;
     });
   };
 
@@ -455,7 +556,9 @@ export function createDeliveryQueue({
         if (!entry) return null;
         const entries = heldFor(k);
         if (entries.length === 0) return null;
-        return { key: k, target: entry.target, entries };
+        const out = { key: k, target: entry.target, entries };
+        if (entry.blocked) out.blocked = entry.blocked;
+        return out;
       })
       .filter(Boolean);
   };
@@ -488,7 +591,10 @@ export function createDeliveryQueue({
     if (record.state === 'held') {
       const entry = targets.get(record.key);
       const position = entry ? entry.held.findIndex((r) => r.id === id) : -1;
-      return position < 0 ? { state: 'unknown' } : { state: 'held', position: position + 1 };
+      if (position < 0) return { state: 'unknown' };
+      const out = { state: 'held', position: position + 1 };
+      if (entry.blocked) out.blocked = entry.blocked;
+      return out;
     }
     if (record.state === 'delivered') {
       return { state: 'delivered', deliveredAt: record.deliveredAt };

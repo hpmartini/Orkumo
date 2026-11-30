@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { createDeliveryQueue, targetKey } from '../server/services/deliveryQueue.js';
+import {
+  createDeliveryQueue,
+  targetKey,
+  TargetNotConnectedError,
+} from '../server/services/deliveryQueue.js';
 
 const PANE = { via: 'pane', paneId: 'p1' };
 const PANE_KEY = 'pane:p1';
@@ -125,6 +129,51 @@ describe('deliveryQueue - submit', () => {
     expect(delivered).toEqual([]);
   });
 
+  it('reports the dialog that blocks the waiting messages of a target', async () => {
+    const { queue, delivered } = setup({ state: fakeState({ dialog: true }) });
+
+    const res = await queue.submit(PANE, 'antwort');
+
+    expect(res.queued).toBe(true);
+    expect(res.blocked).toBe('dialog');
+    expect(delivered).toEqual([]);
+    expect(queue.held()).toEqual([
+      {
+        key: PANE_KEY,
+        target: PANE,
+        blocked: 'dialog',
+        entries: queue.heldFor(PANE_KEY),
+      },
+    ]);
+    expect(queue.status(res.id)).toMatchObject({
+      state: 'held',
+      position: 1,
+      blocked: 'dialog',
+    });
+  });
+
+  it('delivers an answer into the dialog of a target that waits for one', async () => {
+    const { queue, delivered } = setup({ state: fakeState({ dialog: true }) });
+
+    const res = await queue.submit(PANE, 'antwort', { source: 'answer' });
+
+    expect(res.delivered).toBe(true);
+    expect(res.queued).toBe(false);
+    expect(res.blocked).toBeUndefined();
+    expect(delivered.map((d) => d.text)).toEqual(['antwort']);
+  });
+
+  it('holds an answer while the target runs a turn', async () => {
+    const { queue, delivered } = setup({ state: fakeState({ busy: true }) });
+
+    const res = await queue.submit(PANE, 'antwort', { source: 'answer' });
+
+    expect(res.queued).toBe(true);
+    expect(res.delivered).toBe(false);
+    expect(res.blocked).toBeUndefined();
+    expect(delivered).toEqual([]);
+  });
+
   it('serializes concurrent submits for the same target', async () => {
     const { queue, delivered } = setup();
 
@@ -193,6 +242,7 @@ describe('deliveryQueue - pump', () => {
     state.busy = false;
     await tick();
     await tick();
+    await tick();
     expect(delivered.map((d) => d.text)).toEqual(['a', 'b']);
   });
 
@@ -215,6 +265,7 @@ describe('deliveryQueue - pump', () => {
     state.busy = false;
     await tick();
     await tick();
+    await tick();
     expect(delivered.map((d) => d.text)).toEqual(['a', 'b']);
   });
 
@@ -231,6 +282,29 @@ describe('deliveryQueue - pump', () => {
     // the harness reports the finished turn
     state.turns = 1;
     await tick();
+    await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a', 'b']);
+  });
+
+  it('waits one poll after the turn end before it delivers the next message', async () => {
+    // the poll that sees the turn end frees the turn only: the message goes out with the next
+    // poll, so it cannot slip into the turn that just ended
+    const { queue, state, delivered } = setup({ state: fakeState({ busy: true }) });
+
+    await queue.submit(PANE, 'a');
+    await queue.submit(PANE, 'b');
+
+    state.busy = false;
+    await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a']);
+
+    // the turn of 'a' ends: the poll that sees it does not deliver
+    state.turns = 1;
+    await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a']);
+
+    // the next poll (idle again) delivers 'b'
+    await tick();
     expect(delivered.map((d) => d.text)).toEqual(['a', 'b']);
   });
 
@@ -246,6 +320,7 @@ describe('deliveryQueue - pump', () => {
     expect(delivered.map((d) => d.text)).toEqual(['a']);
 
     await tick(5000);
+    await tick();
     expect(delivered.map((d) => d.text)).toEqual(['a', 'b']);
   });
 
@@ -363,6 +438,73 @@ describe('deliveryQueue - pump', () => {
   });
 });
 
+describe('deliveryQueue - a target that is not connected', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('keeps a message whose delivery failed because the target is not attached', async () => {
+    const { queue, delivered, warn } = setup({
+      deliver: async () => {
+        throw new TargetNotConnectedError();
+      },
+    });
+
+    const res = await queue.submit(PANE, 'wartet');
+
+    // "not connected" is not an error: the message waits for the target
+    expect(res.queued).toBe(true);
+    expect(res.delivered).toBe(false);
+    expect(delivered).toEqual([]);
+    expect(queue.status(res.id)).toMatchObject({ state: 'held', position: 1 });
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('delivers the message when the target comes back', async () => {
+    let connected = false;
+    const { queue } = setup({
+      deliver: async () => {
+        if (!connected) throw new TargetNotConnectedError();
+      },
+    });
+
+    const res = await queue.submit(PANE, 'wartet');
+    expect(res.queued).toBe(true);
+
+    connected = true;
+    await tick();
+
+    expect(queue.status(res.id)).toMatchObject({ state: 'delivered' });
+  });
+
+  it('drops the messages of a target that stays away', async () => {
+    const { queue } = setup({
+      queue: { goneMs: 5000 },
+      deliver: async () => {
+        throw new TargetNotConnectedError();
+      },
+    });
+
+    const res = await queue.submit(PANE, 'wartet');
+
+    await tick(6000);
+
+    expect(queue.status(res.id)).toMatchObject({ state: 'dropped', reason: 'agent not running' });
+  });
+
+  it('drops only real errors', async () => {
+    const { queue } = setup({
+      deliver: async () => {
+        throw new Error('pty gone');
+      },
+    });
+
+    const res = await queue.submit(PANE, 'kaputt');
+
+    expect(res.queued).toBe(false);
+    expect(queue.status(res.id)).toMatchObject({ state: 'dropped', reason: 'pty gone' });
+  });
+});
+
 describe('deliveryQueue - persistence', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -399,6 +541,7 @@ describe('deliveryQueue - persistence', () => {
     state.busy = true;
     await tick();
     state.busy = false;
+    await tick();
     await tick();
     await tick();
     expect(delivered).toEqual(['first', 'second']);
@@ -440,6 +583,7 @@ describe('deliveryQueue - persistence', () => {
     // the turn ends: the waiting message follows
     state.busy = false;
     state.turns = 1;
+    await tick();
     await tick();
     expect(delivered).toEqual(['first', 'second']);
   });
