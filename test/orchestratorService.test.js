@@ -72,6 +72,7 @@ describe('ensureOrchestratorWorkspace', () => {
       apiUrl: 'http://127.0.0.1:4555/api',
       tokenFile: path.join(dataDir, 'remote-token'),
       workspace: dir,
+      owner: 'the owner',
     });
     expect(changed).toEqual(
       expect.arrayContaining(['AGENTS.md', 'NOTES.md', 'orchestrator-bin/orkumo'])
@@ -195,6 +196,50 @@ describe('ensureOrchestratorWorkspace', () => {
         'orchestrator-bin/orkumo.json',
         `.claude/skills/${SKILL_NAME}/SKILL.md`,
       ])
+    );
+  });
+
+  it('names the owner from the setting, "the owner" without one', () => {
+    const read = (dir) =>
+      ['AGENTS.md', 'NOTES.md', `.claude/skills/${SKILL_NAME}/SKILL.md`]
+        .map((f) => fs.readFileSync(path.join(dir, f), 'utf8'))
+        .join('\n');
+    const { dir } = bootstrap();
+    const generic = read(dir);
+    expect(generic).not.toMatch(/Hape|\{\{/);
+    expect(generic).toContain("Orkumo, the owner's agentic development environment");
+    expect(generic).toContain('The owner reads the state of all orchestrators');
+
+    ensureOrchestratorWorkspace({
+      apiUrl: 'http://127.0.0.1:4555/api',
+      dataDir,
+      ownerName: 'Hape',
+    });
+    fs.rmSync(path.join(dir, 'NOTES.md'));
+    ensureOrchestratorWorkspace({
+      apiUrl: 'http://127.0.0.1:4555/api',
+      dataDir,
+      ownerName: 'Hape',
+    });
+    const named = read(dir);
+    expect(named).not.toContain('{{');
+    expect(named).toContain("Orkumo, Hape's agentic development environment");
+    expect(named).toContain('Hape reads the state of all orchestrators');
+    expect(named).toContain('## Open questions for Hape');
+    expect(
+      JSON.parse(fs.readFileSync(path.join(dataDir, 'orchestrator-bin', 'orkumo.json'), 'utf8'))
+        .owner
+    ).toBe('Hape');
+  });
+
+  it('falls back to "the owner" for a name that is not plain text', () => {
+    const { dir } = ensureOrchestratorWorkspace({
+      apiUrl: 'http://127.0.0.1:4555/api',
+      dataDir,
+      ownerName: '{{CLI}}`$(x)`',
+    });
+    expect(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')).toContain(
+      "Orkumo, the owner's agentic"
     );
   });
 });

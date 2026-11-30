@@ -2,7 +2,7 @@
 /**
  * `orkumo`: CLI of Orkumo orchestrator sessions. The server copies this file to
  * `<data>/orchestrator-bin/orkumo.mjs` (orchestratorService.js, outside the orchestrator
- * workspace) next to a shell wrapper `orkumo` and `orkumo.json` (API address, token file).
+ * workspace) next to a shell wrapper `orkumo` and `orkumo.json` (API address, token file, owner).
  * Self-contained: no imports beyond node builtins.
  * Orchestrators hand out work only through it, so every agent stays visible in Orkumo's rail.
  */
@@ -156,6 +156,8 @@ export function loadConfig({ env = process.env, scriptDir } = {}) {
     apiUrl,
     token,
     workspace: file.workspace || path.join(path.dirname(scriptDir || '.'), 'orchestrator'),
+    // Who Orkumo's settings name as owner (agentView.ownerName)
+    owner: typeof file.owner === 'string' && file.owner ? file.owner : 'the owner',
   };
 }
 
@@ -819,7 +821,8 @@ export async function run(argv, deps = {}) {
         } catch (error) {
           // 409 = a job is already running, 400/404 = the pane cannot be reset: own exit codes
           if (error instanceof CliError && error.status) {
-            const code = error.status === 409 ? 3 : error.status === 400 || error.status === 404 ? 2 : 1;
+            const code =
+              error.status === 409 ? 3 : error.status === 400 || error.status === 404 ? 2 : 1;
             throw new CliError(error.message, code);
           }
           throw error;
@@ -835,7 +838,8 @@ export async function run(argv, deps = {}) {
         const data = await api('GET', '/orchestrator/projects');
         if (flags.json) return json(data);
         if (!data.projects.length) {
-          out("No projects. Hape adds project directories in Orkumo's settings.");
+          const owner = config.owner[0].toUpperCase() + config.owner.slice(1);
+          out(`No projects. ${owner} adds project directories in Orkumo's settings.`);
           return 0;
         }
         out(

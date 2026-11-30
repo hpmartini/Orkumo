@@ -2,6 +2,10 @@ import { z } from 'zod';
 
 export const optionalShortString = z.string().max(200).optional().nullable();
 
+/** Owner name written into the orchestrator templates: plain words only (it lands in Markdown) */
+export const OWNER_NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,59}$/u;
+export const DEFAULT_OWNER_NAME = 'the owner';
+
 /** PUT /api/settings/agent-view body; strict, so every new preference must be listed here */
 export const agentViewSettingsSchema = z
   .object({
@@ -54,6 +58,8 @@ export const agentViewSettingsSchema = z
       .optional(),
     // Context size (tokens) above which a pane offers Handoff + Reset
     handoffResetTokens: z.number().int().min(1000).max(10_000_000).optional(),
+    // Who the orchestrator templates name ("the owner" by default), orchestratorService.js
+    ownerName: z.string().trim().regex(OWNER_NAME_PATTERN).optional(),
     dispatch: z
       .object({
         harness: z.enum(['claude', 'omp', 'opencode', 'codex', 'pi']).optional(),

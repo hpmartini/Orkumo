@@ -16,6 +16,7 @@ import { fileURLToPath } from 'url';
 import { getDataPath } from './dataPath.js';
 import { QUICK_HARNESSES, startQuickAgent } from './quickAgent.js';
 import { findOmpSessionFile, readOmpTranscriptTail } from './ompSessions.js';
+import { DEFAULT_OWNER_NAME, OWNER_NAME_PATTERN } from '../schemas/agentViewSettings.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -111,7 +112,9 @@ export function claudeSettings({ dir, cli }) {
  * Creates or refreshes the orchestrator workspace (idempotent). Generated files are rewritten
  * from the templates and kept read-only; NOTES.md belongs to the orchestrators and is only
  * created when missing. The CLI goes to `orchestrator-bin/` next to the workspace.
- * @param {{ apiUrl: string, dataDir?: string, dir?: string, templates?: string, nodeFallback?: string }} opts
+ * @param {{ apiUrl: string, dataDir?: string, dir?: string, templates?: string, nodeFallback?: string, ownerName?: string }} opts
+ *   ownerName: who the templates name (setting `agentView.ownerName`); "the owner" when unset or
+ *   not plain words
  * @returns {{ dir: string, cli: string, changed: string[] }} changed: workspace-relative paths
  *   written, `orchestrator-bin/…` for the CLI
  */
@@ -121,16 +124,24 @@ export function ensureOrchestratorWorkspace({
   dir = orchestratorDir(dataDir),
   templates = templatesDir(),
   nodeFallback = process.execPath,
+  ownerName,
 }) {
   const cli = orchestratorCli(dir);
   const binDir = orchestratorBinDir(dir);
+  const owner =
+    typeof ownerName === 'string' && OWNER_NAME_PATTERN.test(ownerName.trim())
+      ? ownerName.trim()
+      : DEFAULT_OWNER_NAME;
   const template = (name) => fs.readFileSync(path.join(templates, name), 'utf8');
+  // {{Owner}} starts a sentence, {{OWNER}} does not
   const fill = (text) =>
     text
       .replaceAll('{{WORKSPACE}}', dir)
       .replaceAll('{{CLI}}', cli)
       .replaceAll('{{BIN}}', binDir)
-      .replaceAll('{{API_URL}}', apiUrl);
+      .replaceAll('{{API_URL}}', apiUrl)
+      .replaceAll('{{Owner}}', owner[0].toUpperCase() + owner.slice(1))
+      .replaceAll('{{OWNER}}', owner);
   const changed = [];
   const write = (rel, content, mode = RO) => {
     if (writeIfChanged(path.join(dir, rel), content, mode)) changed.push(rel);
@@ -147,7 +158,7 @@ export function ensureOrchestratorWorkspace({
   write('AGENTS.md', fill(template('agents.md')));
   if (linkClaudeMd(dir)) changed.push('CLAUDE.md');
   const notes = path.join(dir, 'NOTES.md');
-  if (!fs.existsSync(notes)) write('NOTES.md', template('notes.md'), 0o644);
+  if (!fs.existsSync(notes)) write('NOTES.md', fill(template('notes.md')), 0o644);
   write('.claude/settings.json', `${JSON.stringify(claudeSettings({ dir, cli }), null, 2)}\n`);
   const skill = fill(template('skill.md'));
   // omp reads project skills from .omp/skills (and Claude's from .claude/skills)
@@ -163,7 +174,7 @@ export function ensureOrchestratorWorkspace({
   writeBin('report.example.json', template('report.example.json'), RO);
   writeBin(
     'orkumo.json',
-    `${JSON.stringify({ apiUrl, tokenFile: path.join(dataDir, 'remote-token'), workspace: dir }, null, 2)}\n`,
+    `${JSON.stringify({ apiUrl, tokenFile: path.join(dataDir, 'remote-token'), workspace: dir, owner }, null, 2)}\n`,
     RO
   );
   // node from PATH; else the runtime of this server (Electron's, run as plain node)

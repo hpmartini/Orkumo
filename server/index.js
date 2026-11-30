@@ -2301,7 +2301,10 @@ app.delete(
 // (server/services/orchestratorService.js; workspace <data>/orchestrator, set up at start)
 // ---------------------------------------------------------------------------
 const ensureOrchestratorWorkspace = () =>
-  orchestrator.ensureOrchestratorWorkspace({ apiUrl: `http://127.0.0.1:${PORT}/api` });
+  orchestrator.ensureOrchestratorWorkspace({
+    apiUrl: `http://127.0.0.1:${PORT}/api`,
+    ownerName: settingsService.getAgentViewSettings().ownerName,
+  });
 const orchestratorTranscriptDeps = {
   getTranscriptTail: agentService.getTranscriptTail,
   readTranscriptTail: agentService.readTranscriptTail,
