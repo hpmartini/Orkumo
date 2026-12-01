@@ -19,6 +19,7 @@ import {
   instructText,
   attachmentsAllowed,
   deliverText,
+  httpError,
 } from '../server/services/orchestratorReports.js';
 import example from '../server/orchestrator/report.example.json';
 
@@ -527,21 +528,88 @@ describe('instructions (AC-15)', () => {
     expect(attachmentsAllowed([], dirs)).toBe(true);
   });
 
-  it('are typed into the pane or sent as a reply, else refused', async () => {
-    const typed = [];
+  /** The deps of deliverText: a queue and a reply that record their calls, `dead` has no process */
+  const deliverDeps = (overrides = {}) => {
+    const calls = { submit: [], replySession: [], liveJob: [] };
     const deps = {
-      typeIntoPanePty: (paneId, text) => typed.push([paneId, text]) > 0 && paneId === 'p1',
-      replySession: async (id, text, opts) => typed.push([id, text, opts]),
+      submit: async (target, text, options) => {
+        calls.submit.push([target, text, options]);
+        if (target.paneId === 'gone') throw httpError(409, 'The orchestrator pane is not running');
+        return { id: 'm1', delivered: true, queued: false };
+      },
+      liveJob: async (id) => {
+        calls.liveJob.push(id);
+        return id === 'dead' ? null : { id, kind: 'background', pid: 42 };
+      },
+      replySession: async (id, text, options) => {
+        calls.replySession.push([id, text, options]);
+        return { delivered: true, queued: false, mode: 'resume' };
+      },
+      ...overrides,
     };
-    expect(await deliverText({ via: 'pane', paneId: 'p1' }, 'hi', deps)).toBeNull();
-    expect(await deliverText({ via: 'reply', id: 'job' }, 'hi', deps)).toBeNull();
+    return { deps, calls };
+  };
+
+  it('go through the queue as a report, else refused', async () => {
+    const { deps, calls } = deliverDeps();
+    const answered = { id: 'm1', delivered: true, queued: false };
+    expect(await deliverText({ via: 'pane', paneId: 'p1' }, 'hi', deps)).toEqual(answered);
+    expect(await deliverText({ via: 'reply', id: 'job' }, 'hi', deps)).toEqual(answered);
     expect(await deliverText({ via: 'pane', paneId: 'gone' }, 'hi', deps)).toEqual({
       status: 409,
       error: 'The orchestrator pane is not running',
     });
-    expect(typed.slice(0, 2)).toEqual([
-      ['p1', 'hi'],
-      ['job', 'hi', { mode: 'auto' }],
+    // a pane and a live job use the same submission, as the report of an orchestrator
+    expect(calls.submit).toEqual([
+      [{ via: 'pane', paneId: 'p1' }, 'hi', { source: 'report' }],
+      [{ via: 'reply', id: 'job' }, 'hi', { source: 'report' }],
+      [{ via: 'pane', paneId: 'gone' }, 'hi', { source: 'report' }],
     ]);
+    expect(calls.replySession).toEqual([]);
+    // only a job has a process to look up
+    expect(calls.liveJob).toEqual(['job']);
+  });
+
+  it('M6: resume a job without a live process, the way a reply to it does', async () => {
+    const { deps, calls } = deliverDeps();
+    expect(await deliverText({ via: 'reply', id: 'dead' }, 'hi', deps)).toEqual({
+      delivered: true,
+      queued: false,
+      mode: 'resume',
+    });
+    expect(calls.replySession).toEqual([['dead', 'hi', { mode: 'auto' }]]);
+    // the queue serves running targets only: the message would wait for a process that is gone
+    expect(calls.submit).toEqual([]);
+  });
+
+  it('M6: a resume that fails is no refusal: the error goes to the route', async () => {
+    const { deps } = deliverDeps({
+      replySession: async () => {
+        throw new Error('Session has no resumable id');
+      },
+    });
+    await expect(deliverText({ via: 'reply', id: 'dead' }, 'hi', deps)).rejects.toThrow(
+      'Session has no resumable id'
+    );
+  });
+
+  it('M5: a message the queue dropped at once is refused, so the card is not answered', async () => {
+    const { deps } = deliverDeps({
+      submit: async () => ({
+        id: 'm1',
+        delivered: false,
+        queued: false,
+        reason: 'pty write failed',
+      }),
+    });
+    const refused = { status: 502, error: 'pty write failed' };
+    expect(await deliverText({ via: 'pane', paneId: 'p1' }, 'hi', deps)).toEqual(refused);
+    expect(await deliverText({ via: 'reply', id: 'job' }, 'hi', deps)).toEqual(refused);
+  });
+
+  it('M5: a message the queue holds is no refusal', async () => {
+    const held = { id: 'm2', delivered: false, queued: true, position: 2, blocked: 'dialog' };
+    const { deps } = deliverDeps({ submit: async () => held });
+    expect(await deliverText({ via: 'pane', paneId: 'p1' }, 'hi', deps)).toEqual(held);
   });
 });
