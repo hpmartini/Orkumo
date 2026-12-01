@@ -30,7 +30,8 @@ Reihenfolge, mit erkennbarem Absender; der Absender sieht, ob und wann sie zuges
    (`orkumo send --answer`, `source: 'answer'`) geht bei leerer Warteschlange sofort in den
    Dialog: so beantwortet ein Orchestrator die Frage eines Workers wie heute.
 5. Ausnahmen, die nie zurückgehalten werden: Dialog-Antworten und Tasten aus der UI (Esc/Stop,
-   nummerierte Wahl, `!`-Shellzeilen), Handoff + Reset (eigene Turn-Wartelogik).
+   nummerierte Wahl), Handoff + Reset (eigene Turn-Wartelogik). `!`-Shellzeilen gehen bei offenem
+   Dialog sofort hinein, sonst warten sie wie Nachrichten auf das Turn-Ende.
 6. Persistenz: `<data>/delivery-queue.json` (atomar geschrieben bei jeder Änderung). Nach einem
    Neustart des Servers laufen die Warteschlangen weiter. „Pane nicht verbunden“ beim Tippen
    (PTY nach Neustart noch nicht wieder angebunden) zählt als „läuft nicht“, nicht als Fehler:
