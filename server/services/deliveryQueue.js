@@ -20,6 +20,10 @@
  * A target that cannot be typed into (its terminal is not attached after a server restart) is no
  * error: the message stays and waits for the target, like a target that runs nothing.
  *
+ * A target whose state cannot be read (the probe fails) waits like that too - but not forever:
+ * after `goneMs` its messages are dropped with the reason "agent state unreadable", so a broken
+ * listing shows what it did instead of holding the messages silently.
+ *
  * `start()` resumes the pumping of the persisted queues after a server restore, `stop()` stops it
  * again; the queues stay on disk either way.
  */
@@ -51,6 +55,12 @@ const STORE_VERSION = 1;
 /** A message that was delivered or dropped keeps this much of its text in the history */
 const HISTORY_TEXT_MAX = 500;
 
+/**
+ * The idle polls after which a turn is over even when the turn counter does not grow: a turn
+ * that was stopped with Esc writes no end marker, so the counter stays (review N1).
+ */
+const IDLE_EDGE_POLLS = 5;
+
 /** The start of a text for the history; a character is not cut in half */
 const previewOf = (text) => {
   if (typeof text !== 'string' || text.length <= HISTORY_TEXT_MAX) return text;
@@ -75,12 +85,14 @@ export function createDeliveryQueue({
   log = console,
 }) {
   /**
-   * key -> { key, target, held: record[], inFlight, notRunningSince, notConnectedSince, idlePolls, blocked }
+   * key -> { key, target, held: record[], inFlight, notRunningSince, notConnectedSince,
+   *          notReadableSince, idlePolls, blocked }
    *
    * `idlePolls` counts the polls since the last busy one. It belongs to the target, not to the
    * in-flight message, so the in-flight message keeps the shape { id, at, turns0, sawBusy }.
    * `notConnectedSince` marks the moment the target could not be typed into (its terminal is not
-   * attached); `blocked` names the reason its messages wait ('dialog').
+   * attached); `notReadableSince` the moment its state could not be read (the probe failed);
+   * `blocked` names the reason its messages wait ('dialog').
    */
   const targets = new Map();
   /** key -> record[] (delivered/dropped), capped at historyMax */
@@ -112,6 +124,7 @@ export function createDeliveryQueue({
         inFlight: null,
         notRunningSince: null,
         notConnectedSince: null,
+        notReadableSince: null,
         idlePolls: 0,
         blocked: null,
       };
@@ -396,7 +409,13 @@ export function createDeliveryQueue({
    */
   const pumpTarget = async (entry) => {
     const { ok, result } = await probeTarget(entry.target);
-    if (!ok) return;
+    if (!ok) {
+      // The state of the target cannot be read: its messages wait for it, but not forever (N3).
+      if (entry.notReadableSince === null) entry.notReadableSince = now();
+      else if (now() - entry.notReadableSince >= goneMs) dropUnreadable(entry);
+      return;
+    }
+    entry.notReadableSince = null;
     entry.blocked = blockedOf(result);
 
     if (!result.running) {
@@ -432,8 +451,11 @@ export function createDeliveryQueue({
         // decides - two idle polls - and the deadline frees a target that starts no turn at all.
         const counter = flight.turns0 !== null && typeof result.turns === 'number';
         const grace = !flight.sawBusy && now() - flight.at >= startGraceMs;
+        // A turn that was stopped with Esc writes no end marker, so the counter stays and the
+        // flight would wait forever: after five idle polls (≈5 s) the edge frees it (review N1).
+        const edge = flight.sawBusy && entry.idlePolls >= IDLE_EDGE_POLLS;
         const over = counter
-          ? result.turns > flight.turns0 || grace
+          ? result.turns > flight.turns0 || grace || edge
           : (flight.sawBusy && entry.idlePolls >= 2) || grace;
         if (!over) return;
         // The poll that sees the turn end frees the turn only: the next poll (idle again)
@@ -508,6 +530,26 @@ export function createDeliveryQueue({
     persist();
   };
 
+  /**
+   * The state of a target stayed unreadable: its messages wait no longer. The reason names the
+   * cause - the state of the agent could not be read (review N3).
+   */
+  const dropUnreadable = (entry) => {
+    const dropped = entry.held.splice(0, entry.held.length);
+    entry.inFlight = null;
+    entry.notReadableSince = null;
+    for (const record of dropped) {
+      markDropped(record, 'agent state unreadable');
+    }
+    if (dropped.length > 0) {
+      log.warn?.(
+        `delivery queue: dropped ${dropped.length} message(s) of ${entry.key}: the agent state is unreadable`
+      );
+      onChange();
+    }
+    persist();
+  };
+
   const pump = async () => {
     if (pumping || !started) return;
     pumping = true;
@@ -565,6 +607,10 @@ export function createDeliveryQueue({
       records.set(record.id, record);
       const { ok, result } = await probeTarget(target);
       if (ok) entry.blocked = blockedOf(result);
+      else if (entry.notReadableSince === null) {
+        // the state of the target cannot be read: the deadline for the unreadable state starts
+        entry.notReadableSince = now();
+      }
       if (ok && !result.running && entry.notRunningSince === null) {
         // the deadline for "the agent is gone" starts with the first sign of it
         entry.notRunningSince = now();

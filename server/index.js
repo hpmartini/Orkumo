@@ -50,7 +50,7 @@ import {
   PANE_MESSAGE_PATH,
   AGENT_REPLY_PATH,
 } from './services/agentMessages.js';
-import { createDeliveryProbe } from './services/deliveryProbe.js';
+import { createDeliveryProbe, createRowLister } from './services/deliveryProbe.js';
 import {
   createHandoffReset,
   createPaneLookup,
@@ -1522,7 +1522,12 @@ function sendAgentError(res, error) {
 const deliveryQueue = createDeliveryQueue({
   file: path.join(getDataPath(), 'delivery-queue.json'),
   probe: createDeliveryProbe({
-    listRows: () => agentService.currentSessions(),
+    // The rows of the agents: a failing Claude listing must not blind the omp panes, so their
+    // rows are listed on their own then (the tolerance of the watcher).
+    listRows: createRowLister({
+      listAll: () => agentService.currentSessions(),
+      listOmp: () => listOmpSessions({ panes: agentService.agentPanes() }),
+    }),
     ptySessions: getAllPtySessions,
     paneHasAgentPty,
   }),

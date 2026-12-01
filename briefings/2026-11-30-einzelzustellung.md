@@ -80,11 +80,15 @@ Belege: `~/MAGOS/system/runs/handoff/orkumo-einzelzustellung-research.md` (Live-
   (bracketed paste + Enter). Variante B (Claude `ctrl+x ctrl+s`, omp `ctrl+q`) greift in den
   laufenden Turn ein und bleibt außen vor.
 - Turn-Ende: Zähler abgeschlossener Turns aus dem Transkript, inkrementell gelesen
-  (`server/services/deliveryProbe.js`): Claude `system`/`turn_duration`, omp letzte
+  (`server/services/deliveryProbe.js`): Claude `system`/`turn_duration` oder `stop_hook_summary`
+  (einmal je Turn) und ein abgebrochener Turn (`[Request interrupted by user`), omp letzte
   Assistant-`message` mit `stopReason ∈ {stop, aborted, error, length}`. Ein Pegel
-  („gerade idle“) allein verpasst kurze Turns zwischen zwei Abfragen; der Zähler nicht.
-- Beschäftigt/Dialog: Zeilenstatus (`busy`, `waiting`/`waitingFor`); ohne Zeile (pi) PTY-Ausgabe
-  der letzten 3 s, ohne Zähler (dann Flanke busy → zweimal idle, sonst Frist).
+  („gerade idle“) allein verpasst kurze Turns zwischen zwei Abfragen; der Zähler nicht. Fehlt
+  der Marker trotzdem, gibt die Flanke nach 5 Idle-Abfragen ohne Dialog frei.
+- Beschäftigt/Dialog: Zeilenstatus (`busy`, `waiting`/`waitingFor`). Fehlt die Zeile eines Panes,
+  dessen Terminal Claude oder omp ausführt, gilt der Zustand als unbekannt und damit als
+  beschäftigt (kein Tippen in einen unsichtbaren Dialog). Andere Harnesses ohne Zeile (pi):
+  PTY-Ausgabe der letzten 3 s, ohne Zähler (dann Flanke busy → zweimal idle, sonst Frist).
 - Sicherheitsabstand: Zustellung erst nach zwei aufeinanderfolgenden Idle-Abfragen (≥ 1 s;
   gemessen reichen 150 ms Claude / 200 ms omp nach dem Marker).
 - Dialog (Berechtigung, AskUserQuestion, omp ask): nie tippen; der Text würde verschluckt oder

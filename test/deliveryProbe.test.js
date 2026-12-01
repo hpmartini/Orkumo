@@ -6,7 +6,8 @@ import path from 'path';
 // node-pty is a native module - keep it out of the unit test
 vi.mock('node-pty', () => ({ spawn: vi.fn() }));
 
-const { createDeliveryProbe } = await import('../server/services/deliveryProbe.js');
+const { createDeliveryProbe, createRowLister } =
+  await import('../server/services/deliveryProbe.js');
 const { IDLE_STOPS } = await import('../server/services/ompSessions.js');
 const { isTurnActive } = await import('../server/services/agentService.js');
 
@@ -38,6 +39,11 @@ const turnEnd = () => ({ type: 'system', subtype: 'turn_duration', durationMs: 1
 const stopHook = () => ({ type: 'system', subtype: 'stop_hook_summary', hookCount: 1 });
 /** A Claude record that ran a turn: the prompt or the answer of the agent */
 const claudeActivity = () => ({ type: 'assistant', message: { role: 'assistant', content: [] } });
+/** The record of a turn that was stopped with Esc: Claude writes no end marker then (N1) */
+const interrupted = () => ({
+  type: 'user',
+  message: { role: 'user', content: '[Request interrupted by user]' },
+});
 /** An omp assistant message with the given stop reason (research §5.4) */
 const ompAssistant = (stopReason) => ({
   type: 'message',
@@ -88,11 +94,18 @@ const jobRow = (over = {}) => ({
   ...over,
 });
 
+/**
+ * A PTY session as `getAllPtySessions` returns it: the command it runs (`shell`) names the
+ * harness of a pane whose row is missing (R1).
+ */
 const pty = (paneId, over = {}) => ({
   id: `agent-${paneId}-1700000000000`,
+  cwd: '/tmp/p1',
   pid: 99,
   createdAt: 1,
   outputAt: null,
+  paneEnvSet: true,
+  shell: null,
   ...over,
 });
 
@@ -211,6 +224,19 @@ describe('deliveryProbe - pane', () => {
 
     fs.appendFileSync(file, line.slice(20));
     expect((await probe(PANE)).turns).toBe(2);
+  });
+
+  it('N1: counts an interrupted turn as a turn end', async () => {
+    // a turn that was stopped with Esc writes no end marker (Claude skips the stop hooks): the
+    // interrupt record itself is the end of the turn
+    const file = transcript('claude.jsonl', [claudeActivity(), interrupted()]);
+    const { probe } = setup({
+      rows: [claudeRow()],
+      ptys: [pty('p1')],
+      locate: () => file,
+    });
+
+    expect((await probe(PANE)).turns).toBe(1);
   });
 
   it('reads only the bytes the transcript grew by', async () => {
@@ -437,6 +463,36 @@ describe('deliveryProbe - pane', () => {
     expect((await probe(PANE)).busy).toBe(true);
   });
 
+  it('R1: counts a pane of an unknown harness as busy while its terminal prints', async () => {
+    // a pi pane has no row and no harness we can read: its terminal says whether it works
+    const { probe, state } = setup({
+      rows: [],
+      ptys: [pty('p9', { shell: '/usr/local/bin/pi', outputAt: NOW - 500 })],
+    });
+
+    expect(await probe({ via: 'pane', paneId: 'p9' })).toEqual({
+      running: true,
+      busy: true,
+      dialog: false,
+      turns: null,
+    });
+
+    // quiet for more than three seconds: no turn
+    state.ptys[0].outputAt = NOW - 5000;
+    expect((await probe({ via: 'pane', paneId: 'p9' })).busy).toBe(false);
+  });
+
+  it('R1: counts a pane without an agent terminal as idle when its row is missing', async () => {
+    // without an agent terminal there is nothing to type into: the quiet terminal says nothing
+    const { probe } = setup({
+      rows: [],
+      ptys: [pty('p1', { outputAt: NOW - 5000 })],
+      paneHasAgentPty: () => false,
+    });
+
+    expect((await probe(PANE)).busy).toBe(false);
+  });
+
   it('reports a pane without an agent terminal as not running', async () => {
     // the server types into the held agent PTY of the pane, not into any terminal with its name
     const { probe } = setup({
@@ -476,7 +532,8 @@ describe('deliveryProbe - pane', () => {
     await probe(PANE);
     expect(calls).toBe(1);
 
-    at += 1000;
+    // the rows are as old as the last refresh of the watcher (2.5 s): they are reused that long
+    at += 2500;
     await probe(PANE);
     expect(calls).toBe(2);
   });
@@ -590,5 +647,61 @@ describe('deliveryProbe - background job', () => {
     });
 
     expect((await probe(JOB)).dialog).toBe(false);
+  });
+});
+
+describe('the rows of the delivery probe (N3)', () => {
+  it('lists the omp rows when the full listing fails', async () => {
+    // a Claude CLI that is missing must not blind the omp panes
+    const lister = createRowLister({
+      listAll: async () => {
+        throw new Error('Claude Code CLI not found');
+      },
+      listOmp: async () => [ompRow()],
+    });
+
+    expect(await lister()).toEqual([ompRow()]);
+  });
+
+  it('takes the rows of the full listing when it works', async () => {
+    const lister = createRowLister({
+      listAll: async () => [claudeRow()],
+      listOmp: async () => [ompRow()],
+    });
+
+    expect(await lister()).toEqual([claudeRow()]);
+  });
+
+  it('survives a failing omp listing too', async () => {
+    const lister = createRowLister({
+      listAll: async () => {
+        throw new Error('Claude Code CLI not found');
+      },
+      listOmp: async () => {
+        throw new Error('no omp sessions');
+      },
+      log: { warn() {} },
+    });
+
+    expect(await lister()).toEqual([]);
+  });
+
+  it('reports the failure of the listing', async () => {
+    const warn = vi.fn();
+    const lister = createRowLister({
+      listAll: async () => {
+        throw new Error('Claude Code CLI not found');
+      },
+      listOmp: async () => [],
+      log: { warn },
+    });
+
+    await lister();
+    expect(warn).toHaveBeenCalled();
+    expect(String(warn.mock.calls[0][0])).toContain('Claude Code CLI not found');
+
+    // the pump asks every second: the failure is reported once per streak
+    await lister();
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });

@@ -491,7 +491,8 @@ export function killPtySession(sessionId, pid) {
 
 /**
  * Get all active PTY sessions
- * @returns {Array} Active session info
+ * @returns {Array} Active session info (with the command the terminal runs: it names the harness
+ *   of a pane whose row is missing - the delivery probe reads it)
  */
 export function getAllPtySessions() {
   return Array.from(ptySessions.entries()).map(([id, session]) => ({
@@ -501,6 +502,7 @@ export function getAllPtySessions() {
     createdAt: session.createdAt,
     outputAt: session.outputAt ?? null,
     paneEnvSet: session.paneEnvSet,
+    shell: session.shell ?? null,
   }));
 }
 

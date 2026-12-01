@@ -58,26 +58,22 @@ export function respondDelivery(res, result) {
   return res.json(result);
 }
 
-/** Does the agent row wait for an answer in a dialog (a permission prompt, a question)? */
-const waitsInDialog = (row) =>
-  !!row && (!!row.waitingFor || row.status === 'waiting' || row.displayState === 'needs-input');
-
 /** The keys the peek panel sends into a dialog: a numbered choice, or a letter such as y / n */
 const DIALOG_KEY = /^[1-9a-z]$/i;
 
 /**
- * The source of a UI reply that names none. A reply meant for a dialog is an answer and is never
- * held (briefings/2026-11-30-einzelzustellung.md §5): a key of the peek panel (a numbered choice),
- * a `!` shell line, or any text while the agent waits in a dialog. Every other reply is a plain
- * UI message, which the queue holds like any message.
+ * The source of a UI reply that names none. The keys of the peek panel (a numbered choice) and
+ * the `!` shell lines answer a dialog and are never held
+ * (briefings/2026-11-30-einzelzustellung.md §5). Every other reply is a plain UI message, which
+ * the queue holds like any message - a free text is no answer: only an explicit `source: 'answer'`
+ * goes into a dialog, a briefing typed there would answer the permission prompt (§4).
  *
  * @param {string} text the reply
- * @param {object|null} row the agent row the reply goes to
  * @returns {'answer'|'ui'}
  */
-export function replySource(text, row) {
+export function replySource(text) {
   const typed = text.trim();
-  return DIALOG_KEY.test(typed) || typed.startsWith('!') || waitsInDialog(row) ? 'answer' : 'ui';
+  return DIALOG_KEY.test(typed) || typed.startsWith('!') ? 'answer' : 'ui';
 }
 
 /**
@@ -112,9 +108,10 @@ export function createPaneMessageHandler({ queue, paneHasPty, guardEnding }) {
 
 /**
  * The handler of the reply route. A background job with a live process gets its replies through
- * the delivery queue, one per turn; a reply meant for a dialog (replySource) is an answer and goes
- * in at once. `mode: 'resume'`, a job without a process and every other session are handled by
- * `replySession`, as before the queue.
+ * the delivery queue, one per turn; a key of the peek panel or a `!` shell line (replySource) is
+ * an answer and goes into the dialog of the job at once, every other reply waits for its turn.
+ * `mode: 'resume'`, a job without a process and every other session are handled by `replySession`,
+ * as before the queue.
  *
  * @param {object} deps
  * @param {object} deps.queue the delivery queue
@@ -137,7 +134,7 @@ export function createReplyHandler({ queue, liveJob, replySession, guardEnding, 
         respondDelivery(
           res,
           await queue.submit({ via: 'reply', id: req.params.id }, req.body.text, {
-            source: req.body.source ?? replySource(req.body.text, job),
+            source: req.body.source ?? replySource(req.body.text),
             from: req.body.from ?? null,
           })
         );

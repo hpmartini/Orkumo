@@ -7,6 +7,7 @@ import {
   targetKey,
   TargetNotConnectedError,
 } from '../server/services/deliveryQueue.js';
+import { createDeliveryProbe } from '../server/services/deliveryProbe.js';
 
 const PANE = { via: 'pane', paneId: 'p1' };
 const PANE_KEY = 'pane:p1';
@@ -214,6 +215,40 @@ describe('deliveryQueue - submit', () => {
     expect(delivered).toEqual([]);
   });
 
+  it('R1: delivers a message to a pi pane whose terminal is quiet', async () => {
+    // a pi pane has no row and no harness we can read: its quiet terminal means it is idle, so
+    // the message goes in at once (the real probe over the real listing shape)
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delivery-queue-'));
+    const delivered = [];
+    const queue = createDeliveryQueue({
+      file: path.join(dir, 'delivery-queue.json'),
+      probe: createDeliveryProbe({
+        listRows: async () => [],
+        ptySessions: () => [
+          {
+            id: 'agent-p9-1700000000000',
+            cwd: '/tmp/p9',
+            pid: 99,
+            createdAt: 1,
+            outputAt: Date.now() - 5000,
+            paneEnvSet: true,
+            shell: '/usr/local/bin/pi',
+          },
+        ],
+        locate: () => null,
+      }),
+      deliver: async (target, text) => delivered.push(text),
+      log: { warn: vi.fn() },
+    });
+    queue.start();
+
+    const res = await queue.submit({ via: 'pane', paneId: 'p9' }, 'hallo');
+
+    expect(res.delivered).toBe(true);
+    expect(delivered).toEqual(['hallo']);
+    queue.stop();
+  });
+
   it('serializes concurrent submits for the same target', async () => {
     const { queue, delivered } = setup();
 
@@ -336,6 +371,31 @@ describe('deliveryQueue - pump', () => {
 
     // the turn ended: the counter grows
     state.turns = 1;
+    await tick();
+    await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a', 'b']);
+  });
+
+  it('N1: frees the flight of an interrupted turn even when the counter does not grow', async () => {
+    // the turn was stopped with Esc: it writes no end marker, so the counter stays - the idle edge
+    // frees the flight anyway, after five idle polls
+    const { queue, state, delivered } = setup({ state: fakeState({ busy: true }) });
+
+    await queue.submit(PANE, 'a');
+    state.busy = false;
+    await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a']);
+
+    await queue.submit(PANE, 'b');
+
+    // the target works and is idle again, but no turn ended: the counter stays
+    state.busy = true;
+    await tick();
+    state.busy = false;
+    for (let i = 0; i < 4; i++) await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a']);
+
+    // the fifth idle poll ends the turn: the message goes out with the next poll
     await tick();
     await tick();
     expect(delivered.map((d) => d.text)).toEqual(['a', 'b']);
@@ -570,9 +630,36 @@ describe('deliveryQueue - pump', () => {
     const res = await failing.submit(PANE, 'a');
     expect(res.queued).toBe(true);
 
-    await tick(6000);
+    await tick(1000);
     expect(failing.status(res.id).state).toBe('held');
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('N3: drops the messages of a target whose state stays unreadable', async () => {
+    // the state of the target cannot be read for a minute: the messages wait no longer, and the
+    // reason says why they are gone
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delivery-queue-'));
+    const warn = vi.fn();
+    const failing = createDeliveryQueue({
+      file: path.join(dir, 'delivery-queue.json'),
+      probe: async () => {
+        throw new Error('probe exploded');
+      },
+      deliver: async () => {},
+      goneMs: 5000,
+      log: { warn },
+    });
+    failing.start();
+
+    const res = await failing.submit(PANE, 'a');
+    expect(res.queued).toBe(true);
+
+    await tick(6000);
+    expect(failing.status(res.id)).toMatchObject({
+      state: 'dropped',
+      reason: 'agent state unreadable',
+    });
+    expect(failing.heldFor(PANE_KEY)).toEqual([]);
   });
 });
 

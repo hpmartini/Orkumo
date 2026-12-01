@@ -23,6 +23,7 @@ import {
 import { createDeliveryQueue } from '../server/services/deliveryQueue.js';
 import {
   createPtySession,
+  getAllPtySessions,
   killPtySession,
   paneHasAgentPty,
 } from '../server/services/ptyService.js';
@@ -134,10 +135,19 @@ describe('agent message routes over a real delivery queue', () => {
       expect(queue.history('job:job1')).toMatchObject([{ source: 'answer', text: '1' }]);
     });
 
-    it('B1: any text answers the dialog while the job waits in one', async () => {
+    it('N2: a plain text does not answer the dialog of a job - only an explicit answer does', async () => {
       probeState = DIALOG;
       row = WAITING_JOB;
       const res = await reply({ text: 'yes, go on' });
+      expect(res.body).toMatchObject({ delivered: false, queued: true, blocked: 'dialog' });
+      expect(typed).toEqual([]);
+      expect(queue.heldFor('job:job1')).toMatchObject([{ text: 'yes, go on', source: 'ui' }]);
+    });
+
+    it('N2: an explicit answer goes into the dialog of a job that waits in one', async () => {
+      probeState = DIALOG;
+      row = WAITING_JOB;
+      const res = await reply({ text: 'yes, go on', source: 'answer' });
       expect(res.body).toMatchObject({ delivered: true, queued: false });
       expect(typed).toEqual([['job1', 'yes, go on']]);
       expect(queue.history('job:job1')[0].source).toBe('answer');
@@ -268,28 +278,21 @@ describe('sender of a message (n1)', () => {
   });
 });
 
-describe('source of a UI reply (B1)', () => {
-  const waiting = { kind: 'background', waitingFor: 'permission prompt' };
-  const working = { kind: 'background', waitingFor: null, state: 'working' };
-
+describe('source of a UI reply (B1, N2)', () => {
   it('keys of the peek panel and `!` lines are answers', () => {
     for (const text of ['1', '9', ' 2 ', 'y', 'N', '!ls', '  !git status']) {
-      expect(replySource(text, working)).toBe('answer');
+      expect(replySource(text)).toBe('answer');
     }
   });
 
-  it('any text is an answer while the row waits for one', () => {
-    expect(replySource('yes, go on', waiting)).toBe('answer');
-    expect(replySource('yes', { status: 'waiting' })).toBe('answer');
-    expect(replySource('yes', { displayState: 'needs-input' })).toBe('answer');
-  });
-
-  it('other text is a plain message', () => {
-    expect(replySource('please rebase', working)).toBe('ui');
-    expect(replySource('12', working)).toBe('ui');
-    expect(replySource('no', working)).toBe('ui');
-    expect(replySource('1 and 2', working)).toBe('ui');
-    expect(replySource('please rebase', null)).toBe('ui');
+  it('N2: a free text is no answer - not even while the agent waits in a dialog', () => {
+    // only an explicit answer (`source: 'answer'`) goes into a dialog: a briefing typed there
+    // would answer the permission prompt (spec §4)
+    expect(replySource('yes, go on')).toBe('ui');
+    expect(replySource('please rebase')).toBe('ui');
+    expect(replySource('12')).toBe('ui');
+    expect(replySource('no')).toBe('ui');
+    expect(replySource('1 and 2')).toBe('ui');
   });
 });
 
@@ -299,7 +302,19 @@ describe('the agent terminal of a pane (m3)', () => {
     try {
       expect(paneHasAgentPty('pm3')).toBe(false);
     } finally {
-      killPtySession(shell.id);
+      killPtySession(shell.sessionId);
+    }
+  });
+
+  it('R1: the sessions name the command they run', () => {
+    // the probe reads the command of the terminal to know the harness of a pane whose row is
+    // missing - so the listing has to name it
+    const shell = createPtySession(`agent-pm3-${Date.now()}`, os.tmpdir());
+    try {
+      const session = getAllPtySessions().find((s) => s.id === shell.sessionId);
+      expect(session?.shell).toBeTruthy();
+    } finally {
+      killPtySession(shell.sessionId);
     }
   });
 });

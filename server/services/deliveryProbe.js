@@ -16,7 +16,9 @@
  *
  * A target whose state cannot be read is not an idle target: a failing row listing fails the
  * probe (the queue keeps the messages and tries again) and a pane whose row is missing counts as
- * working. The rows are listed once per round, not once per target.
+ * working when its terminal runs a harness we know - its state is unknown then. A pane of an
+ * unknown harness (pi) counts as busy while its terminal prints. The rows are listed once per
+ * round, not once per target.
  *
  * Everything around the probe is injected (the rows, the PTYs, the transcript locator, the clock
  * and the file access), so the probe runs without a harness.
@@ -105,6 +107,17 @@ const harnessOfPty = (pty) => {
 };
 
 /**
+ * The terminal of a pane whose command names the harness: the newest one of the pane that runs a
+ * harness we know. A plain terminal of the pane says nothing about the agent (review R1).
+ */
+const agentPtyOf = (ptys, paneId) => {
+  const ofPane = ptys.filter((s) => paneIdOf(s.id) === paneId);
+  const named = ofPane.filter((s) => harnessOfPty(s) !== null);
+  const pool = named.length > 0 ? named : ofPane;
+  return pool.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0] ?? null;
+};
+
+/**
  * Does the row run a turn right now?
  * - a Claude job: `agentService.isTurnActive` decides — `tempo` is the live turn signal, `status`
  *   the fallback for a job file without it, and a finished job (`state: 'done'`) or an idle one
@@ -170,6 +183,24 @@ const isOmpTurnEnd = (record) =>
   record.message?.role === 'assistant' &&
   IDLE_STOPS.has(record.message?.stopReason);
 
+/**
+ * Claude's marker of a turn that was stopped with Esc: it writes no end marker then (Claude
+ * skips the stop hooks), so the interrupt record itself is the end of the turn (review N1).
+ */
+const INTERRUPTED = '[Request interrupted by user';
+
+/** The text of a Claude record's content: a string or the blocks of a message */
+const contentText = (content) =>
+  typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map((block) => (typeof block?.text === 'string' ? block.text : '')).join('')
+      : '';
+
+/** Claude's record of a turn that was stopped with Esc (it writes no end marker then) */
+const isClaudeInterrupt = (record) =>
+  record.type === 'user' && contentText(record.message?.content).includes(INTERRUPTED);
+
 /** A Claude record that ran a turn: the prompt or the answer of the agent */
 const CLAUDE_ACTIVITY = /"type"\s*:\s*"(?:user|assistant)"/;
 
@@ -190,13 +221,20 @@ const parseRecord = (line) => {
 /**
  * The turn ends of a Claude transcript: `system`/`turn_duration` and `system`/`stop_hook_summary`
  * (a short turn writes no `turn_duration`, research §5.4). Both markers of one turn count once:
- * a turn end counts only when a user or assistant record ran before it.
+ * a turn end counts only when a user or assistant record ran before it. A turn that was stopped
+ * with Esc writes no marker at all - its interrupt record is the end (review N1).
  */
 const countClaudeTurns = (state, line) => {
   let counted = 0;
   if (line.includes('turn_duration') || line.includes('stop_hook_summary')) {
     const record = parseRecord(line);
     if (record && isClaudeTurnEnd(record) && state.activity) {
+      state.activity = false;
+      counted = 1;
+    }
+  } else if (line.includes(INTERRUPTED)) {
+    const record = parseRecord(line);
+    if (record && isClaudeInterrupt(record) && state.activity) {
       state.activity = false;
       counted = 1;
     }
@@ -229,6 +267,37 @@ const takeLines = (state, chunk) => {
 };
 
 /**
+ * The rows of the delivery probe: the whole listing, or - when it fails - the rows of the omp
+ * panes alone. A Claude CLI that is missing or times out must not blind the omp panes (the
+ * tolerance of refreshSessions): their rows are listed on their own then.
+ *
+ * @param {object} deps
+ * @param {() => Promise<object[]>} deps.listAll the whole listing (agentService.currentSessions)
+ * @param {() => Promise<object[]>} deps.listOmp the rows of the omp panes alone
+ * @param {{warn?: Function}} [deps.log] where the failure of the listing is reported
+ * @returns {() => Promise<object[]>} the rows of the agents
+ */
+export function createRowLister({ listAll, listOmp, log = console }) {
+  // the failure is reported once per streak: the pump asks every second while a message waits
+  let failed = false;
+  return async () => {
+    try {
+      const rows = (await listAll()) ?? [];
+      failed = false;
+      return rows;
+    } catch (error) {
+      if (!failed) {
+        failed = true;
+        log.warn?.(
+          `delivery probe: the agent listing failed (${error.message}), the omp rows are used`
+        );
+      }
+      return (await listOmp().catch(() => [])) ?? [];
+    }
+  };
+}
+
+/**
  * @param {object} deps
  * @param {() => Promise<object[]>} deps.listRows the agent rows (agentService.currentSessions)
  * @param {() => object[]} deps.ptySessions the PTY sessions (getAllPtySessions)
@@ -237,7 +306,8 @@ const takeLines = (state, chunk) => {
  * @param {() => number} [deps.now] the clock in milliseconds
  * @param {(file: string) => Promise<{size: number, ino: number}|null>} [deps.statFile] size and identity of a file
  * @param {(file: string, offset: number, length: number) => Promise<Buffer>} [deps.readRange] the bytes of a file
- * @param {number} [deps.rowsCacheMs] how long the listed rows are reused (the pump reads them once per round)
+ * @param {number} [deps.rowsCacheMs] how long the listed rows are reused - the rows cannot be
+ *   fresher than the last refresh of the watcher (2.5 s), so they are reused that long
  */
 export function createDeliveryProbe({
   listRows,
@@ -247,7 +317,7 @@ export function createDeliveryProbe({
   now = Date.now,
   statFile = defaultStatFile,
   readRange = defaultReadRange,
-  rowsCacheMs = 1000,
+  rowsCacheMs = 2500,
 }) {
   /** target key -> the counter state of its transcript */
   const states = new Map();
@@ -363,12 +433,7 @@ export function createDeliveryProbe({
     const [rows, ptys] = await Promise.all([rowsOf(), ptysOf()]);
     const row = rowOf(rows, target);
 
-    const pty =
-      target.via === 'pane'
-        ? (ptys
-            .filter((s) => paneIdOf(s.id) === target.paneId)
-            .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0] ?? null)
-        : null;
+    const pty = target.via === 'pane' ? agentPtyOf(ptys, target.paneId) : null;
 
     // A pane whose row is missing: the command its terminal runs names the harness. Its state is
     // unknown then - it counts as working, so no text goes into a dialog we cannot see.
