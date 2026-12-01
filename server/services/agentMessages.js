@@ -1,15 +1,24 @@
 /**
- * The messages an agent gets: the schemas they share and the route that hands a message to the
+ * The messages an agent gets: the schemas they share and the routes that hand a message to the
  * delivery queue.
  *
- * The route lives in its own module so a test can mount it over a real queue, a real probe and a
- * real PTY (test/deliveryIntegration.test.js) without starting the whole server.
+ * The routes live in their own module so a test can mount them over a real queue (the pane route
+ * also over a real probe and a real PTY, test/deliveryIntegration.test.js) without starting the
+ * whole server.
  */
 import { z } from 'zod';
 
-/** Who sent a message and where it came from: the delivery queue keeps both with the message */
+/**
+ * Who sent a message and where it came from: the delivery queue keeps both with the message.
+ * `from` is printed as it is by `orkumo queue`: one line, no control characters.
+ */
 export const messageSenderSchema = {
-  from: z.string().max(200).optional(),
+  from: z
+    .string()
+    .max(200)
+    // eslint-disable-next-line no-control-regex
+    .refine((t) => !/[\x00-\x1f\x7f]/.test(t), 'Sender must not contain control characters')
+    .optional(),
   source: z.enum(['cli', 'ui', 'answer']).optional(),
 };
 
@@ -29,6 +38,48 @@ export const typedTextSchema = (max) =>
 /** The route of a message for the agent of a pane */
 export const PANE_MESSAGE_PATH = '/api/agents/panes/:paneId/message';
 
+/** The route of a reply to an agent session (a running background job goes through the queue) */
+export const AGENT_REPLY_PATH = '/api/agents/:id/reply';
+
+/**
+ * Answers a request with the result of the delivery queue. A message the queue dropped at submit
+ * (neither delivered nor queued) is an error: a 200 would tell the sender "sent" - the CLI, the
+ * peek panel, the Status card - for a message that is lost.
+ *
+ * @param {object} res the response
+ * @param {{ delivered: boolean, queued: boolean, reason?: string }} result the queue's answer
+ */
+export function respondDelivery(res, result) {
+  if (!result.delivered && !result.queued) {
+    return res
+      .status(502)
+      .json({ ...result, error: result.reason || 'The message was not delivered' });
+  }
+  return res.json(result);
+}
+
+/** Does the agent row wait for an answer in a dialog (a permission prompt, a question)? */
+const waitsInDialog = (row) =>
+  !!row && (!!row.waitingFor || row.status === 'waiting' || row.displayState === 'needs-input');
+
+/** The keys the peek panel sends into a dialog: a numbered choice, or a letter such as y / n */
+const DIALOG_KEY = /^[1-9a-z]$/i;
+
+/**
+ * The source of a UI reply that names none. A reply meant for a dialog is an answer and is never
+ * held (briefings/2026-11-30-einzelzustellung.md §5): a key of the peek panel (a numbered choice),
+ * a `!` shell line, or any text while the agent waits in a dialog. Every other reply is a plain
+ * UI message, which the queue holds like any message.
+ *
+ * @param {string} text the reply
+ * @param {object|null} row the agent row the reply goes to
+ * @returns {'answer'|'ui'}
+ */
+export function replySource(text, row) {
+  const typed = text.trim();
+  return DIALOG_KEY.test(typed) || typed.startsWith('!') || waitsInDialog(row) ? 'answer' : 'ui';
+}
+
 /**
  * The handler of the pane message route: the message goes into the delivery queue, which holds it
  * until the agent's turn ends, so the harness reads one message per turn instead of a block of
@@ -36,7 +87,8 @@ export const PANE_MESSAGE_PATH = '/api/agents/panes/:paneId/message';
  *
  * @param {object} deps
  * @param {object} deps.queue the delivery queue
- * @param {(paneId: string) => boolean} deps.paneHasPty does the pane run an agent terminal?
+ * @param {(paneId: string) => boolean} deps.paneHasPty does the pane run an agent terminal the
+ *   server can type into? (ptyService.paneHasAgentPty)
  * @param {(req: object, res: object, ctx: { paneId: string }) => Promise<boolean>} [deps.guardEnding]
  *   refuses the request when it would end the agent (an `/exit` or a `!` shell line)
  * @returns {(req: object, res: object) => Promise<void>}
@@ -48,11 +100,52 @@ export function createPaneMessageHandler({ queue, paneHasPty, guardEnding }) {
     // message in the queue until its turn ends
     if (!paneHasPty(req.params.paneId))
       return res.status(404).json({ error: 'No agent runs in this pane' });
-    res.json(
+    respondDelivery(
+      res,
       await queue.submit({ via: 'pane', paneId: req.params.paneId }, req.body.text, {
         source: req.body.source ?? 'ui',
         from: req.body.from ?? null,
       })
     );
+  };
+}
+
+/**
+ * The handler of the reply route. A background job with a live process gets its replies through
+ * the delivery queue, one per turn; a reply meant for a dialog (replySource) is an answer and goes
+ * in at once. `mode: 'resume'`, a job without a process and every other session are handled by
+ * `replySession`, as before the queue.
+ *
+ * @param {object} deps
+ * @param {object} deps.queue the delivery queue
+ * @param {(id: string) => Promise<object|null>} deps.liveJob the row of background job `id` while
+ *   it has a live process, else null
+ * @param {(id: string, text: string, options: { mode: string }) => Promise<object>} deps.replySession
+ *   replies without the queue (agentService.replySession)
+ * @param {(req: object, res: object, ctx: { ref: string }) => Promise<boolean>} [deps.guardEnding]
+ *   refuses the request when it would end the agent (an `/exit` or a `!` shell line)
+ * @param {(res: object, error: Error) => void} deps.sendError answers a failed request
+ * @returns {(req: object, res: object) => Promise<void>}
+ */
+export function createReplyHandler({ queue, liveJob, replySession, guardEnding, sendError }) {
+  return async (req, res) => {
+    try {
+      if (guardEnding && (await guardEnding(req, res, { ref: req.params.id }))) return;
+      const mode = req.body.mode || 'auto';
+      const job = mode === 'resume' ? null : await liveJob(req.params.id);
+      if (job) {
+        respondDelivery(
+          res,
+          await queue.submit({ via: 'reply', id: req.params.id }, req.body.text, {
+            source: req.body.source ?? replySource(req.body.text, job),
+            from: req.body.from ?? null,
+          })
+        );
+        return;
+      }
+      res.json(await replySession(req.params.id, req.body.text, { mode }));
+    } catch (error) {
+      sendError(res, error);
+    }
   };
 }

@@ -2014,6 +2014,15 @@ export function triggerRefresh() {
 }
 
 /**
+ * Emits the list of the last refresh again, for a change the rows do not show themselves (the
+ * messages the delivery queue holds): the subscribers add what they know to the same rows. Does
+ * nothing while no watcher runs (no list is cached then, and nobody listens).
+ */
+export function republishSessions() {
+  if (latestSessions) agentEvents.emit('sessions', latestSessions);
+}
+
+/**
  * All sessions: the watcher's current list while it runs (the store watches keep it fresh),
  * else a fresh `claude agents --json`.
  */

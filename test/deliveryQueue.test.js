@@ -163,6 +163,34 @@ describe('deliveryQueue - submit', () => {
     expect(delivered.map((d) => d.text)).toEqual(['antwort']);
   });
 
+  it('delivers an answer into the dialog ahead of the messages that wait for it', async () => {
+    // the answer is meant for the dialog: the report that waits must not block it
+    const { queue, delivered } = setup({ state: fakeState({ dialog: true }) });
+
+    const report = await queue.submit(PANE, 'bericht', { source: 'report' });
+    expect(report.queued).toBe(true);
+
+    const answer = await queue.submit(PANE, '1', { source: 'answer' });
+    expect(answer.delivered).toBe(true);
+    expect(answer.queued).toBe(false);
+
+    expect(delivered.map((d) => d.text)).toEqual(['1']);
+    // the report keeps its place
+    expect(queue.heldFor(PANE_KEY).map((e) => e.text)).toEqual(['bericht']);
+    expect(queue.status(report.id)).toMatchObject({ state: 'held', position: 1 });
+  });
+
+  it('delivers an answer to a target that asks for permission while it is busy', async () => {
+    // a job that asks keeps the turn active: the dialog decides, not the busy flag
+    const { queue, delivered } = setup({ state: fakeState({ busy: true, dialog: true }) });
+
+    const res = await queue.submit(PANE, '1', { source: 'answer' });
+
+    expect(res.delivered).toBe(true);
+    expect(res.queued).toBe(false);
+    expect(delivered.map((d) => d.text)).toEqual(['1']);
+  });
+
   it('holds a report while the target waits for a dialog answer', async () => {
     const { queue, delivered } = setup({ state: fakeState({ dialog: true }) });
 
@@ -222,6 +250,8 @@ describe('deliveryQueue - submit', () => {
 
     expect(res.delivered).toBe(false);
     expect(res.queued).toBe(false);
+    // the caller must see why the message is gone
+    expect(res.reason).toBe('no pty');
     expect(queue.status(res.id)).toMatchObject({ state: 'dropped', reason: 'no pty' });
     expect(warn).toHaveBeenCalled();
     expect(queue.heldFor(PANE_KEY)).toEqual([]);
@@ -252,6 +282,7 @@ describe('deliveryQueue - pump', () => {
     expect(delivered.map((d) => d.text)).toEqual(['a']);
 
     state.busy = false;
+    state.turns = 1; // the harness counts the finished turn
     await tick();
     await tick();
     await tick();
@@ -275,7 +306,67 @@ describe('deliveryQueue - pump', () => {
 
     // the turn ends, the second message follows
     state.busy = false;
+    state.turns = 1; // the harness counts the finished turn
     await tick();
+    await tick();
+    await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a', 'b']);
+  });
+
+  it('waits for the turn counter instead of the idle edge', async () => {
+    // the harness counts its turns: the counter is the proof that the turn ended, the idle edge
+    // alone misses short turns between two polls (spec: "Turn-Signal")
+    const { queue, state, delivered } = setup({ state: fakeState({ busy: true }) });
+
+    await queue.submit(PANE, 'a');
+    state.busy = false;
+    await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a']);
+
+    await queue.submit(PANE, 'b');
+
+    // the target looks idle, but the counter does not grow: the message waits
+    state.busy = true;
+    await tick();
+    state.busy = false;
+    await tick();
+    await tick();
+    await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a']);
+
+    // the turn ended: the counter grows
+    state.turns = 1;
+    await tick();
+    await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a', 'b']);
+  });
+
+  it('keeps the turn of a target that asks a question in the middle of it', async () => {
+    // a dialog belongs to the turn: the turn is not over, so the message that waits for its end
+    // stays (and the answer for the dialog goes in)
+    const { queue, state, delivered } = setup({ state: fakeState({ busy: true }) });
+
+    await queue.submit(PANE, 'a');
+    state.busy = false;
+    await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a']);
+
+    await queue.submit(PANE, 'b');
+
+    // the agent asks a question and waits for the answer
+    state.dialog = true;
+    await tick();
+    await tick();
+    await tick();
+    expect(delivered.map((d) => d.text)).toEqual(['a']);
+    expect(queue.heldFor(PANE_KEY).map((e) => e.text)).toEqual(['b']);
+
+    // the question is answered, the turn goes on and ends
+    state.dialog = false;
+    state.busy = true;
+    await tick();
+    state.busy = false;
+    state.turns = 1;
     await tick();
     await tick();
     expect(delivered.map((d) => d.text)).toEqual(['a', 'b']);
@@ -351,6 +442,24 @@ describe('deliveryQueue - pump', () => {
     expect(delivered.map((d) => d.text)).toEqual(['a']);
   });
 
+  it('delivers a waiting answer into the dialog of the target', async () => {
+    // the answer was sent while the agent worked: it waits for the dialog and goes in then
+    const { queue, state, delivered } = setup({ state: fakeState({ busy: true }) });
+
+    await queue.submit(PANE, 'bericht', { source: 'report' });
+    const answer = await queue.submit(PANE, '1', { source: 'answer' });
+    expect(answer.queued).toBe(true);
+
+    // the agent asks a question
+    state.busy = false;
+    state.dialog = true;
+    await tick();
+
+    expect(delivered.map((d) => d.text)).toEqual(['1']);
+    // the report keeps its place
+    expect(queue.heldFor(PANE_KEY).map((e) => e.text)).toEqual(['bericht']);
+  });
+
   it('drops a message whose delivery failed and continues with the next one', async () => {
     const state = fakeState({ busy: true });
     const delivered = [];
@@ -424,6 +533,23 @@ describe('deliveryQueue - pump', () => {
     // the agent came back before the deadline: the message is not dropped but delivered
     expect(queue.status(res.id)).toMatchObject({ state: 'delivered' });
     expect(queue.history(PANE_KEY)).toHaveLength(1);
+  });
+
+  it('gives the next message of a target that was gone a fresh deadline', async () => {
+    const { queue } = setup({
+      state: fakeState({ running: false }),
+      queue: { goneMs: 5000 },
+    });
+
+    const first = await queue.submit(PANE, 'a');
+    await tick(6000);
+    expect(queue.status(first.id)).toMatchObject({ state: 'dropped' });
+
+    // the target is still gone: the next message waits for its own deadline
+    const second = await queue.submit(PANE, 'b');
+    expect(second.queued).toBe(true);
+    await tick(1000);
+    expect(queue.status(second.id)).toMatchObject({ state: 'held' });
   });
 
   it('keeps the messages when the probe fails', async () => {
@@ -553,6 +679,7 @@ describe('deliveryQueue - persistence', () => {
     state.busy = true;
     await tick();
     state.busy = false;
+    state.turns = 1; // the harness counts the finished turn
     await tick();
     await tick();
     await tick();
@@ -592,9 +719,49 @@ describe('deliveryQueue - persistence', () => {
     await tick();
     expect(delivered).toEqual(['first']);
 
-    // the turn ends: the waiting message follows
+    // the turn ends: the waiting message follows. The counter of the old transcript is not
+    // restored, so the idle edge frees the turn.
     state.busy = false;
-    state.turns = 1;
+    await tick();
+    await tick();
+    await tick();
+    expect(delivered).toEqual(['first', 'second']);
+  });
+
+  it('restores a flight without the turn counter of the old transcript', async () => {
+    // after a /clear the transcript is new: the counter the probe counts now is below the number
+    // the flight was started with, so the flight must not wait for a counter that cannot grow
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delivery-queue-'));
+    const file = path.join(dir, 'delivery-queue.json');
+    const state = fakeState();
+    const delivered = [];
+    const make = () =>
+      createDeliveryQueue({
+        file,
+        probe: async () => ({ ...state }),
+        deliver: async (target, text) => delivered.push(text),
+        now: () => Date.now(),
+        log: { warn: vi.fn() },
+      });
+
+    const before = make();
+    const first = await before.submit(PANE, 'first');
+    expect(first.delivered).toBe(true);
+    before.stop();
+
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    stored.targets[PANE_KEY].inFlight.turns0 = 5;
+    stored.targets[PANE_KEY].inFlight.sawBusy = true;
+    fs.writeFileSync(file, JSON.stringify(stored));
+
+    const after = make();
+    after.start();
+    const second = await after.submit(PANE, 'second');
+    expect(second.queued).toBe(true);
+    expect(delivered).toEqual(['first']);
+
+    // the turn ended: the idle edge frees the flight
+    await tick();
     await tick();
     await tick();
     expect(delivered).toEqual(['first', 'second']);
@@ -680,5 +847,194 @@ describe('deliveryQueue - history and status', () => {
     expect(queue.status(held.id)).toMatchObject({ state: 'delivered' });
 
     expect(queue.status('gibt-es-nicht')).toEqual({ state: 'unknown' });
+  });
+});
+
+describe('deliveryQueue - the store stays small', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const OTHER = { via: 'pane', paneId: 'p2' };
+
+  it('forgets a target nobody waits for once its history is old', async () => {
+    const { queue, state, file } = setup({
+      queue: { historyMaxAgeMs: 10_000, startGraceMs: 1000 },
+    });
+
+    const old = await queue.submit(PANE, 'alt');
+    expect(old.delivered).toBe(true);
+    // the deadline frees the turn that never started, then nothing runs and the history gets old
+    await tick(1000);
+    await vi.advanceTimersByTimeAsync(11_000);
+
+    // work for another target starts the pump again
+    state.busy = true;
+    const other = await queue.submit(OTHER, 'neu');
+    await tick();
+
+    expect(queue.history(PANE_KEY)).toEqual([]);
+    expect(queue.status(old.id)).toEqual({ state: 'unknown' });
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(stored.targets[PANE_KEY]).toBeUndefined();
+    expect(stored.history[PANE_KEY]).toBeUndefined();
+    expect(queue.status(other.id)).toMatchObject({ state: 'held' });
+  });
+
+  it('keeps a target that has a message waiting or a turn in flight, however old', async () => {
+    const { queue, state } = setup({ queue: { historyMaxAgeMs: 10_000, startGraceMs: 1e9 } });
+
+    const running = await queue.submit(OTHER, 'läuft');
+    expect(running.delivered).toBe(true);
+    state.busy = true;
+    const waiting = await queue.submit(PANE, 'wartet');
+    expect(waiting.queued).toBe(true);
+
+    await tick(30_000);
+
+    expect(queue.status(running.id)).toMatchObject({ state: 'delivered' });
+    expect(queue.status(waiting.id)).toMatchObject({ state: 'held', position: 1 });
+  });
+
+  it('does not forget a target while a message for it is still on its way in', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delivery-queue-'));
+    const state = fakeState();
+    let gate = null;
+    let open = () => {};
+    const queue = createDeliveryQueue({
+      file: path.join(dir, 'delivery-queue.json'),
+      probe: async (target) => {
+        if (target.paneId === 'p1' && gate) {
+          await gate;
+          return { ...state, busy: true };
+        }
+        return { ...state };
+      },
+      deliver: async () => {},
+      now: () => Date.now(),
+      historyMaxAgeMs: 10_000,
+      startGraceMs: 1000,
+      log: { warn: vi.fn() },
+    });
+    queue.start();
+
+    await queue.submit(PANE, 'alt');
+    await tick(1000);
+    await vi.advanceTimersByTimeAsync(11_000);
+
+    // a message for the old target is on its way in: its probe is still running ...
+    gate = new Promise((resolve) => {
+      open = resolve;
+    });
+    const late = queue.submit(PANE, 'spät');
+    // ... while the pump of another target runs a round
+    state.busy = true;
+    await queue.submit(OTHER, 'x');
+    await tick();
+
+    open();
+    const res = await late;
+    expect(res.queued).toBe(true);
+    expect(queue.heldFor(PANE_KEY).map((e) => e.text)).toEqual(['spät']);
+    expect(queue.status(res.id)).toMatchObject({ state: 'held', position: 1 });
+  });
+
+  it('keeps a preview of a finished message and the whole text of a waiting one', async () => {
+    const long = 'ä'.repeat(2000);
+    const { queue, state, file, delivered } = setup();
+
+    const sent = await queue.submit(PANE, long);
+    expect(sent.delivered).toBe(true);
+    // the agent got all of it, the history only shows it
+    expect(delivered[0].text).toBe(long);
+    const [entry] = queue.history(PANE_KEY);
+    expect(entry.text).toBe(`${'ä'.repeat(500)}…`);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).history[PANE_KEY][0].text).toBe(entry.text);
+
+    // a waiting message is not delivered yet: it must stay whole
+    state.busy = true;
+    await queue.submit(PANE, long);
+    expect(queue.heldFor(PANE_KEY)[0].text).toBe(long);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).targets[PANE_KEY].held[0].text).toBe(long);
+  });
+
+  it('does not cut a character in half when it shortens a text', async () => {
+    const { queue } = setup();
+
+    await queue.submit(PANE, `x${'😀'.repeat(300)}`);
+
+    expect(queue.history(PANE_KEY)[0].text).toBe(`x${'😀'.repeat(249)}…`);
+  });
+
+  it('writes the store without indentation', async () => {
+    const { queue, file } = setup({ state: fakeState({ busy: true }) });
+
+    await queue.submit(PANE, 'wartet');
+
+    expect(fs.readFileSync(file, 'utf8')).not.toContain('\n');
+  });
+
+  it('does not write the store when the pump only saw the turn start', async () => {
+    const { queue, state } = setup();
+    await queue.submit(PANE, 'a');
+    const write = vi.spyOn(fs, 'writeFileSync');
+
+    try {
+      // the busy edge of the turn is no change the store needs: a restart sees it again
+      state.busy = true;
+      await tick();
+
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it('forgets stale targets and shortens fat history texts when it loads an old store', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delivery-queue-'));
+    const file = path.join(dir, 'delivery-queue.json');
+    const stale = new Date(Date.now() - 30 * DAY_MS).toISOString();
+    const recent = new Date(Date.now() - 1000).toISOString();
+    const idle = (paneId) => ({ target: { via: 'pane', paneId }, held: [], inFlight: null });
+    fs.writeFileSync(
+      file,
+      JSON.stringify(
+        {
+          version: 1,
+          targets: { 'pane:old': idle('old'), 'pane:new': idle('new') },
+          history: {
+            'pane:old': [
+              { id: 'o1', text: 'alt', source: 'ui', createdAt: stale, deliveredAt: stale },
+            ],
+            'pane:new': [
+              {
+                id: 'n1',
+                text: 'x'.repeat(5000),
+                source: 'ui',
+                createdAt: recent,
+                deliveredAt: recent,
+              },
+            ],
+          },
+        },
+        null,
+        2
+      )
+    );
+
+    const queue = createDeliveryQueue({
+      file,
+      probe: async () => fakeState(),
+      deliver: async () => {},
+      now: () => Date.now(),
+      log: { warn: vi.fn() },
+    });
+
+    expect(queue.history('pane:old')).toEqual([]);
+    expect(queue.status('o1')).toEqual({ state: 'unknown' });
+    expect(queue.history('pane:new')[0].text).toHaveLength(501);
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(stored.targets['pane:old']).toBeUndefined();
+    expect(stored.history['pane:new'][0].text).toHaveLength(501);
   });
 });

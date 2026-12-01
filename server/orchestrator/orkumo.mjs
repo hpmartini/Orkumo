@@ -293,14 +293,16 @@ export const senderId = (env) =>
   '';
 
 /**
- * Waits for a queued message: the queue's own view of it, until it is delivered, dropped, or the
- * timeout is over. The poll interval and the clock come from the caller, so a test does not wait.
+ * Waits for a queued message: the queue's own view of it, until it is delivered, dropped, no
+ * longer tracked (`unknown`: it left the history, or the store was reset - that never changes), or
+ * the timeout is over. The poll interval and the clock come from the caller, so a test does not
+ * wait.
  */
 async function waitForDelivery(api, id, { timeoutMs, intervalMs, clock }) {
   const started = clock();
   for (;;) {
     const status = await api('GET', `/agents/delivery-queue/${enc(id)}`);
-    if (status?.state === 'delivered' || status?.state === 'dropped') return status;
+    if (['delivered', 'dropped', 'unknown'].includes(status?.state)) return status;
     if (clock() - started >= timeoutMs) return status;
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
@@ -308,10 +310,25 @@ async function waitForDelivery(api, id, { timeoutMs, intervalMs, clock }) {
 
 /** The queue's held messages per agent and its recent history, at most 20 lines */
 const QUEUE_MAX_LINES = 20;
+/**
+ * Of those, the lines the history keeps (blank line, heading, newest entries) when held messages
+ * fill the output: a fresh drop must stay visible
+ */
+const QUEUE_HISTORY_LINES = 6;
+
+/** When a history record happened (ms since the epoch): its delivery or drop */
+const recordTime = (record) =>
+  Date.parse(record.deliveredAt || record.droppedAt || record.createdAt) || 0;
+
+/** `lines` cut to `max` lines, the last one naming how many are left out */
+const cutLines = (lines, max) =>
+  lines.length <= max
+    ? lines
+    : [...lines.slice(0, max - 1), `… ${lines.length - (max - 1)} more lines`];
 
 /**
  * The held messages of the queue, one block per agent, and the history of what it delivered or
- * dropped. Empty: "No held messages.".
+ * dropped, newest first. Empty: "No held messages.".
  */
 function formatQueue(data, { agents = [], now = Date.now() } = {}) {
   const labels = new Map();
@@ -320,36 +337,40 @@ function formatQueue(data, { agents = [], now = Date.now() } = {}) {
     if (key) labels.set(key, `${agent.id} (${agent.name || agent.harness})`);
   }
   const label = (key) => labels.get(key) || key;
-  const lines = [];
+  const heldLines = [];
   const held = (data?.targets || []).filter((target) => (target.entries || []).length);
-  if (!held.length) lines.push('No held messages.');
+  if (!held.length) heldLines.push('No held messages.');
   for (const target of held) {
-    lines.push(
+    heldLines.push(
       target.blocked ? `${label(target.key)}  blocked: ${target.blocked}` : label(target.key)
     );
     for (const entry of target.entries) {
-      lines.push(
+      heldLines.push(
         `  #${entry.position ?? '?'}  ${ago(entry.createdAt, now) ?? '?'}  from ${
           entry.from || entry.source || '?'
         }  ${messagePreview(entry.text)}`
       );
     }
   }
-  const history = data?.history || [];
-  if (history.length) {
-    if (lines.length) lines.push('');
-    lines.push('History:');
-    for (const record of history) {
-      const state = record.deliveredAt ? 'delivered' : 'dropped';
-      const at = record.deliveredAt || record.droppedAt || record.createdAt || '?';
-      lines.push(
-        `  ${state}  ${at}  ${label(record.key)}  ${record.reason || messagePreview(record.text)}`
-      );
-    }
-  }
-  if (lines.length <= QUEUE_MAX_LINES) return lines.join('\n');
-  const rest = lines.length - (QUEUE_MAX_LINES - 1);
-  return [...lines.slice(0, QUEUE_MAX_LINES - 1), `… ${rest} more lines`].join('\n');
+  // The server lists each agent's history oldest first. Newest first, what the cut below takes
+  // is the oldest, never the latest drop.
+  const history = [...(data?.history || [])].sort((a, b) => recordTime(b) - recordTime(a));
+  const historyLines = history.length
+    ? [
+        '',
+        'History:',
+        ...history.map((record) => {
+          const state = record.deliveredAt ? 'delivered' : 'dropped';
+          const at = record.deliveredAt || record.droppedAt || record.createdAt || '?';
+          return `  ${state}  ${at}  ${label(record.key)}  ${record.reason || messagePreview(record.text)}`;
+        }),
+      ]
+    : [];
+  const shownHeld = cutLines(
+    heldLines,
+    QUEUE_MAX_LINES - Math.min(historyLines.length, QUEUE_HISTORY_LINES)
+  );
+  return [...shownHeld, ...cutLines(historyLines, QUEUE_MAX_LINES - shownHeld.length)].join('\n');
 }
 
 /**
@@ -763,6 +784,11 @@ export async function run(argv, deps = {}) {
         return 0;
       }
       case 'send': {
+        // Checked before anything is sent: a bad value must not leave a queued message behind
+        const timeoutS = flags.timeout === undefined ? WAIT_TIMEOUT_S : Number(flags.timeout);
+        if (!Number.isFinite(timeoutS) || timeoutS <= 0) {
+          throw usage('--timeout takes a number of seconds.');
+        }
         const { agent, agents } = await agentByRef(api, args[0], true);
         const text = await textArg(args.slice(1), readStdin, 'message');
         const route = sendRoute(agent);
@@ -781,11 +807,19 @@ export async function run(argv, deps = {}) {
         });
         const label = `${agent.id} (${agent.name || agent.harness})`;
         const id = result?.id ? ` (${result.id})` : '';
-        if (flags.wait && result?.queued && result?.id) {
-          const timeoutS = flags.timeout === undefined ? WAIT_TIMEOUT_S : Number(flags.timeout);
-          if (!Number.isFinite(timeoutS) || timeoutS <= 0) {
-            throw usage('--timeout takes a number of seconds.');
+        // The server answers 502 for a message the queue dropped at once; a 200 that says the
+        // same is no delivery either
+        if (result?.delivered === false && !result.queued) {
+          if (flags.json) {
+            out(JSON.stringify(result, null, 2));
+            return 1;
           }
+          throw new CliError(
+            `Dropped for ${label}${id}: ${result.reason || 'the queue dropped it'}.`,
+            1
+          );
+        }
+        if (flags.wait && result?.queued && result?.id) {
           const status = await waitForDelivery(api, result.id, {
             timeoutMs: timeoutS * 1000,
             intervalMs: deps.waitInterval ?? WAIT_INTERVAL_MS,
@@ -793,7 +827,11 @@ export async function run(argv, deps = {}) {
           });
           if (flags.json) {
             out(JSON.stringify({ ...result, ...status }, null, 2));
-            return status?.state === 'delivered' ? 0 : status?.state === 'dropped' ? 1 : 2;
+            return status?.state === 'delivered'
+              ? 0
+              : status?.state === 'dropped' || status?.state === 'unknown'
+                ? 1
+                : 2;
           }
           if (status?.state === 'delivered') {
             out(`Delivered to ${label} ${status.deliveredAt || ''}`.trim());
@@ -802,6 +840,12 @@ export async function run(argv, deps = {}) {
           if (status?.state === 'dropped') {
             throw new CliError(
               `Dropped for ${label}${id}: ${status.reason || 'the queue dropped it'}.`,
+              1
+            );
+          }
+          if (status?.state === 'unknown') {
+            throw new CliError(
+              `Unknown message id ${result.id} (no longer tracked) for ${label}: the queue cannot say whether it was delivered.`,
               1
             );
           }

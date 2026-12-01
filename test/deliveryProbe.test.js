@@ -34,6 +34,10 @@ const append = (file, records) =>
 
 /** Claude's turn-end marker (research §5.4) */
 const turnEnd = () => ({ type: 'system', subtype: 'turn_duration', durationMs: 1234 });
+/** Claude's stop hook: a short turn writes this and no turn_duration (research §5.4) */
+const stopHook = () => ({ type: 'system', subtype: 'stop_hook_summary', hookCount: 1 });
+/** A Claude record that ran a turn: the prompt or the answer of the agent */
+const claudeActivity = () => ({ type: 'assistant', message: { role: 'assistant', content: [] } });
 /** An omp assistant message with the given stop reason (research §5.4) */
 const ompAssistant = (stopReason) => ({
   type: 'message',
@@ -96,13 +100,23 @@ const pty = (paneId, over = {}) => ({
  * A probe with fakes: the rows and the PTYs are read on every probe, so a test can change them
  * between two probes.
  */
-function setup({ rows = [], ptys = [], locate = () => null, listRows, now = () => NOW } = {}) {
+function setup({
+  rows = [],
+  ptys = [],
+  locate = () => null,
+  listRows,
+  now = () => NOW,
+  paneHasAgentPty,
+} = {}) {
   const state = { rows, ptys };
   const probe = createDeliveryProbe({
     listRows: listRows ?? (async () => state.rows),
     ptySessions: () => state.ptys,
+    paneHasAgentPty,
     locate,
     now,
+    // the rows are read on every probe, so a test can change them between two probes
+    rowsCacheMs: 0,
   });
   return { probe, state };
 }
@@ -130,7 +144,7 @@ function spyFileAccess() {
 
 describe('deliveryProbe - pane', () => {
   it('reports a running pane, the busy state of its Claude row and its finished turns', async () => {
-    const file = transcript('claude.jsonl', [turnEnd()]);
+    const file = transcript('claude.jsonl', [claudeActivity(), turnEnd()]);
     const { probe, state } = setup({
       rows: [claudeRow({ status: 'busy' })],
       ptys: [pty('p1')],
@@ -146,7 +160,7 @@ describe('deliveryProbe - pane', () => {
 
     // the turn ended and the next one is recorded
     state.rows[0].status = 'idle';
-    append(file, [turnEnd()]);
+    append(file, [claudeActivity(), turnEnd()]);
 
     expect(await probe(PANE)).toEqual({
       running: true,
@@ -156,8 +170,31 @@ describe('deliveryProbe - pane', () => {
     });
   });
 
+  it('counts a short turn that writes no turn duration', async () => {
+    // a short turn ends with the stop hooks - the counter must see it too (research §5.4)
+    const file = transcript('claude.jsonl', [claudeActivity(), stopHook()]);
+    const { probe } = setup({
+      rows: [claudeRow()],
+      ptys: [pty('p1')],
+      locate: () => file,
+    });
+
+    expect((await probe(PANE)).turns).toBe(1);
+  });
+
+  it('counts a turn once when it writes the stop hook and the turn duration', async () => {
+    const file = transcript('claude.jsonl', [claudeActivity(), stopHook(), turnEnd()]);
+    const { probe } = setup({
+      rows: [claudeRow()],
+      ptys: [pty('p1')],
+      locate: () => file,
+    });
+
+    expect((await probe(PANE)).turns).toBe(1);
+  });
+
   it('counts a Claude turn only when its record is complete', async () => {
-    const file = transcript('claude.jsonl', [turnEnd()]);
+    const file = transcript('claude.jsonl', [claudeActivity(), turnEnd()]);
     const { probe } = setup({
       rows: [claudeRow()],
       ptys: [pty('p1')],
@@ -167,6 +204,7 @@ describe('deliveryProbe - pane', () => {
     expect((await probe(PANE)).turns).toBe(1);
 
     // a record that is only half written is no turn yet
+    append(file, [claudeActivity()]);
     const line = `${JSON.stringify(turnEnd())}\n`;
     fs.appendFileSync(file, line.slice(0, 20));
     expect((await probe(PANE)).turns).toBe(1);
@@ -176,7 +214,7 @@ describe('deliveryProbe - pane', () => {
   });
 
   it('reads only the bytes the transcript grew by', async () => {
-    const file = transcript('claude.jsonl', [turnEnd()]);
+    const file = transcript('claude.jsonl', [claudeActivity(), turnEnd()]);
     const { reads, statFile, readRange } = spyFileAccess();
     const probe = createDeliveryProbe({
       listRows: async () => [claudeRow()],
@@ -192,11 +230,35 @@ describe('deliveryProbe - pane', () => {
     expect(reads).toHaveLength(1);
     expect(reads[0]).toMatchObject({ offset: 0, length: first });
 
-    append(file, [turnEnd()]);
+    append(file, [claudeActivity(), turnEnd()]);
     expect((await probe(PANE)).turns).toBe(2);
     const second = fs.statSync(file).size;
     expect(reads).toHaveLength(2);
     expect(reads[1]).toMatchObject({ offset: first, length: second - first });
+  });
+
+  it('reads a big transcript in chunks', async () => {
+    // a transcript of hundreds of megabytes must not be read and parsed in one piece
+    const file = path.join(root, 'big.jsonl');
+    const filler = `${JSON.stringify(claudeActivity())}\n`;
+    fs.writeFileSync(file, filler.repeat(20000));
+    const { reads, statFile, readRange } = spyFileAccess();
+    const probe = createDeliveryProbe({
+      listRows: async () => [claudeRow()],
+      ptySessions: () => [pty('p1')],
+      locate: () => file,
+      now: () => NOW,
+      statFile,
+      readRange,
+    });
+
+    await probe(PANE);
+
+    const size = fs.statSync(file).size;
+    expect(size).toBeGreaterThan(1024 * 1024);
+    expect(reads).toHaveLength(2);
+    expect(reads[0]).toMatchObject({ offset: 0, length: 1024 * 1024 });
+    expect(reads[1]).toMatchObject({ offset: 1024 * 1024, length: size - 1024 * 1024 });
   });
 
   it('counts an omp turn only when the assistant stopped', async () => {
@@ -248,6 +310,26 @@ describe('deliveryProbe - pane', () => {
     });
   });
 
+  it('counts a Claude row whose turn ended as not busy', async () => {
+    // the status stays `busy` while a background task outlives the turn - `turn` tells the two
+    // apart (feat/threads-status-redesign)
+    const { probe } = setup({
+      rows: [claudeRow({ status: 'busy', turn: 'idle' })],
+      ptys: [pty('p1')],
+    });
+
+    expect((await probe(PANE)).busy).toBe(false);
+  });
+
+  it('counts a Claude row whose turn runs as busy', async () => {
+    const { probe } = setup({
+      rows: [claudeRow({ status: 'busy', turn: 'active' })],
+      ptys: [pty('p1')],
+    });
+
+    expect((await probe(PANE)).busy).toBe(true);
+  });
+
   it('reports a dialog for an omp ask', async () => {
     const { probe } = setup({
       rows: [ompRow({ status: 'waiting', waitingFor: 'ask', displayState: 'needs-input' })],
@@ -278,8 +360,13 @@ describe('deliveryProbe - pane', () => {
   });
 
   it('keeps the turn count monotonic when the agent starts a new session', async () => {
-    const first = transcript('first.jsonl', [turnEnd(), turnEnd()]);
-    const second = transcript('second.jsonl', [turnEnd()]);
+    const first = transcript('first.jsonl', [
+      claudeActivity(),
+      turnEnd(),
+      claudeActivity(),
+      turnEnd(),
+    ]);
+    const second = transcript('second.jsonl', [claudeActivity(), turnEnd()]);
     const { probe, state } = setup({
       rows: [claudeRow({ sessionId: 'sid-a' })],
       ptys: [pty('p1')],
@@ -310,7 +397,9 @@ describe('deliveryProbe - pane', () => {
     expect((await probe(PANE)).running).toBe(false);
   });
 
-  it('survives a failing row listing', async () => {
+  it('fails when the row listing fails', async () => {
+    // a broken listing is no row: the probe must fail, so the queue keeps the messages and tries
+    // again instead of typing them into a target it cannot see
     const probe = createDeliveryProbe({
       listRows: async () => {
         throw new Error('no agents');
@@ -320,18 +409,103 @@ describe('deliveryProbe - pane', () => {
       now: () => NOW,
     });
 
+    await expect(probe(PANE)).rejects.toThrow('no agents');
+  });
+
+  it('counts a pane whose row is missing as working when its terminal runs a known harness', async () => {
+    // the row of the pane is not listed: the state of the agent is unknown, so it counts as
+    // working - a text would answer a dialog we cannot see
+    const { probe } = setup({
+      rows: [],
+      ptys: [pty('p1', { shell: '/usr/local/bin/claude' })],
+    });
+
     expect(await probe(PANE)).toEqual({
       running: true,
-      busy: false,
+      busy: true,
       dialog: false,
       turns: null,
     });
+  });
+
+  it('counts a pane whose row is missing as working when its terminal runs omp', async () => {
+    const { probe } = setup({
+      rows: [],
+      ptys: [pty('p1', { shell: '/usr/local/bin/omp' })],
+    });
+
+    expect((await probe(PANE)).busy).toBe(true);
+  });
+
+  it('reports a pane without an agent terminal as not running', async () => {
+    // the server types into the held agent PTY of the pane, not into any terminal with its name
+    const { probe } = setup({
+      rows: [claudeRow()],
+      ptys: [pty('p1')],
+      paneHasAgentPty: () => false,
+    });
+
+    expect((await probe(PANE)).running).toBe(false);
+  });
+
+  it('reports a pane with an agent terminal as running', async () => {
+    const { probe } = setup({
+      rows: [claudeRow()],
+      ptys: [],
+      paneHasAgentPty: () => true,
+    });
+
+    expect((await probe(PANE)).running).toBe(true);
+  });
+
+  it('lists the rows once per round', async () => {
+    // the listing spawns the Claude CLI: it must not run for every target and every second
+    let calls = 0;
+    let at = NOW;
+    const probe = createDeliveryProbe({
+      listRows: async () => {
+        calls += 1;
+        return [];
+      },
+      ptySessions: () => [],
+      locate: () => null,
+      now: () => at,
+    });
+
+    await probe(PANE);
+    await probe(PANE);
+    expect(calls).toBe(1);
+
+    at += 1000;
+    await probe(PANE);
+    expect(calls).toBe(2);
+  });
+
+  it('lists the rows again when a round begins', async () => {
+    // the pump starts a round: the rows of the last round must not be a second old
+    let calls = 0;
+    const probe = createDeliveryProbe({
+      listRows: async () => {
+        calls += 1;
+        return [];
+      },
+      ptySessions: () => [],
+      locate: () => null,
+      now: () => NOW,
+    });
+
+    await probe(PANE);
+    expect(calls).toBe(1);
+
+    probe.beginRound();
+    await probe(PANE);
+    expect(calls).toBe(2);
   });
 });
 
 describe('deliveryProbe - background job', () => {
   it('reads the state of a job from its row and its transcript', async () => {
-    const file = transcript('job.jsonl', [turnEnd()]);
+    const file = transcript('job.jsonl', [claudeActivity(), turnEnd()]);
     const { probe } = setup({
       rows: [jobRow({ status: 'busy', tempo: 'active' })],
       locate: () => file,
@@ -343,6 +517,25 @@ describe('deliveryProbe - background job', () => {
       dialog: false,
       turns: 1,
     });
+  });
+
+  it('reports a job that asks for permission as a dialog', async () => {
+    // the asking tool call keeps the turn active, so the job is busy and waits for an answer
+    const { probe } = setup({
+      rows: [
+        jobRow({
+          status: 'busy',
+          state: 'blocked',
+          tempo: 'active',
+          waitingFor: 'permission prompt',
+        }),
+      ],
+      locate: () => null,
+    });
+
+    const result = await probe(JOB);
+    expect(result.dialog).toBe(true);
+    expect(result.busy).toBe(true);
   });
 
   it('reports a job that finished its turn as not busy', async () => {

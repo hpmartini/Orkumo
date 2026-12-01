@@ -3,7 +3,7 @@
  * into it — an agent pane or a Claude background job.
  *
  * The probe answers four questions per target:
- * - `running`: is there something to type into? (the pane's PTY, the job's process)
+ * - `running`: is there something to type into? (the pane's agent terminal, the job's process)
  * - `busy`: does the target run a turn right now? A message typed into a running turn does not
  *   become its own turn: Claude absorbs it into the running turn (`absorbed_mid_turn`), omp
  *   steers it into the turn (research §0, §5.2b) — so the queue holds the message until the turn
@@ -13,6 +13,10 @@
  * - `turns`: how many turns the target has finished. The count is read from the transcript's
  *   turn-end markers and grows with every finished turn; it is the queue's proof that the turn a
  *   delivery started has ended (research §5.4).
+ *
+ * A target whose state cannot be read is not an idle target: a failing row listing fails the
+ * probe (the queue keeps the messages and tries again) and a pane whose row is missing counts as
+ * working. The rows are listed once per round, not once per target.
  *
  * Everything around the probe is injected (the rows, the PTYs, the transcript locator, the clock
  * and the file access), so the probe runs without a harness.
@@ -85,16 +89,36 @@ const harnessOf = (row) => {
 };
 
 /**
+ * The harness of a pane whose row is missing: the command its terminal runs names it. A pane
+ * without a row is not an unknown harness then - it is a known one whose state we cannot read.
+ */
+const harnessOfPty = (pty) => {
+  const command =
+    String(pty?.shell ?? '')
+      .split('/')
+      .pop()
+      ?.toLowerCase() ?? '';
+  if (!command) return null;
+  if (command.includes('omp')) return 'omp';
+  if (command.includes('claude')) return 'claude';
+  return null;
+};
+
+/**
  * Does the row run a turn right now?
  * - a Claude job: `agentService.isTurnActive` decides — `tempo` is the live turn signal, `status`
  *   the fallback for a job file without it, and a finished job (`state: 'done'`) or an idle one
  *   runs no turn.
- * - a Claude terminal or app session: its `status`.
+ * - a Claude terminal or app session: its `status`. A row that names its `turn` tells a running
+ *   turn from a background task that outlives it (`turn: 'idle'`): the status stays `busy` then.
  * - omp: its status or its display state.
  */
 const busyOf = (row, harness) => {
   if (row.kind === 'background') return isTurnActive(row, row.state);
   if (harness === 'omp') return row.status === 'busy' || row.displayState === 'working';
+  if (row.turn !== undefined && row.turn !== null) {
+    return row.status === 'busy' && row.turn !== 'idle';
+  }
   return row.status === 'busy';
 };
 
@@ -136,7 +160,9 @@ const rowOf = (rows, target) => {
 const stateKey = (target) => (target.via === 'pane' ? `pane:${target.paneId}` : `job:${target.id}`);
 
 /** Claude's turn-end marker: `system`/`turn_duration` (research §5.4) */
-const isClaudeTurnEnd = (record) => record.type === 'system' && record.subtype === 'turn_duration';
+const isClaudeTurnEnd = (record) =>
+  record.type === 'system' &&
+  (record.subtype === 'turn_duration' || record.subtype === 'stop_hook_summary');
 
 /** omp's turn-end marker: an assistant message that stopped (research §5.4) */
 const isOmpTurnEnd = (record) =>
@@ -144,16 +170,47 @@ const isOmpTurnEnd = (record) =>
   record.message?.role === 'assistant' &&
   IDLE_STOPS.has(record.message?.stopReason);
 
-/** One JSONL line → a turn end? A broken line is no turn */
-const countsTurn = (harness, line) => {
+/** A Claude record that ran a turn: the prompt or the answer of the agent */
+const CLAUDE_ACTIVITY = /"type"\s*:\s*"(?:user|assistant)"/;
+
+/** The bytes of a transcript that are read at once: a big file must not block the server */
+const CHUNK_BYTES = 1024 * 1024;
+
+/** The record of a JSONL line; null when the line is broken */
+const parseRecord = (line) => {
   let record;
   try {
     record = JSON.parse(line);
   } catch {
-    return false;
+    return null;
   }
-  if (!record || typeof record !== 'object') return false;
-  return harness === 'omp' ? isOmpTurnEnd(record) : isClaudeTurnEnd(record);
+  return record && typeof record === 'object' ? record : null;
+};
+
+/**
+ * The turn ends of a Claude transcript: `system`/`turn_duration` and `system`/`stop_hook_summary`
+ * (a short turn writes no `turn_duration`, research §5.4). Both markers of one turn count once:
+ * a turn end counts only when a user or assistant record ran before it.
+ */
+const countClaudeTurns = (state, line) => {
+  let counted = 0;
+  if (line.includes('turn_duration') || line.includes('stop_hook_summary')) {
+    const record = parseRecord(line);
+    if (record && isClaudeTurnEnd(record) && state.activity) {
+      state.activity = false;
+      counted = 1;
+    }
+  }
+  // a record that ran a turn counts as activity, too when its text names a turn marker
+  if (!counted && CLAUDE_ACTIVITY.test(line)) state.activity = true;
+  return counted;
+};
+
+/** The turn ends of an omp transcript: the assistant message that stopped */
+const countOmpTurns = (line) => {
+  if (!line.includes('stopReason')) return 0;
+  const record = parseRecord(line);
+  return record && isOmpTurnEnd(record) ? 1 : 0;
 };
 
 /**
@@ -175,29 +232,40 @@ const takeLines = (state, chunk) => {
  * @param {object} deps
  * @param {() => Promise<object[]>} deps.listRows the agent rows (agentService.currentSessions)
  * @param {() => object[]} deps.ptySessions the PTY sessions (getAllPtySessions)
+ * @param {(paneId: string) => boolean} [deps.paneHasAgentPty] the pane has an agent terminal to type into (ptyService.paneHasAgentPty)
  * @param {(harness: string, sessionId: string, context: {cwd: string|null, jobId: string|null}) => Promise<string|null>} [deps.locate] the transcript of a session
  * @param {() => number} [deps.now] the clock in milliseconds
  * @param {(file: string) => Promise<{size: number, ino: number}|null>} [deps.statFile] size and identity of a file
  * @param {(file: string, offset: number, length: number) => Promise<Buffer>} [deps.readRange] the bytes of a file
+ * @param {number} [deps.rowsCacheMs] how long the listed rows are reused (the pump reads them once per round)
  */
 export function createDeliveryProbe({
   listRows,
   ptySessions,
+  paneHasAgentPty,
   locate = defaultLocate,
   now = Date.now,
   statFile = defaultStatFile,
   readRange = defaultReadRange,
+  rowsCacheMs = 1000,
 }) {
   /** target key -> the counter state of its transcript */
   const states = new Map();
+  /** the rows of the last listing */
+  let rowsCache = null;
 
+  /**
+   * The agent rows. The pump reads them once per round, not once per target: the listing spawns
+   * the Claude CLI, which must not run for every target and every second. A failing listing is
+   * no row: the probe fails, so the queue keeps the messages and tries again.
+   */
   const rowsOf = async () => {
-    try {
-      return (await listRows()) ?? [];
-    } catch {
-      // a failing listing is no row: the probe reports what it can
-      return [];
-    }
+    const at = now();
+    if (rowsCache && at - rowsCache.at < rowsCacheMs) return rowsCache.rows;
+    const rows = (await listRows()) ?? [];
+    // the rows are reused until the next round begins or the cache is too old
+    rowsCache = { at: now(), rows };
+    return rows;
   };
 
   const ptysOf = async () => {
@@ -223,6 +291,7 @@ export function createDeliveryProbe({
       file: null,
       ino: null,
       sessionId: null,
+      activity: false,
     };
     states.set(key, state);
 
@@ -239,6 +308,7 @@ export function createDeliveryProbe({
       state.count = 0;
       state.offset = 0;
       state.tail = Buffer.alloc(0);
+      state.activity = false;
     } else if (state.sessionId !== sessionId) {
       // The row names another session of the same file: the turns counted so far become the base
       // and the counting goes on where it stopped.
@@ -249,13 +319,15 @@ export function createDeliveryProbe({
     state.ino = stat.ino ?? null;
     state.sessionId = sessionId;
 
-    if (stat.size > state.offset) {
-      const chunk = await readRange(file, state.offset, stat.size - state.offset).catch(() => null);
-      if (chunk && chunk.length) {
-        state.offset += chunk.length;
-        for (const line of takeLines(state, chunk)) {
-          if (countsTurn(harness, line)) state.count += 1;
-        }
+    // The transcript is read in chunks: a transcript of hundreds of megabytes must not be read,
+    // copied and parsed in one piece.
+    while (state.offset < stat.size) {
+      const length = Math.min(CHUNK_BYTES, stat.size - state.offset);
+      const chunk = await readRange(file, state.offset, length).catch(() => null);
+      if (!chunk || !chunk.length) break;
+      state.offset += chunk.length;
+      for (const line of takeLines(state, chunk)) {
+        state.count += harness === 'omp' ? countOmpTurns(line) : countClaudeTurns(state, line);
       }
     }
     return state.base + state.count;
@@ -277,11 +349,19 @@ export function createDeliveryProbe({
     return countTurns(stateKey(target), harness, file, sessionId);
   };
 
-  return async (target) => {
+  /**
+   * Is there something to type into? A pane has an agent terminal - the server types into the
+   * held agent PTY of the pane, not into any terminal that happens to have its name.
+   */
+  const runningOf = (target, row, ptys) => {
+    if (target.via !== 'pane') return !!row?.pid;
+    if (typeof paneHasAgentPty === 'function') return !!paneHasAgentPty(target.paneId);
+    return ptys.some((s) => paneIdOf(s.id) === target.paneId);
+  };
+
+  const probe = async (target) => {
     const [rows, ptys] = await Promise.all([rowsOf(), ptysOf()]);
     const row = rowOf(rows, target);
-    const harness = harnessOf(row);
-    const known = harness === 'claude' || harness === 'omp';
 
     const pty =
       target.via === 'pane'
@@ -290,13 +370,32 @@ export function createDeliveryProbe({
             .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0] ?? null)
         : null;
 
+    // A pane whose row is missing: the command its terminal runs names the harness. Its state is
+    // unknown then - it counts as working, so no text goes into a dialog we cannot see.
+    const harness = row ? harnessOf(row) : harnessOfPty(pty);
+    const known = harness === 'claude' || harness === 'omp';
+
     return {
-      running: target.via === 'pane' ? !!pty : !!row?.pid,
+      running: runningOf(target, row, ptys),
       // a pane without a row (pi, an unknown harness, a row not listed yet) counts as busy while
-      // its terminal prints
-      busy: known ? busyOf(row, harness) : !!(pty?.outputAt && now() - pty.outputAt < PTY_QUIET_MS),
+      // its terminal prints; a known harness whose row is missing counts as busy at all
+      busy: !row
+        ? known
+          ? true
+          : !!(pty?.outputAt && now() - pty.outputAt < PTY_QUIET_MS)
+        : busyOf(row, harness),
       dialog: known ? dialogOf(row) : false,
       turns: known ? await turnsOf(target, row, harness) : null,
     };
   };
+
+  /**
+   * The pump starts a round: the rows are listed again, once for the whole round. Without it the
+   * listed rows would be a second old when the round takes a while.
+   */
+  probe.beginRound = () => {
+    rowsCache = null;
+  };
+
+  return probe;
 }

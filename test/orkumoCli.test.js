@@ -943,12 +943,73 @@ describe('delivery queue (orkumo send / orkumo queue)', () => {
     expect(err).toMatch(/waiting on a dialog; answer it with --answer/);
   });
 
-  it('send --wait: --timeout takes seconds', async () => {
-    const { code, err } = await cli(['send', '--wait', '--timeout', 'x', 'job1', 'later'], {
-      'POST /agents/job1/reply': () => [200, queued()],
+  it('send --wait: --timeout takes seconds, checked before the message is sent (m5)', async () => {
+    for (const bad of ['x', '0', '-5']) {
+      const { code, err, calls } = await cli(
+        ['send', '--wait', '--timeout', bad, 'job1', 'later'],
+        { 'POST /agents/job1/reply': () => [200, queued()] }
+      );
+      expect(code).toBe(2);
+      expect(err).toMatch(/--timeout takes a number of seconds/);
+      // nothing was queued: a retry must not queue the message twice
+      expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    }
+  });
+
+  it('send: a message dropped at once exits 1 with its reason (M5)', async () => {
+    const dropped = { id: 'm-1', delivered: false, queued: false, reason: 'pty write failed' };
+    const { code, out, err } = await cli(['send', 'job1', 'hi'], {
+      'POST /agents/job1/reply': () => [200, dropped],
     });
-    expect(code).toBe(2);
-    expect(err).toMatch(/--timeout takes a number of seconds/);
+    expect(code).toBe(1);
+    expect(err).toMatch(/Dropped for job1 \(fix login\) \(m-1\): pty write failed\./);
+    expect(out).not.toMatch(/Sent to/);
+  });
+
+  it('send --json: a message dropped at once prints the answer and exits 1 (M5)', async () => {
+    const dropped = { id: 'm-1', delivered: false, queued: false, reason: 'pty write failed' };
+    const { code, out } = await cli(['send', '--json', 'job1', 'hi'], {
+      'POST /agents/job1/reply': () => [200, dropped],
+    });
+    expect(code).toBe(1);
+    expect(JSON.parse(out)).toEqual(dropped);
+  });
+
+  it('send: the 502 the server answers for a dropped message exits 1 with its reason (M5)', async () => {
+    const { code, err } = await cli(['send', 'job1', 'hi'], {
+      'POST /agents/job1/reply': () => [
+        502,
+        { id: 'm-1', delivered: false, queued: false, error: 'pty write failed' },
+      ],
+    });
+    expect(code).toBe(1);
+    expect(err).toMatch(/failed \(502\): pty write failed/);
+  });
+
+  it('send --wait: a message the queue no longer tracks stops the wait and exits 1 (n2)', async () => {
+    let polls = 0;
+    const routes = {
+      'POST /agents/job1/reply': () => [200, queued()],
+      // a client that kept waiting on "unknown" would see "delivered" on the third poll
+      'GET /agents/delivery-queue/m-1': () => [
+        200,
+        ++polls < 3 ? { state: 'unknown' } : { state: 'delivered' },
+      ],
+    };
+    const { code, err } = await cli(['send', '--wait', 'job1', 'later'], routes, {
+      deps: { waitInterval: 1, clock: () => 0 },
+    });
+    expect(code).toBe(1);
+    expect(err).toMatch(/Unknown message id m-1 \(no longer tracked\)/);
+    expect(polls).toBe(1);
+
+    polls = 0;
+    const json = await cli(['send', '--wait', '--json', 'job1', 'later'], routes, {
+      deps: { waitInterval: 1, clock: () => 0 },
+    });
+    expect(json.code).toBe(1);
+    expect(JSON.parse(json.out)).toMatchObject({ id: 'm-1', state: 'unknown' });
+    expect(polls).toBe(1);
   });
 
   it('queue: lists the held messages of every agent and the history', async () => {
@@ -1020,6 +1081,81 @@ describe('delivery queue (orkumo send / orkumo queue)', () => {
     });
     expect(code).toBe(0);
     expect(JSON.parse(out)).toEqual({ targets: [], history: [] });
+  });
+
+  it('queue: the newest history stays when the output is cut (M8)', async () => {
+    const at = (minutesAgo) => new Date(NOW - minutesAgo * 60_000).toISOString();
+    // the server lists the history of an agent oldest first
+    const history = Array.from({ length: 30 }, (_, i) => ({
+      id: `m-${i}`,
+      key: 'job:job1',
+      text: `message ${i}`,
+      createdAt: at(60 - i),
+      deliveredAt: at(59 - i),
+    }));
+    history.push({
+      id: 'm-drop',
+      key: 'job:job1',
+      text: 'lost',
+      createdAt: at(1),
+      droppedAt: at(0),
+      reason: 'agent not running',
+    });
+    const { code, out } = await cli(['queue'], {
+      'GET /agents/delivery-queue': () => [200, { targets: [], history }],
+    });
+    expect(code).toBe(0);
+    const lines = out.split('\n');
+    expect(lines.length).toBeLessThanOrEqual(20);
+    expect(lines.slice(0, 3)).toEqual(['No held messages.', '', 'History:']);
+    // the latest drop comes first, then the newest deliveries; the oldest are cut
+    expect(lines[3]).toMatch(/^ {2}dropped {2}.* {2}job1 \(fix login\) {2}agent not running$/);
+    expect(lines[4]).toMatch(/^ {2}delivered {2}.* {2}message 29$/);
+    expect(out).not.toContain('message 0');
+    expect(lines.at(-1)).toMatch(/^… \d+ more lines$/);
+  });
+
+  it('queue: many held messages cannot push the history out (M8)', async () => {
+    const targets = Array.from({ length: 12 }, (_, i) => ({
+      key: `pane:p${i}`,
+      entries: [
+        {
+          id: `h-${i}`,
+          text: `held ${i}`,
+          source: 'cli',
+          from: 'orch',
+          createdAt: new Date(NOW - 60_000).toISOString(),
+          position: 1,
+        },
+      ],
+    }));
+    const history = [
+      {
+        id: 'old',
+        key: 'job:job1',
+        text: 'done',
+        createdAt: new Date(NOW - 3_600_000).toISOString(),
+        deliveredAt: new Date(NOW - 3_500_000).toISOString(),
+      },
+      {
+        id: 'drop',
+        key: 'job:job1',
+        text: 'lost',
+        createdAt: new Date(NOW - 20_000).toISOString(),
+        droppedAt: new Date(NOW - 10_000).toISOString(),
+        reason: 'agent not running',
+      },
+    ];
+    const { out } = await cli(['queue'], {
+      'GET /agents/delivery-queue': () => [200, { targets, history }],
+    });
+    const lines = out.split('\n');
+    expect(lines.length).toBeLessThanOrEqual(20);
+    // the held part is cut, the history keeps its lines
+    expect(out).toMatch(/… \d+ more lines/);
+    expect(lines.at(-3)).toMatch(/History:/);
+    expect(lines.at(-2)).toMatch(/dropped .*agent not running/);
+    expect(lines.at(-1)).toMatch(/delivered .*done/);
   });
 });
 

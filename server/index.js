@@ -34,6 +34,7 @@ import {
   killPtySession,
   killPanePtys,
   typeIntoPanePty,
+  paneHasAgentPty,
   ptyEvents,
   detectClaudeCLI,
   getAllPtySessions,
@@ -43,9 +44,11 @@ import { listOmpSessions } from './services/ompSessions.js';
 import { createDeliveryQueue, TargetNotConnectedError } from './services/deliveryQueue.js';
 import {
   createPaneMessageHandler,
+  createReplyHandler,
   messageSenderSchema,
   typedTextSchema,
   PANE_MESSAGE_PATH,
+  AGENT_REPLY_PATH,
 } from './services/agentMessages.js';
 import { createDeliveryProbe } from './services/deliveryProbe.js';
 import {
@@ -1521,6 +1524,7 @@ const deliveryQueue = createDeliveryQueue({
   probe: createDeliveryProbe({
     listRows: () => agentService.currentSessions(),
     ptySessions: getAllPtySessions,
+    paneHasAgentPty,
   }),
   deliver: async (target, text) => {
     if (target.via === 'pane') {
@@ -1531,16 +1535,15 @@ const deliveryQueue = createDeliveryQueue({
     }
     await agentService.replySession(target.id, text, { mode: 'attach' });
   },
-  onChange: () => agentService.triggerRefresh(),
+  // The held messages are no field of the rows the watcher compares: re-emit the cached list, so
+  // the SSE rows carry the new `held` at once (a refresh would run the Claude CLI for nothing)
+  onChange: () => agentService.republishSessions(),
 });
 
-/** Does the pane run an agent terminal? (the pane's PTY, not the row of a session) */
-const paneHasPty = (paneId) => getAllPtySessions().some((s) => paneIdOf(s.id) === paneId);
-
-/** A background job with a live process: its messages go through the delivery queue */
-async function isLiveJob(id) {
+/** The row of a background job with a live process: its messages go through the delivery queue */
+async function liveJobRow(id) {
   const sessions = await agentService.currentSessions().catch(() => []);
-  return sessions.some((row) => row.kind === 'background' && row.id === id && !!row.pid);
+  return sessions.find((row) => row.kind === 'background' && row.id === id && !!row.pid) ?? null;
 }
 
 /**
@@ -2196,34 +2199,19 @@ app.get('/api/agents/:id/logs', validateParams(agentIdSchema), async (req, res) 
 });
 
 app.post(
-  '/api/agents/:id/reply',
+  AGENT_REPLY_PATH,
   agentLimiter,
   validateParams(agentIdSchema),
   validate(agentReplySchema),
-  async (req, res) => {
-    try {
-      // `/exit` or a `!` shell line typed into an orchestrator ends it like a stop does
-      if (
-        orchestrator.endsOrRunsShell(req.body.text) &&
-        (await refuseEnding(req, res, { ref: req.params.id }))
-      )
-        return;
-      const mode = req.body.mode || 'auto';
-      // A running job gets its messages one per turn: the queue holds them until its turn ends
-      if (mode !== 'resume' && (await isLiveJob(req.params.id))) {
-        res.json(
-          await deliveryQueue.submit({ via: 'reply', id: req.params.id }, req.body.text, {
-            source: req.body.source ?? 'ui',
-            from: req.body.from ?? null,
-          })
-        );
-        return;
-      }
-      res.json(await agentService.replySession(req.params.id, req.body.text, { mode }));
-    } catch (error) {
-      sendAgentError(res, error);
-    }
-  }
+  createReplyHandler({
+    queue: deliveryQueue,
+    liveJob: liveJobRow,
+    replySession: agentService.replySession,
+    // `/exit` or a `!` shell line typed into an orchestrator ends it like a stop does
+    guardEnding: async (req, res, { ref }) =>
+      orchestrator.endsOrRunsShell(req.body.text) && (await refuseEnding(req, res, { ref })),
+    sendError: sendAgentError,
+  })
 );
 
 // Also ends the omp process running an Oh My Pi session, e.g. in another terminal (#195)
@@ -2298,7 +2286,7 @@ app.post(
   validate(z.object({ text: typedTextSchema(100000), ...messageSenderSchema })),
   createPaneMessageHandler({
     queue: deliveryQueue,
-    paneHasPty,
+    paneHasPty: paneHasAgentPty,
     // `/exit` or a `!` shell line ends the agent like a stop does
     guardEnding: async (req, res, { paneId }) =>
       orchestrator.endsOrRunsShell(req.body.text) && (await refuseEnding(req, res, { paneId })),
@@ -2742,19 +2730,19 @@ app.get('/api/orchestrator/reports', async (req, res) => {
 
 /**
  * The delivery of an answer to an orchestrator: the queue types it in when the orchestrator is
- * idle and holds it while it works. A pane that is not there cannot be reached at all (the
- * answer would wait for a pane that may never come back).
+ * idle and holds it while it works. A pane without an agent terminal cannot be reached at all
+ * (the answer would wait for a pane that may never come back).
  */
 const submitToOrchestrator = async (target, text, options) => {
-  if (target.via === 'pane' && !paneHasPty(target.paneId))
+  if (target.via === 'pane' && !paneHasAgentPty(target.paneId))
     throw orchestratorReports.httpError(409, 'The orchestrator pane is not running');
   return deliveryQueue.submit(target, text, options);
 };
 
 /**
- * Types `text` into orchestrator `id` the way `orkumo send` does (answers and instructions);
- * the queue's answer (`{ id, delivered, queued, position? }`), else the refusal as
- * `{ status, error }`
+ * Types `text` into orchestrator `id` the way `orkumo send` does (answers and instructions); the
+ * answer of the queue or of the reply (`{ id?, delivered, queued, position? }`), else the refusal
+ * as `{ status, error }`
  */
 async function deliverToOrchestrator(id, state, text, max) {
   const session = orchestratorReports.orchestratorSessionOf(
@@ -2769,7 +2757,11 @@ async function deliverToOrchestrator(id, state, text, max) {
   // Titles and labels come from the report: the typed text must not carry control characters
   const typed = typedTextSchema(max).safeParse(text);
   if (!typed.success) return { status: 400, error: typed.error.issues[0].message };
-  return orchestratorReports.deliverText(route, typed.data, { submit: submitToOrchestrator });
+  return orchestratorReports.deliverText(route, typed.data, {
+    submit: submitToOrchestrator,
+    liveJob: liveJobRow,
+    replySession: agentService.replySession,
+  });
 }
 
 /** An answer from the Status view, typed into the orchestrator like `orkumo send` does (AC-4) */
@@ -3471,7 +3463,10 @@ app.get('/api/orchestrator/workspace', (req, res) => {
   res.json({
     dir,
     cli: orchestrator.orchestratorCli(dir),
-    briefing: orchestrator.orchestratorBriefing(dir, settingsService.getAgentViewSettings().ownerName),
+    briefing: orchestrator.orchestratorBriefing(
+      dir,
+      settingsService.getAgentViewSettings().ownerName
+    ),
   });
 });
 
@@ -3545,7 +3540,9 @@ app.post('/api/orchestrator/start', agentLimiter, sameSiteOnly, (req, res) => {
           cwd: dir,
           prompt: role
             ? orchestrator.roleStartPrompt(role)
-            : orchestrator.orchestratorStartPrompt(settingsService.getAgentViewSettings().ownerName),
+            : orchestrator.orchestratorStartPrompt(
+                settingsService.getAgentViewSettings().ownerName
+              ),
           name: role,
           model,
           permissionMode,

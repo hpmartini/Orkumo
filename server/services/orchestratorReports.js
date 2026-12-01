@@ -377,12 +377,29 @@ export function answerTarget(session) {
  * A report is no answer: only an explicit answer (`source: 'answer'`) goes into an open dialog.
  * A Status-card message must not answer a permission prompt - it waits until the dialog is gone.
  *
- * Returns the queue's answer (`{ id, delivered, queued, position? }`), or the refusal as
- * `{ status, error }` when the orchestrator cannot be reached (its pane is not running).
+ * A job without a live process cannot be typed into and would never leave the queue: it is
+ * resumed with the text (`replySession`, mode 'auto'), the way a reply to it is.
+ *
+ * Returns the queue's answer (`{ id, delivered, queued, position? }`) or the answer of
+ * `replySession`, else the refusal as `{ status, error }`: the orchestrator cannot be reached (its
+ * pane is not running) or the queue dropped the message at once (nothing was delivered, so the
+ * card must not count as answered).
+ *
+ * @param {object} route see answerTarget
+ * @param {string} text the typed text
+ * @param {object} deps
+ * @param {(target: object, text: string, options: { source: string }) => Promise<object>} deps.submit the delivery queue's submission
+ * @param {(id: string) => Promise<object|null>} deps.liveJob the row of background job `id` while it has a live process, else null
+ * @param {(id: string, text: string, options: { mode: string }) => Promise<object>} deps.replySession replies to a job without the queue
  */
-export async function deliverText(route, text, { submit }) {
+export async function deliverText(route, text, { submit, liveJob, replySession }) {
   try {
-    return await submit(route, text, { source: 'report' });
+    if (route.via === 'reply' && !(await liveJob(route.id)))
+      return await replySession(route.id, text, { mode: 'auto' });
+    const result = await submit(route, text, { source: 'report' });
+    if (!result.delivered && !result.queued)
+      return { status: 502, error: result.reason || 'The message was not delivered' };
+    return result;
   } catch (error) {
     // a refusal the route knows (the orchestrator's pane is not running)
     if (error?.status) return { status: error.status, error: error.message };
