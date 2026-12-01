@@ -44,6 +44,11 @@ const interrupted = () => ({
   type: 'user',
   message: { role: 'user', content: '[Request interrupted by user]' },
 });
+/** A prompt that only quotes the interrupt marker: it starts a turn, it ends none (S3) */
+const quotedInterrupt = () => ({
+  type: 'user',
+  message: { role: 'user', content: 'schau nach: [Request interrupted by user]' },
+});
 /** An omp assistant message with the given stop reason (research §5.4) */
 const ompAssistant = (stopReason) => ({
   type: 'message',
@@ -115,6 +120,7 @@ const pty = (paneId, over = {}) => ({
  */
 function setup({
   rows = [],
+  missing = [],
   ptys = [],
   locate = () => null,
   listRows,
@@ -123,7 +129,7 @@ function setup({
 } = {}) {
   const state = { rows, ptys };
   const probe = createDeliveryProbe({
-    listRows: listRows ?? (async () => state.rows),
+    listRows: listRows ?? (async () => ({ rows: state.rows, missing })),
     ptySessions: () => state.ptys,
     paneHasAgentPty,
     locate,
@@ -239,11 +245,23 @@ describe('deliveryProbe - pane', () => {
     expect((await probe(PANE)).turns).toBe(1);
   });
 
+  it('S3: counts only a record that starts with the interrupt marker', async () => {
+    // a prompt that quotes the marker is a prompt, not the end of a turn
+    const file = transcript('claude.jsonl', [claudeActivity(), quotedInterrupt()]);
+    const { probe } = setup({
+      rows: [claudeRow()],
+      ptys: [pty('p1')],
+      locate: () => file,
+    });
+
+    expect((await probe(PANE)).turns).toBe(0);
+  });
+
   it('reads only the bytes the transcript grew by', async () => {
     const file = transcript('claude.jsonl', [claudeActivity(), turnEnd()]);
     const { reads, statFile, readRange } = spyFileAccess();
     const probe = createDeliveryProbe({
-      listRows: async () => [claudeRow()],
+      listRows: async () => ({ rows: [claudeRow()] }),
       ptySessions: () => [pty('p1')],
       locate: () => file,
       now: () => NOW,
@@ -270,7 +288,7 @@ describe('deliveryProbe - pane', () => {
     fs.writeFileSync(file, filler.repeat(20000));
     const { reads, statFile, readRange } = spyFileAccess();
     const probe = createDeliveryProbe({
-      listRows: async () => [claudeRow()],
+      listRows: async () => ({ rows: [claudeRow()] }),
       ptySessions: () => [pty('p1')],
       locate: () => file,
       now: () => NOW,
@@ -514,14 +532,14 @@ describe('deliveryProbe - pane', () => {
     expect((await probe(PANE)).running).toBe(true);
   });
 
-  it('lists the rows once per round', async () => {
+  it('S2: keeps the listed rows for the TTL', async () => {
     // the listing spawns the Claude CLI: it must not run for every target and every second
     let calls = 0;
     let at = NOW;
     const probe = createDeliveryProbe({
       listRows: async () => {
         calls += 1;
-        return [];
+        return { rows: [] };
       },
       ptySessions: () => [],
       locate: () => null,
@@ -538,25 +556,44 @@ describe('deliveryProbe - pane', () => {
     expect(calls).toBe(2);
   });
 
-  it('lists the rows again when a round begins', async () => {
-    // the pump starts a round: the rows of the last round must not be a second old
-    let calls = 0;
-    const probe = createDeliveryProbe({
-      listRows: async () => {
-        calls += 1;
-        return [];
-      },
-      ptySessions: () => [],
-      locate: () => null,
-      now: () => NOW,
+  it('S1: fails for a pane of Claude whose rows the listing lacks', async () => {
+    // the listing failed: the state of the pane cannot be read, so the probe fails - the queue
+    // keeps the messages instead of typing them into an agent it cannot see
+    const { probe } = setup({
+      rows: [],
+      missing: ['claude'],
+      ptys: [pty('p1', { shell: '/usr/local/bin/claude' })],
     });
 
-    await probe(PANE);
-    expect(calls).toBe(1);
+    await expect(probe(PANE)).rejects.toThrow('the claude rows are missing');
+  });
 
-    probe.beginRound();
-    await probe(PANE);
-    expect(calls).toBe(2);
+  it('S1: reads an omp pane whose rows the listing has', async () => {
+    // the omp rows are listed apart: they are there, so the state of the pane can be read
+    const { probe } = setup({
+      rows: [ompRow()],
+      missing: ['claude'],
+      ptys: [pty('p1', { shell: '/usr/local/bin/omp' })],
+    });
+
+    expect(await probe(PANE)).toEqual({
+      running: true,
+      busy: false,
+      dialog: false,
+      turns: null,
+    });
+  });
+
+  it('S1: reads a pi pane whose rows no listing names', async () => {
+    // no listing names a pi pane: its state comes from its terminal, the failed listing is none
+    // of its business
+    const { probe } = setup({
+      rows: [],
+      missing: ['claude'],
+      ptys: [pty('p9', { shell: '/usr/local/bin/pi', outputAt: NOW - 5000 })],
+    });
+
+    expect((await probe({ via: 'pane', paneId: 'p9' })).busy).toBe(false);
   });
 });
 
@@ -648,11 +685,20 @@ describe('deliveryProbe - background job', () => {
 
     expect((await probe(JOB)).dialog).toBe(false);
   });
+
+  it('S1: fails for a job whose rows the listing lacks', async () => {
+    // the job runs, but its listing failed: the probe fails, so the queue keeps the message
+    // instead of dropping it as a dead agent
+    const { probe } = setup({ rows: [], missing: ['claude'], locate: () => null });
+
+    await expect(probe(JOB)).rejects.toThrow('the claude rows are missing');
+  });
 });
 
 describe('the rows of the delivery probe (N3)', () => {
-  it('lists the omp rows when the full listing fails', async () => {
-    // a Claude CLI that is missing must not blind the omp panes
+  it('lists the omp rows when the full listing fails and names the missing half', async () => {
+    // a Claude CLI that is missing must not blind the omp panes - but the Claude rows are
+    // missing then, and nothing can be said about a Claude target (review S1)
     const lister = createRowLister({
       listAll: async () => {
         throw new Error('Claude Code CLI not found');
@@ -660,7 +706,7 @@ describe('the rows of the delivery probe (N3)', () => {
       listOmp: async () => [ompRow()],
     });
 
-    expect(await lister()).toEqual([ompRow()]);
+    expect(await lister()).toEqual({ rows: [ompRow()], missing: ['claude'] });
   });
 
   it('takes the rows of the full listing when it works', async () => {
@@ -669,7 +715,7 @@ describe('the rows of the delivery probe (N3)', () => {
       listOmp: async () => [ompRow()],
     });
 
-    expect(await lister()).toEqual([claudeRow()]);
+    expect(await lister()).toEqual({ rows: [claudeRow()], missing: [] });
   });
 
   it('survives a failing omp listing too', async () => {
@@ -683,7 +729,7 @@ describe('the rows of the delivery probe (N3)', () => {
       log: { warn() {} },
     });
 
-    expect(await lister()).toEqual([]);
+    expect(await lister()).toEqual({ rows: [], missing: ['claude', 'omp'] });
   });
 
   it('reports the failure of the listing', async () => {

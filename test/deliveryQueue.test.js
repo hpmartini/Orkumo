@@ -223,7 +223,7 @@ describe('deliveryQueue - submit', () => {
     const queue = createDeliveryQueue({
       file: path.join(dir, 'delivery-queue.json'),
       probe: createDeliveryProbe({
-        listRows: async () => [],
+        listRows: async () => ({ rows: [] }),
         ptySessions: () => [
           {
             id: 'agent-p9-1700000000000',
@@ -247,6 +247,65 @@ describe('deliveryQueue - submit', () => {
     expect(res.delivered).toBe(true);
     expect(delivered).toEqual(['hallo']);
     queue.stop();
+  });
+
+  it('S1: keeps a job message while its listing fails and drops it as unreadable', async () => {
+    // the job runs, but the Claude listing failed: the message waits - and it is dropped with the
+    // reason that names the cause, not as a dead agent (review S1)
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delivery-queue-'));
+    const queue = createDeliveryQueue({
+      file: path.join(dir, 'delivery-queue.json'),
+      probe: createDeliveryProbe({
+        listRows: async () => ({ rows: [], missing: ['claude'] }),
+        ptySessions: () => [],
+        locate: () => null,
+      }),
+      deliver: async () => {},
+      goneMs: 5000,
+      log: { warn: vi.fn() },
+    });
+    queue.start();
+
+    const res = await queue.submit({ via: 'reply', id: 'job1' }, 'hallo');
+    expect(res.queued).toBe(true);
+
+    await tick(1000);
+    expect(queue.status(res.id)).toMatchObject({ state: 'held' });
+
+    await tick(6000);
+    expect(queue.status(res.id)).toMatchObject({
+      state: 'dropped',
+      reason: 'agent state unreadable',
+    });
+  });
+
+  it('S2: lists the rows once for the rounds, not once per round', async () => {
+    // the listing spawns the Claude CLI: the pump asks every second, the rows are listed once
+    // for the TTL (review S2)
+    let calls = 0;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delivery-queue-'));
+    const queue = createDeliveryQueue({
+      file: path.join(dir, 'delivery-queue.json'),
+      probe: createDeliveryProbe({
+        listRows: async () => {
+          calls += 1;
+          return { rows: [] };
+        },
+        ptySessions: () => [],
+        locate: () => null,
+      }),
+      deliver: async () => {},
+      log: { warn: vi.fn() },
+    });
+    queue.start();
+
+    await queue.submit({ via: 'pane', paneId: 'p1' }, 'wartet');
+    expect(calls).toBe(1);
+
+    // two rounds: the rows of the last listing are reused
+    await tick();
+    await tick();
+    expect(calls).toBe(1);
   });
 
   it('serializes concurrent submits for the same target', async () => {

@@ -119,21 +119,26 @@ describe('delivery over HTTP, queue, probe and a real PTY', () => {
     createDeliveryQueue({
       file: storeFile,
       probe: createDeliveryProbe({
-        listRows: async () => [
-          {
-            id: 'interactive-fake',
-            kind: 'interactive',
-            paneId: PANE,
-            sessionId: 'fake-session',
-            cwd: dir,
-            pid: 4242,
-            status: status() === 'busy' ? 'busy' : 'idle',
-            waitingFor: null,
-          },
-        ],
+        listRows: async () => ({
+          rows: [
+            {
+              id: 'interactive-fake',
+              kind: 'interactive',
+              paneId: PANE,
+              sessionId: 'fake-session',
+              cwd: dir,
+              pid: 4242,
+              status: status() === 'busy' ? 'busy' : 'idle',
+              waitingFor: null,
+            },
+          ],
+        }),
         ptySessions: getAllPtySessions,
         // the transcript of the fake agent: the probe counts its finished turns
         locate: async () => transcriptFile,
+        // the rows of the fake agent change with every poll: the test wants them fresh (the
+        // server keeps them for the TTL of the watcher)
+        rowsCacheMs: 0,
       }),
       deliver: async (target, text) => {
         if (target.via !== 'pane') throw new Error(`unexpected target ${target.via}`);

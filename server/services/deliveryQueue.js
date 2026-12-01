@@ -554,8 +554,7 @@ export function createDeliveryQueue({
     if (pumping || !started) return;
     pumping = true;
     try {
-      // the round starts with fresh rows: the probe lists them once for the whole round
-      probe.beginRound?.();
+      // the rows are listed once for the whole round: the probe keeps them for its TTL
       for (const entry of [...targets.values()]) {
         if (!started) break;
         if (entry.held.length === 0 && !entry.inFlight) continue;
