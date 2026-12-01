@@ -26,6 +26,7 @@ const sessions: AgentSession[] = WORKING_CASES.map((c, i) => {
     tempo: c.tempo,
     inFlight: c.inFlight,
     turn: c.turn ?? null,
+    question: c.question ?? null,
     pid: 1,
     pinned: false,
     order: null,

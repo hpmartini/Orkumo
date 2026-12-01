@@ -12,6 +12,7 @@ import { execFile } from 'child_process';
 import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { proseQuestion } from './proseQuestion.js';
 
 export const OMP_SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Finished sessions older than this stay in `omp -r` only */
@@ -319,6 +320,77 @@ export async function readTurnState(file, size, mtimeMs, signalOf = turnSignal) 
 }
 
 /**
+ * What one omp record says about the final answer of a turn, for `readProseQuestion`: `null` when it
+ * says nothing about it (title, usage and reminder records, `session_exit`: the process ending after
+ * the answer), `{ id, content }` for an assistant message that ended its turn with `stop`, `false`
+ * for anything else (a user message, a tool call or its result, an answer that was cut off or
+ * failed): the turn has no final answer.
+ */
+export function ompFinalAnswer(record) {
+  if (record?.type === 'message' && record.message?.role === 'assistant') {
+    return record.message.stopReason === 'stop'
+      ? { id: record.id ?? null, content: record.message.content }
+      : false;
+  }
+  const signal = turnSignal(record);
+  return signal === null || signal === 'idle' ? null : false;
+}
+
+/** Files kept in the question cache: the listed sessions (MAX_LISTED) plus Claude's transcripts */
+export const PROSE_QUESTION_CACHE_MAX = 400;
+// The question changes only with the file: cache per path, size and mtime; oldest read first
+const proseQuestions = new Map();
+
+/**
+ * The question the final answer of a transcript ends with (`proseQuestion`), null when the newest
+ * turn has no final answer or its text asks nothing. Reads the file from its end, only as far as
+ * that answer reaches, and not again until its size or mtime changes. `answerOf` classifies one
+ * record, newest first (omp's `ompFinalAnswer`, Claude Code's in agentService.js): `null` for what
+ * says nothing about the answer, `{ id, content }` for a record of the assistant message that ended
+ * the turn (one message can span records, one per content block, which share the `id`), `false`
+ * for anything else.
+ */
+export async function readProseQuestion(file, size, mtimeMs, answerOf = ompFinalAnswer) {
+  const cached = proseQuestions.get(file);
+  if (cached && cached.size === size && cached.mtimeMs === mtimeMs) return cached.question;
+  const texts = [];
+  let id = null;
+  const handle = await fsp.open(file, 'r');
+  try {
+    await scanLinesBackward(
+      handle,
+      size,
+      { chunk: TURN_SCAN_CHUNK, max: TURN_SCAN_MAX },
+      (line) => {
+        let record;
+        try {
+          record = JSON.parse(line);
+        } catch {
+          return true;
+        }
+        const part = answerOf(record);
+        if (part === null) return true;
+        if (part === false) return false;
+        // the records before this message belong to an earlier one
+        if (texts.length && (part.id == null || part.id !== id)) return false;
+        id = part.id;
+        texts.push(textOf(part.content));
+        return true;
+      }
+    );
+  } finally {
+    await handle.close();
+  }
+  const question = texts.length ? proseQuestion(texts.reverse().join('\n')) : null;
+  proseQuestions.delete(file);
+  proseQuestions.set(file, { size, mtimeMs, question });
+  if (proseQuestions.size > PROSE_QUESTION_CACHE_MAX) {
+    proseQuestions.delete(proseQuestions.keys().next().value);
+  }
+  return question;
+}
+
+/**
  * Whether a subagent of a session works: its transcript in the session's artifact folder ends in
  * an open turn and was written after the parent's last write (a subagent killed mid-turn leaves an
  * open tail behind, but the parent writes its outcome afterwards).
@@ -400,13 +472,25 @@ export async function listOmpSessions({
         !!pid &&
         (await readTurnState(file, stat.size, stat.mtimeMs).catch(() => null)) === 'asking';
       const working = pid && !asking ? await isWorking(file, stat, { now, pane }) : false;
+      // its last answer ends on a question: the user is asked, unless a turn runs or a dialog waits
+      const prose =
+        asking || working === true
+          ? null
+          : await readProseQuestion(file, stat.size, stat.mtimeMs).catch(() => null);
       rows.push(
-        toRow(head, { pid, updatedAt: stat.mtimeMs, paneId: pane?.paneId, working, asking })
+        withProse(
+          toRow(head, { pid, updatedAt: stat.mtimeMs, paneId: pane?.paneId, working, asking }),
+          prose
+        )
       );
     }
   }
   return rows.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_LISTED);
 }
+
+/** `row` of a session whose last answer asks `prose`: it waits for the user */
+const withProse = (row, prose) =>
+  prose ? { ...row, displayState: 'needs-input', question: { text: prose, source: 'prose' } } : row;
 
 function toRow(head, { pid, updatedAt, paneId, working, asking = false }) {
   const waiting = Boolean(pid && working === 'waiting');
@@ -426,6 +510,7 @@ function toRow(head, { pid, updatedAt, paneId, working, asking = false }) {
     status: pid ? (asking ? 'waiting' : busy ? 'busy' : 'idle') : null,
     state: pid ? null : 'done',
     waitingFor: asking ? 'ask' : null,
+    question: asking ? { text: 'ask', source: 'dialog' } : null,
     detail: pid ? (paneId ? 'running in Orkumo' : `running in a terminal (PID ${pid})`) : null,
     pinned: false,
     order: null,
@@ -505,6 +590,7 @@ export async function removeOmpSession(
   await fsp.unlink(file);
   heads.delete(file);
   turns.delete(file);
+  proseQuestions.delete(file);
   await fsp.rm(file.slice(0, -'.jsonl'.length), { recursive: true, force: true });
   const base = path.basename(file);
   const siblings = await fsp.readdir(path.dirname(file)).catch(() => []);
