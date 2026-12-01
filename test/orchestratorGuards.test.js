@@ -678,3 +678,64 @@ describe('stopping an orchestrator (server + CLI)', () => {
     expect((await call('POST', '/agents/panes/work-1/stop')).status).toBe(200);
   });
 });
+
+describe('start gate (server + CLI)', () => {
+  // The gate stands in for `mw quota claude`: exit code from $HOME/gate-code (3 = over plan)
+  const gateCode = (code) => fs.writeFileSync(path.join(home, 'gate-code'), String(code));
+  const setGate = (startGate, headers = asUi) =>
+    call('PUT', '/settings/agent-view', { headers, body: { startGate } });
+  const start = () =>
+    cli(['start', '--project', tmp, '--harness', 'claude', 'Survey the agents'], {
+      ORKUMO_AGENT_ID: 'chiefjob',
+    });
+
+  beforeAll(async () => {
+    const gate = path.join(home, 'gate');
+    fs.writeFileSync(
+      gate,
+      '#!/bin/sh\ncode=$(cat "$HOME/gate-code")\n[ "$code" = 0 ] || echo "Claude-Start verweigert: 39 % in 18 % der Zeit (2.17x, Grenze 1x)" >&2\nexit $code\n',
+      { mode: 0o755 }
+    );
+    expect((await setGate([gate, 'quota', 'claude'])).status).toBe(200);
+  });
+  afterAll(async () => {
+    await setGate(null);
+  });
+
+  it('orkumo start over the gate: exit 1 with the gate reason, nothing started', () => {
+    gateCode(3);
+    const run = start();
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('Start refused by the start gate');
+    expect(run.stderr).toContain(
+      'exit 3): Claude-Start verweigert: 39 % in 18 % der Zeit (2.17x, Grenze 1x)'
+    );
+  });
+
+  it('an omp pane start is gated as well; the UI is never asked', async () => {
+    gateCode(4);
+    const pane = await call('POST', '/orchestrator/panes', {
+      body: { harness: 'omp', cwd: tmp, prompt: 'Survey the agents' },
+    });
+    expect(pane.status).toBe(429);
+    const ui = await call('POST', '/agents/dispatch', {
+      headers: asUi,
+      body: { cwd: tmp, prompt: 'Survey the agents' },
+    });
+    expect(ui.status).toBe(201);
+  });
+
+  it('within the gate orkumo start starts', () => {
+    gateCode(0);
+    const run = start();
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('Started');
+  });
+
+  it('an agent cannot switch the gate off', async () => {
+    const res = await setGate(null, {});
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe('Only the Orkumo UI may change startGate');
+  });
+});

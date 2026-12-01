@@ -83,6 +83,7 @@ import { getDataPath } from './services/dataPath.js';
 import ghosttyRoutes from './services/ghosttyRoutes.js';
 import fileOpenRoutes from './services/fileOpenRoutes.js';
 import { usageRouter, getUsage } from './services/usageService.js';
+import { startGateRefusal } from './services/startGate.js';
 import {
   getAgentContexts,
   cachedProjectSessionCounts,
@@ -1623,6 +1624,8 @@ app.post('/api/agents/dispatch', agentLimiter, validate(agentDispatchSchema), as
   const now = Date.now();
   const { orchestrator: sender, ...opts } = req.body;
   const asOrchestrator = opts.profile === 'orchestrator';
+  const gated = await startGateRefusal(agentCaller(req), settingsService.getAgentViewSettings());
+  if (gated) return res.status(gated.status).json({ error: gated.error });
   // An orchestrator started under the name (or role) of a live one is a second holder: only the UI
   // (Hape) may; workers keep any name. Marked here, so the next start sees it before the UI does.
   const start = async () => {
@@ -3391,7 +3394,10 @@ app.get('/api/orchestrator/workspace', (req, res) => {
   res.json({
     dir,
     cli: orchestrator.orchestratorCli(dir),
-    briefing: orchestrator.orchestratorBriefing(dir, settingsService.getAgentViewSettings().ownerName),
+    briefing: orchestrator.orchestratorBriefing(
+      dir,
+      settingsService.getAgentViewSettings().ownerName
+    ),
   });
 });
 
@@ -3421,6 +3427,8 @@ app.post(
   async (req, res) => {
     if (isRunningInDocker) return res.status(501).json({ error: 'Not available in Docker' });
     const now = Date.now();
+    const gated = await startGateRefusal(agentCaller(req), settingsService.getAgentViewSettings());
+    if (gated) return res.status(gated.status).json({ error: gated.error });
     try {
       const cwd = agentService.assertAllowedPath(
         req.body.cwd,
@@ -3465,7 +3473,9 @@ app.post('/api/orchestrator/start', agentLimiter, sameSiteOnly, (req, res) => {
           cwd: dir,
           prompt: role
             ? orchestrator.roleStartPrompt(role)
-            : orchestrator.orchestratorStartPrompt(settingsService.getAgentViewSettings().ownerName),
+            : orchestrator.orchestratorStartPrompt(
+                settingsService.getAgentViewSettings().ownerName
+              ),
           name: role,
           model,
           permissionMode,
@@ -4205,6 +4215,9 @@ const takeRevision = (req, res, next) => {
 };
 app.put('/api/settings/agent-view', takeRevision, validate(agentViewSettingsSchema), (req, res) => {
   try {
+    // the start gate guards the owner's quota: an agent must not switch it off
+    if ('startGate' in req.body && !agentCaller(req).ui)
+      return res.status(403).json({ error: 'Only the Orkumo UI may change startGate' });
     if (req.body.scopeCwd) {
       req.body.scopeCwd = agentService.assertAllowedPath(
         req.body.scopeCwd,
