@@ -326,7 +326,7 @@ export async function readTurnState(file, size, mtimeMs, signalOf = turnSignal) 
  * for anything else (a user message, a tool call or its result, an answer that was cut off or
  * failed): the turn has no final answer.
  */
-export function ompFinalAnswer(record) {
+function ompFinalAnswer(record) {
   if (record?.type === 'message' && record.message?.role === 'assistant') {
     return record.message.stopReason === 'stop'
       ? { id: record.id ?? null, content: record.message.content }
@@ -337,7 +337,7 @@ export function ompFinalAnswer(record) {
 }
 
 /** Files kept in the question cache: the listed sessions (MAX_LISTED) plus Claude's transcripts */
-export const PROSE_QUESTION_CACHE_MAX = 400;
+const PROSE_QUESTION_CACHE_MAX = 400;
 // The question changes only with the file: cache per path, size and mtime; oldest read first
 const proseQuestions = new Map();
 
