@@ -57,6 +57,15 @@ describe('proseQuestion', () => {
     expect(question.endsWith('hört mit dieser Frage auf?')).toBe(true);
   });
 
+  it('stays fast on one enormous line: agent output must not stall the server', () => {
+    // markdown-looking junk with no end to match: unbounded, every "[" scans to the end of the line
+    const junk = `${'[x '.repeat(40_000)}Soll ich weitermachen?`;
+    const started = Date.now();
+    const question = proseQuestion(junk);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(question.endsWith('Soll ich weitermachen?')).toBe(true);
+  });
+
   it('is null for anything that is not text', () => {
     expect(proseQuestion(undefined)).toBeNull();
     expect(proseQuestion(null)).toBeNull();

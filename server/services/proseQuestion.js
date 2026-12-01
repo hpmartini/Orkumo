@@ -10,6 +10,13 @@
 /** Longest question a row shows */
 export const QUESTION_MAX_CHARS = 300;
 
+/**
+ * Longest stretch of a line looked at, counted from its end where the question is: the patterns
+ * below scan to the end of the line for every opening bracket or backtick, so a line of junk
+ * (agent output is not trusted to be prose) must not decide how long the check takes
+ */
+const MAX_LINE_CHARS = 2000;
+
 const FENCE = /^\s*(`{3,}|~{3,})/;
 const CLOSERS = /[?？][*_)\]]*$/;
 
@@ -84,11 +91,11 @@ function clip(question) {
  */
 export function proseQuestion(text) {
   if (typeof text !== 'string' || !/[?？]/.test(text)) return null;
-  let last = null;
-  for (const line of proseLines(text)) {
+  const lines = proseLines(text);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i].length > MAX_LINE_CHARS ? lines[i].slice(-MAX_LINE_CHARS) : lines[i];
     const plain = bare(line);
-    if (plain) last = { line, plain };
+    if (plain) return CLOSERS.test(plain) ? clip(lastSentence(readable(line))) : null;
   }
-  if (!last || !CLOSERS.test(last.plain)) return null;
-  return clip(lastSentence(readable(last.line)));
+  return null;
 }
