@@ -2,7 +2,7 @@ import { execFile } from 'child_process';
 
 /**
  * Start gate: a command every agent start must pass unless the Orkumo app itself asks for it (`orkumo start`,
- * POST /api/agents/dispatch, /api/orchestrator/panes, /api/orchestrator/start). Configured as argv in settings
+ * POST /api/agents/dispatch, /api/orchestrator/panes, /api/orchestrator/start, /api/agents/:id/respawn). Configured as argv in settings
  * `agentView.startGate`, e.g. `["/Users/me/.local/bin/mw", "quota", "claude"]` (mw's Claude quota gate: exit 0 =
  * start, 3 = over plan, 4 = quota unreadable). Exit 0 lets the start through; any other outcome refuses it, a
  * command that cannot run included (fail-closed). Starts from the Orkumo app (renderer secret) are the owner's own

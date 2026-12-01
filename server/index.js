@@ -3510,6 +3510,9 @@ app.post(
   async (req, res) => {
     try {
       if (await refuseEnding(req, res, { ref: req.params.id })) return;
+      // a respawn starts the session's harness again: the same start gate as a new start
+      const gated = await startGateFor(req);
+      if (gated) return res.status(gated.status).json({ error: gated.error });
       res.json(await agentService.respawnSession(req.params.id));
     } catch (error) {
       sendAgentError(res, error);

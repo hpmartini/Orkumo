@@ -719,6 +719,7 @@ describe('start gate (server + CLI)', () => {
     });
     expect(pane.status).toBe(429);
     expect((await call('POST', '/orchestrator/start', { body: {} })).status).toBe(429);
+    expect((await call('POST', '/agents/workerj1/respawn')).status).toBe(429);
     // a loopback Origin is no proof of the owner: an agent with curl can send it
     const forged = await call('POST', '/agents/dispatch', {
       headers: { Origin: 'http://localhost:3098' },
