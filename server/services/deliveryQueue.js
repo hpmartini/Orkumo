@@ -11,7 +11,8 @@
  * A target that waits for an answer in a dialog is not typed into: the text would answer the
  * dialog instead of arriving as a message. Its waiting messages report `blocked: 'dialog'`. An
  * explicit answer (`source: 'answer'`) is the exception: it goes into the dialog as soon as the
- * queue of the target is empty.
+ * queue of the target is empty. Every other message waits for the dialog to end - a report
+ * (`source: 'report'`) must not answer a permission prompt.
  *
  * A target that cannot be typed into (its terminal is not attached after a server restart) is no
  * error: the message stays and waits for the target, like a target that runs nothing.

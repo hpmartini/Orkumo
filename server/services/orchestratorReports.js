@@ -371,15 +371,18 @@ export function answerTarget(session) {
 
 /**
  * Delivers `text` to the orchestrator over `route` (answerTarget) through the delivery queue:
- * both branches use the same `submit(target, text, { source: 'answer' })`, so a busy orchestrator
+ * both branches use the same `submit(target, text, { source: 'report' })`, so a busy orchestrator
  * holds the message instead of typing it into the running turn.
+ *
+ * A report is no answer: only an explicit answer (`source: 'answer'`) goes into an open dialog.
+ * A Status-card message must not answer a permission prompt - it waits until the dialog is gone.
  *
  * Returns the queue's answer (`{ id, delivered, queued, position? }`), or the refusal as
  * `{ status, error }` when the orchestrator cannot be reached (its pane is not running).
  */
 export async function deliverText(route, text, { submit }) {
   try {
-    return await submit(route, text, { source: 'answer' });
+    return await submit(route, text, { source: 'report' });
   } catch (error) {
     // a refusal the route knows (the orchestrator's pane is not running)
     if (error?.status) return { status: error.status, error: error.message };

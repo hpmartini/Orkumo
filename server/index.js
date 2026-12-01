@@ -41,6 +41,12 @@ import {
 import { startQuickAgent } from './services/quickAgent.js';
 import { listOmpSessions } from './services/ompSessions.js';
 import { createDeliveryQueue, TargetNotConnectedError } from './services/deliveryQueue.js';
+import {
+  createPaneMessageHandler,
+  messageSenderSchema,
+  typedTextSchema,
+  PANE_MESSAGE_PATH,
+} from './services/agentMessages.js';
 import { createDeliveryProbe } from './services/deliveryProbe.js';
 import {
   createHandoffReset,
@@ -1477,11 +1483,6 @@ const agentDispatchSchema = z.object({
     .regex(/^[\w.:-]{1,200}$/)
     .optional(),
 });
-// Who sent a message and where it came from: the delivery queue keeps both with the message
-const messageSenderSchema = {
-  from: z.string().max(200).optional(),
-  source: z.enum(['cli', 'ui', 'answer']).optional(),
-};
 const agentReplySchema = z.object({
   // typed into the agent like a pane message: no control characters besides tab / newline (an ESC or
   // Ctrl-D would end the paste and act as keys)
@@ -2211,7 +2212,7 @@ app.post(
       // A running job gets its messages one per turn: the queue holds them until its turn ends
       if (mode !== 'resume' && (await isLiveJob(req.params.id))) {
         res.json(
-          await deliveryQueue.submit({ via: 'job', id: req.params.id }, req.body.text, {
+          await deliveryQueue.submit({ via: 'reply', id: req.params.id }, req.body.text, {
             source: req.body.source ?? 'ui',
             from: req.body.from ?? null,
           })
@@ -2253,16 +2254,6 @@ app.post(
   }
 );
 
-// Text typed into an agent: no control characters besides tab / newline: an ESC would end the
-// bracketed paste and send raw keys (Claude Code's `!` bash mode, Shift+Tab permission mode)
-const typedTextSchema = (max) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(max)
-    // eslint-disable-next-line no-control-regex
-    .refine((t) => !/[\x00-\x08\x0b-\x1f\x7f]/.test(t), 'Text must not contain control characters');
 // A start prompt is a CLI argument as well: no leading `-` (defense in depth next to `--`)
 const startPromptSchema = (max) =>
   typedTextSchema(max).refine((t) => !t.startsWith('-'), 'Prompt must not start with "-"');
@@ -2300,29 +2291,18 @@ app.post(
 
 /** Types a message into an agent pane's terminal and submits it (quick window follow-ups) */
 app.post(
-  '/api/agents/panes/:paneId/message',
+  PANE_MESSAGE_PATH,
   agentLimiter,
   sameSiteOnly,
   validateParams(z.string().regex(/^[\w.:-]{1,200}$/)),
   validate(z.object({ text: typedTextSchema(100000), ...messageSenderSchema })),
-  async (req, res) => {
+  createPaneMessageHandler({
+    queue: deliveryQueue,
+    paneHasPty,
     // `/exit` or a `!` shell line ends the agent like a stop does
-    if (
-      orchestrator.endsOrRunsShell(req.body.text) &&
-      (await refuseEnding(req, res, { paneId: req.params.paneId }))
-    )
-      return;
-    // 404 only when the pane has no agent terminal at all: a pane whose agent is busy keeps the
-    // message in the queue until its turn ends
-    if (!paneHasPty(req.params.paneId))
-      return res.status(404).json({ error: 'No agent runs in this pane' });
-    res.json(
-      await deliveryQueue.submit({ via: 'pane', paneId: req.params.paneId }, req.body.text, {
-        source: req.body.source ?? 'ui',
-        from: req.body.from ?? null,
-      })
-    );
-  }
+    guardEnding: async (req, res, { paneId }) =>
+      orchestrator.endsOrRunsShell(req.body.text) && (await refuseEnding(req, res, { paneId })),
+  })
 );
 
 // Handoff + Reset (server/services/handoffReset.js): the agent writes a handoff file, the pane is

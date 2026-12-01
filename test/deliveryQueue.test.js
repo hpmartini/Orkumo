@@ -163,6 +163,18 @@ describe('deliveryQueue - submit', () => {
     expect(delivered.map((d) => d.text)).toEqual(['antwort']);
   });
 
+  it('holds a report while the target waits for a dialog answer', async () => {
+    const { queue, delivered } = setup({ state: fakeState({ dialog: true }) });
+
+    const res = await queue.submit(PANE, 'bericht', { source: 'report' });
+
+    // a report is no answer: it must not type into the dialog
+    expect(res.queued).toBe(true);
+    expect(res.delivered).toBe(false);
+    expect(res.blocked).toBe('dialog');
+    expect(delivered).toEqual([]);
+  });
+
   it('holds an answer while the target runs a turn', async () => {
     const { queue, delivered } = setup({ state: fakeState({ busy: true }) });
 

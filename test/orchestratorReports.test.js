@@ -528,7 +528,7 @@ describe('instructions (AC-15)', () => {
     expect(attachmentsAllowed([], dirs)).toBe(true);
   });
 
-  it('go through the queue as an answer, else refused', async () => {
+  it('go through the queue as a report, else refused', async () => {
     const sent = [];
     const deps = {
       submit: async (target, text, options) => {
@@ -544,11 +544,11 @@ describe('instructions (AC-15)', () => {
       status: 409,
       error: 'The orchestrator pane is not running',
     });
-    // both branches use the same submission, as the answer of an orchestrator
+    // both branches use the same submission, as the report of an orchestrator
     expect(sent).toEqual([
-      [{ via: 'pane', paneId: 'p1' }, 'hi', { source: 'answer' }],
-      [{ via: 'reply', id: 'job' }, 'hi', { source: 'answer' }],
-      [{ via: 'pane', paneId: 'gone' }, 'hi', { source: 'answer' }],
+      [{ via: 'pane', paneId: 'p1' }, 'hi', { source: 'report' }],
+      [{ via: 'reply', id: 'job' }, 'hi', { source: 'report' }],
+      [{ via: 'pane', paneId: 'gone' }, 'hi', { source: 'report' }],
     ]);
   });
 });
