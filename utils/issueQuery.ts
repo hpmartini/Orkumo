@@ -203,8 +203,18 @@ export function issueOptions(issues: RepoIssue[]) {
   };
 }
 
+/**
+ * The grouping the list shows: without a chosen grouping, the issues of several repos are
+ * grouped by repo, so the repo of a row is readable (#327). One repo needs no head.
+ */
+function effectiveGroup(q: IssueQuery, shown: RepoIssue[]): GroupKey {
+  if (q.group !== 'none') return q.group;
+  return new Set(shown.map((issue) => issue.repo)).size > 1 ? 'repo' : 'none';
+}
+
 /** filter -> sort -> group, as the view shows it */
 export function queryIssues(issues: RepoIssue[], q: IssueQuery) {
   const shown = sortIssues(filterIssues(issues, q), q.sort, q.dir);
-  return { shown, groups: groupIssues(shown, q.group) };
+  const group = effectiveGroup(q, shown);
+  return { shown, group, groups: groupIssues(shown, group) };
 }
