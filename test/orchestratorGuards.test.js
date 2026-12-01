@@ -712,17 +712,24 @@ describe('start gate (server + CLI)', () => {
     );
   });
 
-  it('an omp pane start is gated as well; the UI is never asked', async () => {
+  it('omp panes and new orchestrators are gated as well; only the Orkumo app is never asked', async () => {
     gateCode(4);
     const pane = await call('POST', '/orchestrator/panes', {
       body: { harness: 'omp', cwd: tmp, prompt: 'Survey the agents' },
     });
     expect(pane.status).toBe(429);
-    const ui = await call('POST', '/agents/dispatch', {
+    expect((await call('POST', '/orchestrator/start', { body: {} })).status).toBe(429);
+    // a loopback Origin is no proof of the owner: an agent with curl can send it
+    const forged = await call('POST', '/agents/dispatch', {
+      headers: { Origin: 'http://localhost:3098' },
+      body: { cwd: tmp, prompt: 'Survey the agents' },
+    });
+    expect(forged.status).toBe(429);
+    const app = await call('POST', '/agents/dispatch', {
       headers: asUi,
       body: { cwd: tmp, prompt: 'Survey the agents' },
     });
-    expect(ui.status).toBe(201);
+    expect(app.status).toBe(201);
   });
 
   it('within the gate orkumo start starts', () => {
@@ -733,9 +740,11 @@ describe('start gate (server + CLI)', () => {
     expect(run.stdout).toContain('Started');
   });
 
-  it('an agent cannot switch the gate off', async () => {
-    const res = await setGate(null, {});
+  it('an agent cannot switch the gate off; sending it unchanged is fine', async () => {
+    const res = await setGate(null, { Origin: 'http://localhost:3098' });
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe('Only the Orkumo UI may change startGate');
+    expect((await res.json()).error).toBe('Only the Orkumo app may change startGate');
+    const current = (await (await call('GET', '/settings/agent-view')).json()).startGate;
+    expect((await setGate(current, {})).status).toBe(200);
   });
 });
