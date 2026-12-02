@@ -1958,7 +1958,27 @@ let ompScheduler = null;
 let watches = null;
 
 function snapshotKey(session) {
-  return `${session.state}|${session.displayState}|${session.status}|${session.detail}|${session.name}|${session.pinned}|${session.order}|${session.links.length}|${session.waitingFor}`;
+  return `${session.state}|${session.displayState}|${session.status}|${session.detail}|${session.name}|${session.pinned}|${session.order}|${session.links.length}|${session.waitingFor}|${session.unansweredThreads ?? 0}`;
+}
+
+/**
+ * The host tells the rows how many threads of an orchestrator wait for an answer (the host knows
+ * its threads); null for every other row
+ */
+let unansweredProvider = null;
+export function setUnansweredThreads(fn) {
+  unansweredProvider = fn;
+}
+
+/** The rows with the count of their unanswered threads (the orchestrator rows only) */
+async function withUnanswered(sessions) {
+  if (!unansweredProvider) return sessions;
+  const out = [];
+  for (const session of sessions) {
+    const count = await unansweredProvider(session).catch(() => null);
+    out.push(count === null ? session : { ...session, unansweredThreads: count });
+  }
+  return out;
 }
 
 async function refreshSessions() {
@@ -1982,7 +2002,7 @@ async function refreshSessions() {
       respawn: respawnSession,
     }).catch((err) => console.warn('[Agents] main agent keep-alive failed:', err.message));
   }
-  publishSessions(sessions);
+  publishSessions(await withUnanswered(sessions));
 }
 
 async function refreshOmpSessions() {
@@ -1990,7 +2010,7 @@ async function refreshOmpSessions() {
   const omp = await listScopedOmpSessions({}, panes);
   // before the first full refresh there is no Claude part to list next to it; that one lists omp
   if (!ompScheduler || !latestClaude) return;
-  publishSessions([...latestClaude.map((s) => withPane(s, panes)), ...omp]);
+  publishSessions(await withUnanswered([...latestClaude.map((s) => withPane(s, panes)), ...omp]));
 }
 
 /** Emits `sessions` when the list changed and the notifications of background state changes */

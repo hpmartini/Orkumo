@@ -880,6 +880,26 @@ export function agentThreadName(session, project) {
 }
 
 /**
+ * The open threads whose newest own message has no answer after it: the orchestrator asked and
+ * nobody answered. The entries of the chat, routed as the UI routes them
+ */
+export function unansweredThreads(entries, threads) {
+  const open = new Set(threads.filter((t) => !t.closed).map((t) => t.id));
+  const asked = new Map();
+  const answered = new Map();
+  entries.forEach((entry, i) => {
+    const id = entry.thread;
+    if (!id || !open.has(id)) return;
+    if (entry.kind === 'answer') answered.set(id, i);
+    // a message of another agent is no own message
+    else if (entry.kind === 'user' && !AGENT_MESSAGE_RE.test(entry.text ?? '')) asked.set(id, i);
+  });
+  let count = 0;
+  for (const [id, at] of asked) if (at > (answered.get(id) ?? -1)) count++;
+  return count;
+}
+
+/**
  * Name of a server-named thread, in this order: the agent it links (its project and name), its
  * status task, the first project `text` names, else the provisional `fallback`
  * @param {{ agentName: (id: string) => ({ project: string, task: string } | null),

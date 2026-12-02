@@ -2999,6 +2999,31 @@ const ownerThreads = (owner) => {
 const threadKey = (owner, id) =>
   threadStore.list(owner.id).some((t) => t.id === id) ? owner.id : owner.report;
 
+/**
+ * The threads of an orchestrator that wait for an answer (its newest own message has none): the
+ * count for the row of the orchestrator. Cached by the number of entries: the routing of the
+ * chat runs only when it grew
+ */
+const unansweredCounts = new Map();
+const orchestratorUnanswered = async (session) => {
+  const owner = await chatOrchestrator(session.id).catch(() => null);
+  if (!owner) return null;
+  const threads = ownerThreads(owner);
+  if (!threads.length) return 0;
+  const items = await ownEntries(owner).catch(() => []);
+  const cached = unansweredCounts.get(owner.id);
+  if (cached && cached.entries === items.length) return cached.count;
+  const entries = orchestratorThreads.routedEntries(
+    items,
+    threads,
+    threadStore.state(owner.id).overrides
+  );
+  const count = orchestratorThreads.unansweredThreads(entries, threads);
+  unansweredCounts.set(owner.id, { entries: items.length, count });
+  return count;
+};
+agentService.setUnansweredThreads(orchestratorUnanswered);
+
 /** Registered projects (name, folders) for thread names; scanned at most once a minute */
 let registryMemo = null;
 async function registeredProjects() {

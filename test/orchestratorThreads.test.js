@@ -20,6 +20,7 @@ import {
   createEntryScanner,
   threadName,
   isAutoNamed,
+  unansweredThreads,
 } from '../server/services/orchestratorThreads.js';
 import example from '../server/orchestrator/report.example.json';
 
@@ -629,6 +630,46 @@ describe('entries without visible text', () => {
       {}
     );
     expect(served.map((e) => e.key)).toEqual(['m2']);
+  });
+});
+
+describe('the threads without an answer', () => {
+  const entries = [
+    { key: 'u1', kind: 'user', text: 'do it', ts: 1, thread: 't1' },
+    { key: 'a1', kind: 'answer', text: 'done', ts: 2, thread: 't1' },
+    { key: 'u2', kind: 'user', text: 'and this', ts: 3, thread: 't1' },
+    { key: 'u3', kind: 'user', text: 'hello', ts: 4, thread: 't2' },
+    { key: 'a2', kind: 'answer', text: 'hi', ts: 5, thread: 't2' },
+  ];
+  const threads = [
+    { id: 't1', closed: false },
+    { id: 't2', closed: false },
+  ];
+
+  it('counts the threads whose newest own message has no answer', () => {
+    expect(unansweredThreads(entries, threads)).toBe(1);
+  });
+
+  it('counts no closed thread', () => {
+    expect(
+      unansweredThreads(entries, [
+        { id: 't1', closed: true },
+        { id: 't2', closed: false },
+      ])
+    ).toBe(0);
+  });
+
+  it('counts a message of another agent no own message', () => {
+    const peer = [
+      {
+        key: 'u1',
+        kind: 'user',
+        text: '[from agent w1 "worker" via orkumo send]\n\nhi',
+        ts: 1,
+        thread: 't1',
+      },
+    ];
+    expect(unansweredThreads(peer, threads)).toBe(0);
   });
 });
 
