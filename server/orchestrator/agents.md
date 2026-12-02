@@ -40,7 +40,8 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `orkumo agents [--all] [--json]`                                                                   | Agents with state, project, branch, waiting-for, PRs, last answer      |
 | `orkumo show <id> [--last N]`                                                                      | Recent transcript turns of one agent                                   |
-| `orkumo send <id> <message>`                                                                       | Message a running agent (background job or Orkumo pane)                |
+| `orkumo send <id> <message>`                                                                       | Message a running agent; held until its turn ends                      |
+| `orkumo queue [id]`                                                                                | Held messages of the agents and what was delivered                     |
 | `orkumo start --project <path\|name> [--harness claude\|omp] [--name n] [--orchestrator] <prompt>` | Start a new agent; `--orchestrator`: with Remote Control (Claude app)  |
 | `orkumo thread open "<title>"`                                                                     | Open a thread in your chat for a topic without an agent                |
 | `orkumo thread list` / `messages [<id>\|main]`                                                     | Your chat's threads with entry counts; entry keys of one or main       |
@@ -48,7 +49,7 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 | `orkumo stop <id>`                                                                                 | Stop an agent                                                          |
 | `orkumo handoff-reset [--pane <id>] [--auto] [--session <id>] [--json]`                            | Handoff + Reset in a pane: the agent writes a handoff, the pane resets |
 | `orkumo projects [--json]`                                                                         | Projects Orkumo knows, with their agent counts                         |
-| `orkumo report -`                                                                                  | Send your status report (JSON on stdin) to {{OWNER}}'s Status view          |
+| `orkumo report -`                                                                                  | Send your status report (JSON on stdin) to {{OWNER}}'s Status view     |
 
 ## Workflow
 

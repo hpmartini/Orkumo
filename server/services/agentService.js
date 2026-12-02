@@ -536,7 +536,7 @@ async function claudeTurn(file) {
  * the session's own background tasks run after its turn ended, so an ended turn in the
  * transcript (`session.turn`) vetoes them; they stay the liveness signal otherwise.
  */
-function isTurnActive(session, jobState) {
+export function isTurnActive(session, jobState) {
   if (jobState === 'done' || jobState === 'blocked' || session.status === 'idle') return false;
   if (session.turn === 'idle') return false;
   return session.tempo ? session.tempo === 'active' : session.status === 'busy';
@@ -1362,8 +1362,11 @@ export async function reorderSessions(ids) {
 /**
  * Send a reply to a session without attaching to it in the UI.
  * Uses a hidden PTY running `claude attach <id>` so that permission answers, numbered
- * choices and `!` shell commands reach the session exactly like keystrokes would. While a turn
- * runs, the CLI queues the typed text until the turn ends (`queued`, not yet `delivered`).
+ * choices and `!` shell commands reach the session exactly like keystrokes would. The text
+ * reaches the session as keystrokes: a running turn absorbs it (Claude `absorbed_mid_turn`) or
+ * steers it into the turn (omp `steering`), so it is not read at the end of the turn
+ * (research §5.2b). A message that shall come as its own turn goes through the delivery queue
+ * (`server/services/deliveryQueue.js`), which holds it back until the running turn ended.
  * `claude --resume <sessionId> --bg <text>` only for a session without a live process: on a
  * running one it starts a second, parallel job.
  */
@@ -2071,6 +2074,15 @@ export function subscribe() {
 /** Refresh soon (after a mutating command). */
 export function triggerRefresh() {
   scheduler?.refreshSoon();
+}
+
+/**
+ * Emits the list of the last refresh again, for a change the rows do not show themselves (the
+ * messages the delivery queue holds): the subscribers add what they know to the same rows. Does
+ * nothing while no watcher runs (no list is cached then, and nobody listens).
+ */
+export function republishSessions() {
+  if (latestSessions) agentEvents.emit('sessions', latestSessions);
 }
 
 /**

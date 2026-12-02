@@ -370,17 +370,41 @@ export function answerTarget(session) {
 }
 
 /**
- * Types `text` into the orchestrator over `route` (answerTarget); null when delivered, else the
- * refusal as `{ status, error }`
+ * Delivers `text` to the orchestrator over `route` (answerTarget) through the delivery queue:
+ * both branches use the same `submit(target, text, { source: 'report' })`, so a busy orchestrator
+ * holds the message instead of typing it into the running turn.
+ *
+ * A report is no answer: only an explicit answer (`source: 'answer'`) goes into an open dialog.
+ * A Status-card message must not answer a permission prompt - it waits until the dialog is gone.
+ *
+ * A job without a live process cannot be typed into and would never leave the queue: it is
+ * resumed with the text (`replySession`, mode 'auto'), the way a reply to it is.
+ *
+ * Returns the queue's answer (`{ id, delivered, queued, position? }`) or the answer of
+ * `replySession`, else the refusal as `{ status, error }`: the orchestrator cannot be reached (its
+ * pane is not running) or the queue dropped the message at once (nothing was delivered, so the
+ * card must not count as answered).
+ *
+ * @param {object} route see answerTarget
+ * @param {string} text the typed text
+ * @param {object} deps
+ * @param {(target: object, text: string, options: { source: string }) => Promise<object>} deps.submit the delivery queue's submission
+ * @param {(id: string) => Promise<object|null>} deps.liveJob the row of background job `id` while it has a live process, else null
+ * @param {(id: string, text: string, options: { mode: string }) => Promise<object>} deps.replySession replies to a job without the queue
  */
-export async function deliverText(route, text, { typeIntoPanePty, replySession }) {
-  if (route.via === 'pane') {
-    if (!typeIntoPanePty(route.paneId, text))
-      return { status: 409, error: 'The orchestrator pane is not running' };
-  } else {
-    await replySession(route.id, text, { mode: 'auto' });
+export async function deliverText(route, text, { submit, liveJob, replySession }) {
+  try {
+    if (route.via === 'reply' && !(await liveJob(route.id)))
+      return await replySession(route.id, text, { mode: 'auto' });
+    const result = await submit(route, text, { source: 'report' });
+    if (!result.delivered && !result.queued)
+      return { status: 502, error: result.reason || 'The message was not delivered' };
+    return result;
+  } catch (error) {
+    // a refusal the route knows (the orchestrator's pane is not running)
+    if (error?.status) return { status: error.status, error: error.message };
+    throw error;
   }
-  return null;
 }
 
 /** Attachments of an instruction lie in the upload routes' dirs (`agent-images`, `agent-files`) */

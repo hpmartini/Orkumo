@@ -361,6 +361,15 @@ function runningPanePty(paneId) {
   );
 }
 
+/**
+ * Does pane `paneId` run an agent terminal the server can type into? Only the held agent PTY
+ * counts (`runningPanePty`), not a plain terminal that carries the pane's name: typeIntoPanePty
+ * types into the former alone.
+ */
+export function paneHasAgentPty(paneId) {
+  return runningPanePty(paneId) !== null;
+}
+
 /** Agent panes whose PTY is starting: a second socket for the pane waits for it */
 const startingPanes = new Map();
 
@@ -482,7 +491,8 @@ export function killPtySession(sessionId, pid) {
 
 /**
  * Get all active PTY sessions
- * @returns {Array} Active session info
+ * @returns {Array} Active session info (with the command the terminal runs: it names the harness
+ *   of a pane whose row is missing - the delivery probe reads it)
  */
 export function getAllPtySessions() {
   return Array.from(ptySessions.entries()).map(([id, session]) => ({
@@ -492,6 +502,7 @@ export function getAllPtySessions() {
     createdAt: session.createdAt,
     outputAt: session.outputAt ?? null,
     paneEnvSet: session.paneEnvSet,
+    shell: session.shell ?? null,
   }));
 }
 

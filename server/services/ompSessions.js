@@ -219,7 +219,8 @@ async function readHead(file, mtimeMs) {
 
 /** Inputs that start a turn although no user message is written (skill prompts, woken by a job) */
 const TURN_NOTICES = new Set(['async-result', 'goal-continuation', 'irc:incoming']);
-const IDLE_STOPS = new Set(['stop', 'aborted', 'error', 'length']);
+/** The stop reasons of an assistant message that end a turn (research §5.4) */
+export const IDLE_STOPS = new Set(['stop', 'aborted', 'error', 'length']);
 
 /**
  * What one session record says about the turn: 'working' (a model call or tool runs next),

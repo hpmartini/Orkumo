@@ -37,12 +37,16 @@ claims ("tests pass", "PR opened") before reporting them.
 ```
 orkumo send <id> <message…>
 orkumo send <id> -          # message from stdin (long or multi-line)
+orkumo send --answer <id> <message…>   # answer a dialog the agent waits in
+orkumo send --wait <id> <message…>     # wait until the message was delivered
 ```
 
-Background Claude Code jobs get the message as a reply ("Queued for …" while a turn runs: it
-arrives when the turn ends, no second job); agents running in an Orkumo pane get it typed into
-their terminal and submitted. Agents running outside Orkumo cannot be reached: start a
-new one instead.
+Orkumo hands a message to one agent at a time: while the agent runs a turn, the message waits
+("Queued for … at position N") and is delivered when that turn ended, one message per turn.
+`--answer` goes into the dialog the agent waits in; `--wait` waits for the delivery (exit 0
+delivered, 1 dropped, 2 timed out). Background Claude Code jobs get the message as a reply;
+agents running in an Orkumo pane get it typed into their terminal. Agents running outside Orkumo
+cannot be reached: start a new one instead.
 
 Every message starts with `[from agent <id> "<name>" via orkumo send]` (sender from
 `ORKUMO_AGENT_ID`, else the calling Claude Code or omp session), so the receiver knows it is not

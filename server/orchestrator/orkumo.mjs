@@ -12,7 +12,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export class CliError extends Error {
-  /** @param {number} code - process exit code: 1 API/runtime error, 2 wrong usage */
+  /**
+   * @param {number} code - process exit code: 1 API/runtime error, 2 wrong usage or a
+   *   `--wait` that ran into its timeout
+   */
   constructor(message, code = 1) {
     super(message);
     this.code = code;
@@ -25,7 +28,12 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
 
   orkumo agents [--all] [--json]          agents with state, project, branch, PRs, last answer
   orkumo show <id> [--last N] [--json]    recent transcript turns of one agent
-  orkumo send <id> <message…|->           message an agent (background job or Orkumo pane)
+  orkumo send [--answer] [--wait] [--timeout <s>] <id> <message…|->
+                                          message an agent (background job or Orkumo pane);
+                                          --answer: answer a dialog, --wait: wait for the
+                                          delivery (--timeout <s>, default 600); the flags
+                                          come before the message
+  orkumo queue [id] [--json]              held messages of the agents and their delivery history
   orkumo start --project <path|name> [--harness claude|omp] [--name n] [--orchestrator] <prompt…|->
                                           start a new agent in a project; --orchestrator: with
                                           Remote Control (Claude app), workers run without;
@@ -64,7 +72,8 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
 const COMMANDS = {
   agents: { json: true, all: true },
   show: { last: false, json: true },
-  send: {},
+  send: { answer: true, wait: true, timeout: false, json: true },
+  queue: { json: true },
   start: { project: false, harness: false, name: false, orchestrator: true, json: true },
   stop: {},
   'handoff-reset': { pane: false, auto: true, json: true, session: false },
@@ -249,12 +258,120 @@ export function sendRoute(agent) {
   return null;
 }
 
+/**
+ * The delivery-queue target of an agent: its background job, else the pane it runs in. Same
+ * choice as sendRoute makes, so `orkumo queue <id>` filters what `orkumo send <id>` reaches.
+ */
+function sendTarget(agent) {
+  if (agent.kind === 'background') return `job:${agent.id}`;
+  if (agent.paneId) return `pane:${agent.paneId}`;
+  return null;
+}
+
+/** How long `orkumo send --wait` waits, and how often it asks the queue about the message */
+const WAIT_TIMEOUT_S = 600;
+const WAIT_INTERVAL_MS = 2000;
+
+/**
+ * The first line of a message, shortened: the sender line `orkumo send` puts in front says
+ * nothing about the message itself, so it is skipped.
+ */
+function messagePreview(text, max = 80) {
+  const lines = String(text || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const first = lines.find((line) => !/^\[[^\]]*via orkumo send[^\]]*\]$/.test(line)) ?? '';
+  return first.length > max ? `${first.slice(0, max - 1)}…` : first;
+}
+
 /** The session the CLI runs in (see senderLine); '' outside an agent */
 export const senderId = (env) =>
   env.ORKUMO_AGENT_ID ||
   (env.PI_SESSION_ID && `omp-${env.PI_SESSION_ID}`) ||
   (env.CLAUDECODE === '1' && env.CLAUDE_CODE_SESSION_ID) ||
   '';
+
+/**
+ * Waits for a queued message: the queue's own view of it, until it is delivered, dropped, no
+ * longer tracked (`unknown`: it left the history, or the store was reset - that never changes), or
+ * the timeout is over. The poll interval and the clock come from the caller, so a test does not
+ * wait.
+ */
+async function waitForDelivery(api, id, { timeoutMs, intervalMs, clock }) {
+  const started = clock();
+  for (;;) {
+    const status = await api('GET', `/agents/delivery-queue/${enc(id)}`);
+    if (['delivered', 'dropped', 'unknown'].includes(status?.state)) return status;
+    if (clock() - started >= timeoutMs) return status;
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}
+
+/** The queue's held messages per agent and its recent history, at most 20 lines */
+const QUEUE_MAX_LINES = 20;
+/**
+ * Of those, the lines the history keeps (blank line, heading, newest entries) when held messages
+ * fill the output: a fresh drop must stay visible
+ */
+const QUEUE_HISTORY_LINES = 6;
+
+/** When a history record happened (ms since the epoch): its delivery or drop */
+const recordTime = (record) =>
+  Date.parse(record.deliveredAt || record.droppedAt || record.createdAt) || 0;
+
+/** `lines` cut to `max` lines, the last one naming how many are left out */
+const cutLines = (lines, max) =>
+  lines.length <= max
+    ? lines
+    : [...lines.slice(0, max - 1), `… ${lines.length - (max - 1)} more lines`];
+
+/**
+ * The held messages of the queue, one block per agent, and the history of what it delivered or
+ * dropped, newest first. Empty: "No held messages.".
+ */
+function formatQueue(data, { agents = [], now = Date.now() } = {}) {
+  const labels = new Map();
+  for (const agent of agents) {
+    const key = sendTarget(agent);
+    if (key) labels.set(key, `${agent.id} (${agent.name || agent.harness})`);
+  }
+  const label = (key) => labels.get(key) || key;
+  const heldLines = [];
+  const held = (data?.targets || []).filter((target) => (target.entries || []).length);
+  if (!held.length) heldLines.push('No held messages.');
+  for (const target of held) {
+    heldLines.push(
+      target.blocked ? `${label(target.key)}  blocked: ${target.blocked}` : label(target.key)
+    );
+    for (const entry of target.entries) {
+      heldLines.push(
+        `  #${entry.position ?? '?'}  ${ago(entry.createdAt, now) ?? '?'}  from ${
+          entry.from || entry.source || '?'
+        }  ${messagePreview(entry.text)}`
+      );
+    }
+  }
+  // The server lists each agent's history oldest first. Newest first, what the cut below takes
+  // is the oldest, never the latest drop.
+  const history = [...(data?.history || [])].sort((a, b) => recordTime(b) - recordTime(a));
+  const historyLines = history.length
+    ? [
+        '',
+        'History:',
+        ...history.map((record) => {
+          const state = record.deliveredAt ? 'delivered' : 'dropped';
+          const at = record.deliveredAt || record.droppedAt || record.createdAt || '?';
+          return `  ${state}  ${at}  ${label(record.key)}  ${record.reason || messagePreview(record.text)}`;
+        }),
+      ]
+    : [];
+  const shownHeld = cutLines(
+    heldLines,
+    QUEUE_MAX_LINES - Math.min(historyLines.length, QUEUE_HISTORY_LINES)
+  );
+  return [...shownHeld, ...cutLines(historyLines, QUEUE_MAX_LINES - shownHeld.length)].join('\n');
+}
 
 /**
  * First line of a message from `orkumo send`. The receiver's harness logs typed text as the user's
@@ -667,6 +784,11 @@ export async function run(argv, deps = {}) {
         return 0;
       }
       case 'send': {
+        // Checked before anything is sent: a bad value must not leave a queued message behind
+        const timeoutS = flags.timeout === undefined ? WAIT_TIMEOUT_S : Number(flags.timeout);
+        if (!Number.isFinite(timeoutS) || timeoutS <= 0) {
+          throw usage('--timeout takes a number of seconds.');
+        }
         const { agent, agents } = await agentByRef(api, args[0], true);
         const text = await textArg(args.slice(1), readStdin, 'message');
         const route = sendRoute(agent);
@@ -675,14 +797,105 @@ export async function run(argv, deps = {}) {
             `${agent.id} runs outside Orkumo (no pane, no background job) and cannot be reached. Start a new agent with "orkumo start".`
           );
         }
-        const from = senderLine(agents, deps.env ?? process.env);
-        const result = await api('POST', route, { text: `${from}\n\n${text}` });
+        const env = deps.env ?? process.env;
+        const sender = senderId(env);
+        const result = await api('POST', route, {
+          text: `${senderLine(agents, env)}\n\n${text}`,
+          // 'answer' goes into the dialog the agent waits in, 'cli' is a plain message
+          source: flags.answer ? 'answer' : 'cli',
+          ...(sender ? { from: sender } : {}),
+        });
         const label = `${agent.id} (${agent.name || agent.harness})`;
-        out(
-          result?.queued
-            ? `Queued for ${label}: it is mid-turn and reads the message when the turn ends.`
-            : `Sent to ${label}.`
+        const id = result?.id ? ` (${result.id})` : '';
+        // The server answers 502 for a message the queue dropped at once; a 200 that says the
+        // same is no delivery either
+        if (result?.delivered === false && !result.queued) {
+          if (flags.json) {
+            out(JSON.stringify(result, null, 2));
+            return 1;
+          }
+          throw new CliError(
+            `Dropped for ${label}${id}: ${result.reason || 'the queue dropped it'}.`,
+            1
+          );
+        }
+        if (flags.wait && result?.queued && result?.id) {
+          const status = await waitForDelivery(api, result.id, {
+            timeoutMs: timeoutS * 1000,
+            intervalMs: deps.waitInterval ?? WAIT_INTERVAL_MS,
+            clock: deps.clock ?? (() => Date.now()),
+          });
+          if (flags.json) {
+            out(JSON.stringify({ ...result, ...status }, null, 2));
+            return status?.state === 'delivered'
+              ? 0
+              : status?.state === 'dropped' || status?.state === 'unknown'
+                ? 1
+                : 2;
+          }
+          if (status?.state === 'delivered') {
+            out(`Delivered to ${label} ${status.deliveredAt || ''}`.trim());
+            return 0;
+          }
+          if (status?.state === 'dropped') {
+            throw new CliError(
+              `Dropped for ${label}${id}: ${status.reason || 'the queue dropped it'}.`,
+              1
+            );
+          }
+          if (status?.state === 'unknown') {
+            throw new CliError(
+              `Unknown message id ${result.id} (no longer tracked) for ${label}: the queue cannot say whether it was delivered.`,
+              1
+            );
+          }
+          if (status?.blocked === 'dialog') {
+            throw new CliError(
+              `Timed out after ${timeoutS}s: ${label} is waiting on a dialog; answer it with --answer.`,
+              2
+            );
+          }
+          throw new CliError(
+            `Timed out after ${timeoutS}s: ${label} is still queued at position ${status?.position ?? '?'}.`,
+            2
+          );
+        }
+        if (flags.json) return json(result);
+        if (result?.queued) {
+          const at = result.position ? ` at position ${result.position}` : '';
+          out(
+            `Queued for ${label}${at}${id}: Orkumo delivers it once the agent has finished its current turn and the messages before it.`
+          );
+          if (result.blocked === 'dialog') {
+            out(`${label} is waiting on a dialog; answer it with --answer.`);
+          }
+          return 0;
+        }
+        out(`Sent to ${label}${id}.`);
+        return 0;
+      }
+      case 'queue': {
+        if (args.length > 1) throw usage('queue takes one agent id.');
+        let target = null;
+        let agents = [];
+        if (args[0]) {
+          const found = await agentByRef(api, args[0], true);
+          agents = found.agents;
+          target = sendTarget(found.agent);
+          if (!target) {
+            throw new CliError(
+              `${found.agent.id} runs outside Orkumo (no pane, no background job) and has no delivery queue.`
+            );
+          }
+        } else {
+          agents = (await api('GET', '/orchestrator/overview?all=1&text=0')).agents || [];
+        }
+        const data = await api(
+          'GET',
+          `/agents/delivery-queue${target ? `?target=${enc(target)}` : ''}`
         );
+        if (flags.json) return json(data);
+        out(formatQueue(data, { agents, now }));
         return 0;
       }
       case 'start': {
