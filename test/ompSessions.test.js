@@ -70,6 +70,7 @@ describe('parseSessionHead', () => {
       cwd: '/w',
       startedAt: Date.parse('2026-11-09T13:53:05.245Z'),
       title: 'UPDATE: Build',
+      prompt: 'hallo',
       prompted: true,
     });
     expect(parseSessionHead(sessionFile(RUNNING, '/w', { prompt: 'Antworte\n nur' })).title).toBe(

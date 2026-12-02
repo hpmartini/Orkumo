@@ -389,12 +389,13 @@ export function createThreadStore(dir) {
     tidy,
     /**
      * Close the threads with nothing in them (made by the server, no agent, no origin text and
-     * no entry routed to them): a tidy-up action, so the orchestrator can take it back
+     * no entry routed to them). A plain close, like the naming of a thread: the thread shows in
+     * the closed list and the owner opens it again
      */
     closeEmpty(orchestratorId, content = []) {
       const doomed = emptyThreads(load(orchestratorId).threads, content);
       if (!doomed.length) return [];
-      tidy(orchestratorId, 'close empty threads', (doc) => {
+      change(orchestratorId, (doc) => {
         for (const t of doc.threads) if (doomed.some((d) => d.id === t.id)) t.closed = true;
       });
       return doomed;
@@ -832,11 +833,12 @@ export const isAutoNamed = (thread) =>
 
 /**
  * A thread with nothing in it: made by the server, no agent, no origin text, no entry routed to
- * it and still open
+ * it, opened on no answer and still open
  */
 const isEmptyThread = (thread, content) =>
   isAutoNamed(thread) &&
   !thread.closed &&
+  !thread.parentKey &&
   !(thread.agents ?? []).length &&
   !thread.origin?.text &&
   !content.has(thread.id);

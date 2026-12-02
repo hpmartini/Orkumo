@@ -3232,8 +3232,10 @@ async function threadList(owner) {
     origins = true;
   }
   if (origins) threads = ownerThreads(owner);
-  // a thread with nothing in it is closed (a tidy-up action: the orchestrator can take it back)
-  if (orchestratorThreads.emptyThreads(threads).length) {
+  // a thread with nothing in it is closed (a plain close: it shows in the closed list). Only
+  // when the chat of the orchestrator is known: a transcript that is not there says nothing
+  const transcripts = await ownTranscripts(owner).catch(() => []);
+  if (transcripts.length && orchestratorThreads.emptyThreads(threads).length) {
     const items = await ownEntries(owner).catch(() => []);
     const content = orchestratorThreads
       .routeEntries(items, threads, threadStore.state(owner.id).overrides)

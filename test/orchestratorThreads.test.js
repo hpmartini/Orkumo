@@ -824,11 +824,13 @@ describe('threads with nothing in them', () => {
     expect(s.list('lead').map((t) => t.closed)).toEqual([false, false]);
   });
 
-  it('the closing can be taken back', () => {
+  it('shows the thread in the closed list', () => {
     const s = store();
     empty(s);
     s.closeEmpty('lead');
-    s.undo('lead');
+    expect(s.list('lead').map((t) => t.closed)).toEqual([true]);
+    // a plain close: the owner opens the thread again
+    s.update('lead', s.list('lead')[0].id, { closed: false });
     expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
   });
 });
