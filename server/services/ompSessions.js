@@ -72,6 +72,7 @@ export function parseSessionHead(head) {
     cwd: typeof session.cwd === 'string' ? session.cwd : '',
     startedAt: Date.parse(session.timestamp) || null,
     title: title || firstPrompt || null,
+    prompt: firstPrompt || null,
     prompted,
   };
 }
@@ -423,6 +424,7 @@ function toRow(head, { pid, updatedAt, paneId, working, asking = false }) {
     startedAt: head.startedAt || updatedAt,
     updatedAt,
     name: head.title || `omp ${head.id.slice(0, 8)}`,
+    prompt: head.prompt ?? null,
     pid,
     status: pid ? (asking ? 'waiting' : busy ? 'busy' : 'idle') : null,
     state: pid ? null : 'done',

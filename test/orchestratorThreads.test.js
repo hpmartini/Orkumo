@@ -631,6 +631,66 @@ describe('entries without visible text', () => {
   });
 });
 
+describe('the origin of a thread', () => {
+  it('is the request that created it', () => {
+    const s = createThreadStore(tmp());
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Login' },
+      origin: { text: 'Fix the login', at: T0, agentId: null, from: 'user' },
+      now: T0,
+    });
+    expect(s.list('lead')[0].origin).toEqual({
+      text: 'Fix the login',
+      at: T0,
+      agentId: null,
+      from: 'user',
+    });
+  });
+
+  it('is set once and never replaced', () => {
+    const s = createThreadStore(tmp());
+    const thread = s.create('lead', { name: { project: 'Shop', task: 'Login' }, now: T0 });
+    s.update('lead', thread.id, {
+      origin: { text: 'first', at: T0, agentId: null, from: 'user' },
+    });
+    s.update('lead', thread.id, {
+      origin: { text: 'second', at: T0, agentId: null, from: 'user' },
+    });
+    expect(s.list('lead')[0].origin.text).toBe('first');
+  });
+
+  it('is served with the thread list', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'Login' },
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+      origin: { text: 'Fix the login', at: T0, agentId: 'w1', from: 'agent' },
+    };
+    expect(threadView(thread, null)).toMatchObject({
+      origin: { text: 'Fix the login', at: T0, agentId: 'w1', from: 'agent' },
+    });
+  });
+
+  it('is null for a thread without one', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'Login' },
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+    };
+    expect(threadView(thread, null).origin).toBe(null);
+  });
+});
+
 describe('a successor of an agent in a thread', () => {
   it('joins the thread of its topic instead of opening a second one', () => {
     const s = createThreadStore(tmp());

@@ -88,7 +88,8 @@ export function threadView(thread, report) {
   const entry = report?.inbox.find(
     (e) => (b?.entry && e.id === b.entry) || (task && e.taskId === task.id)
   );
-  if (!task && !entry) return { ...thread, repo: project?.repo ?? null, summary: null };
+  if (!task && !entry)
+    return { ...thread, origin: thread.origin ?? null, repo: project?.repo ?? null, summary: null };
   const description = entry?.description
     ?.split('\n')
     .find((l) => l.trim() && !l.startsWith('#'))
@@ -100,7 +101,7 @@ export function threadView(thread, report) {
   const summary = [task?.note || task?.title || entry?.title, description, refs.join(' ')]
     .filter(Boolean)
     .join(' · ');
-  return { ...thread, repo: project?.repo ?? null, summary };
+  return { ...thread, origin: thread.origin ?? null, repo: project?.repo ?? null, summary };
 }
 
 /** Sessions working in the project's repo (by their git remote), never the orchestrator itself */
@@ -189,7 +190,10 @@ export function createThreadStore(dir) {
     return result;
   };
 
-  const newThread = (threads, { name, binding, parentKey, agents, now, readAt, autoName }) => {
+  const newThread = (
+    threads,
+    { name, binding, parentKey, agents, now, readAt, autoName, origin }
+  ) => {
     const clean = { project: cleanName(name.project), task: cleanName(name.task) || 'Thread' };
     const taken = new Set(threads.flatMap((t) => [t.tag, tagOf(t.name)]));
     let unique = clean;
@@ -206,6 +210,7 @@ export function createThreadStore(dir) {
       readAt,
       closed: false,
       commands: [],
+      origin: origin ?? null,
       ...(autoName ? { autoName: true } : {}),
     };
   };
@@ -271,6 +276,7 @@ export function createThreadStore(dir) {
         now = Date.now(),
         readAt = now,
         autoName = false,
+        origin = null,
       }
     ) {
       return change(orchestratorId, (doc) => {
@@ -288,6 +294,7 @@ export function createThreadStore(dir) {
           now,
           readAt,
           autoName,
+          origin,
         });
         doc.threads.push(thread);
         return thread;
@@ -303,11 +310,13 @@ export function createThreadStore(dir) {
     update(
       orchestratorId,
       threadId,
-      { closed, readAt, agents, name, command, cancelCommand, now = Date.now() }
+      { closed, readAt, agents, name, command, cancelCommand, origin, now = Date.now() }
     ) {
       return change(orchestratorId, (doc) => {
         const thread = doc.threads.find((t) => t.id === threadId);
         if (!thread) throw httpError(404, 'No thread with this id');
+        // the origin is the request that created the thread: it is set once
+        if (origin && !thread.origin) thread.origin = origin;
         if (name) {
           const clean = { project: cleanName(name.project), task: cleanName(name.task) };
           if (!clean.task) throw httpError(400, 'A thread name needs a task');
@@ -362,6 +371,7 @@ export function createThreadStore(dir) {
             ...init,
             binding: null,
             parentKey: null,
+            origin: init.origin ?? null,
             readAt: init.readAt ?? init.now,
             // follows the agent's name: an omp session is named after its prompt until it titles itself
             autoName: true,

@@ -2886,7 +2886,11 @@ app.post(
         settingsService.getAgentViewSettings()
       );
       if (!session) return res.status(409).json({ error: 'The orchestrator is not running' });
-      const thread = threadStore.create(orchestrator.threadOwnerKey(session), bound);
+      const thread = threadStore.create(orchestrator.threadOwnerKey(session), {
+        ...bound,
+        // the request that opened the thread
+        origin: { text, at: Date.now(), agentId: null, from: 'user' },
+      });
       // the tag, the header (title, refs), 8000 characters of text and ten attachment lines
       const outcome = await deliverToOrchestrator(
         req.params.id,
@@ -3026,6 +3030,18 @@ const mentionNames = (registry, report) => [
 ];
 
 /**
+ * The origin of a thread of an agent: the first prompt of that agent (its session file), the
+ * request that made the thread. null when the agent has no prompt to read (its file is not here)
+ */
+const agentOrigin = (agents, sessions, at) => {
+  const session = (agents ?? [])
+    .map((id) => orchestrator.findSessionByRef(sessions, id))
+    .find(Boolean);
+  const text = session?.prompt ?? null;
+  return text ? { text, at: at ?? Date.now(), agentId: session.id, from: 'agent' } : null;
+};
+
+/**
  * `orkumo start` from an orchestrator chat: a thread for the new agent, named after it and its
  * project, opened at `now` (taken before the start, so before the agent can answer). Never fails
  * the start: the agent runs already
@@ -3036,9 +3052,18 @@ async function openAgentThread(sender, { agents, cwd, name, now }) {
     const owner = await chatOrchestrator(sender);
     if (!owner) return;
     const project = projectNameIn(await registeredProjects().catch(() => []), cwd);
-    threadStore.addAgentThreads(owner.id, [{ agents, name: { project, task: name }, now }], {
-      start: true,
-    });
+    threadStore.addAgentThreads(
+      owner.id,
+      [
+        {
+          agents,
+          name: { project, task: name },
+          now,
+          origin: agentOrigin(agents, owner.sessions, now),
+        },
+      ],
+      { start: true }
+    );
   } catch (error) {
     console.warn('[orchestrator] thread for a started agent:', error.message);
   }
@@ -3087,13 +3112,15 @@ async function backfillAgentThreads(owner, registry) {
   for (const { id, name, ts } of senders.flatMap((m) => [...m.values()])) {
     const session = orchestrator.findSessionByRef(owner.sessions, id);
     if (session?.id === owner.session.id) continue;
+    const agents = [...new Set([id, session?.id, session?.sessionId].filter(Boolean))];
     wanted.push({
-      agents: [...new Set([id, session?.id, session?.sessionId].filter(Boolean))],
+      agents,
       name: {
         project: session?.cwd ? projectNameIn(registry, session.cwd) : 'Agent',
         task: session?.name || name || id,
       },
       now: ts - 1,
+      origin: agentOrigin(agents, owner.sessions, ts),
       // what was in the main chat until now counts as read
       readAt: Date.now(),
     });
@@ -3194,6 +3221,16 @@ async function threadList(owner) {
     console.warn('[orchestrator] thread names:', error.message);
     return threads;
   });
+  // a thread without an origin takes the one of its first agent (its first prompt), once
+  let origins = false;
+  for (const thread of threads) {
+    if (thread.origin || !(thread.agents ?? []).length) continue;
+    const origin = agentOrigin(thread.agents, owner.sessions, thread.createdAt);
+    if (!origin) continue;
+    threadStore.update(threadKey(owner, thread.id), thread.id, { origin });
+    origins = true;
+  }
+  if (origins) threads = ownerThreads(owner);
   // a thread with nothing in it is closed (a tidy-up action: the orchestrator can take it back)
   if (orchestratorThreads.emptyThreads(threads).length) {
     const items = await ownEntries(owner).catch(() => []);
