@@ -122,13 +122,19 @@ const agentPtyOf = (ptys, paneId) => {
  * Does the row run a turn right now?
  * - a Claude job: `agentService.isTurnActive` decides — `tempo` is the live turn signal, `status`
  *   the fallback for a job file without it, and a finished job (`state: 'done'`) or an idle one
- *   runs no turn.
+ *   runs no turn. A job that asks for an answer (`state: 'blocked'`) waits inside its open turn:
+ *   that turn is not over, so the queue holds its messages until the answer came.
  * - a Claude terminal or app session: its `status`. A row that names its `turn` tells a running
  *   turn from a background task that outlives it (`turn: 'idle'`): the status stays `busy` then.
  * - omp: its status or its display state.
  */
 const busyOf = (row, harness) => {
-  if (row.kind === 'background') return isTurnActive(row, row.state);
+  if (row.kind === 'background') {
+    // `isTurnActive` counts the display states, where a blocked job waits for the user; the queue
+    // asks for the turn, and the turn of a blocked job is open and waits for its answer
+    if (row.state === 'blocked') return row.turn !== 'idle';
+    return isTurnActive(row, row.state);
+  }
   if (harness === 'omp') return row.status === 'busy' || row.displayState === 'working';
   if (row.turn !== undefined && row.turn !== null) {
     return row.status === 'busy' && row.turn !== 'idle';

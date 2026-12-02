@@ -632,6 +632,37 @@ describe('deliveryProbe - background job', () => {
     expect(result.busy).toBe(true);
   });
 
+  it('keeps a job that asks for an answer busy: its turn is still open', async () => {
+    // the job names no dialog, so only the busy flag holds its messages: the turn that waits for
+    // the answer is not over, so the queue must not type into it
+    const { probe } = setup({
+      rows: [jobRow({ status: 'busy', state: 'blocked', tempo: 'active' })],
+      locate: () => null,
+    });
+
+    const result = await probe(JOB);
+    expect(result.dialog).toBe(false);
+    expect(result.busy).toBe(true);
+  });
+
+  it('reports a job that asks for an answer but ended its turn as not busy', async () => {
+    // the transcript says the turn ended: the job runs no turn, so a message may go in
+    const { probe } = setup({
+      rows: [
+        jobRow({
+          status: 'busy',
+          state: 'blocked',
+          tempo: 'active',
+          waitingFor: 'permission prompt',
+          turn: 'idle',
+        }),
+      ],
+      locate: () => null,
+    });
+
+    expect((await probe(JOB)).busy).toBe(false);
+  });
+
   it('reports a job that finished its turn as not busy', async () => {
     const { probe } = setup({
       rows: [jobRow({ status: 'busy', tempo: 'idle' })],
