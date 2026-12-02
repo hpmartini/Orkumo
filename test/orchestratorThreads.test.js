@@ -631,6 +631,45 @@ describe('entries without visible text', () => {
   });
 });
 
+describe('a successor of an agent in a thread', () => {
+  it('joins the thread of its topic instead of opening a second one', () => {
+    const s = createThreadStore(tmp());
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Fix the login' },
+      agents: ['job1'],
+      now: T0,
+      autoName: true,
+    });
+    expect(
+      s.addAgentThreads(
+        'lead',
+        [{ agents: ['job2'], name: { project: 'Shop', task: 'fix the login' }, now: T0 }],
+        { start: true }
+      )
+    ).toEqual([]);
+    expect(s.list('lead')).toHaveLength(1);
+    expect(s.list('lead')[0].agents).toEqual(['job1', 'job2']);
+  });
+
+  it('opens a thread of its own for another topic', () => {
+    const s = createThreadStore(tmp());
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Fix the login' },
+      agents: ['job1'],
+      now: T0,
+      autoName: true,
+    });
+    expect(
+      s.addAgentThreads(
+        'lead',
+        [{ agents: ['job2'], name: { project: 'Shop', task: 'Fix the cart' }, now: T0 }],
+        { start: true }
+      )
+    ).toHaveLength(1);
+    expect(s.list('lead')).toHaveLength(2);
+  });
+});
+
 describe('threads with nothing in them', () => {
   const store = () => createThreadStore(tmp());
   const empty = (s) =>

@@ -350,6 +350,13 @@ export function createThreadStore(dir) {
             t.agents.some((a) => linksAgent(a, init.agents))
           );
           if (linking.some((t) => !start || !t.binding)) continue;
+          // a successor continues the topic: it joins the thread of that topic (a restart, a
+          // handoff) instead of opening a second one
+          const topic = start && doc.threads.find((t) => !t.closed && sameTopic(t.name, init.name));
+          if (topic) {
+            topic.agents = [...new Set([...topic.agents, ...init.agents])];
+            continue;
+          }
           for (const t of linking) t.agents = t.agents.filter((a) => !linksAgent(a, init.agents));
           const thread = newThread(doc.threads, {
             ...init,
@@ -461,14 +468,20 @@ const MIN_ID = 8;
  */
 const agentKey = (id) => String(id ?? '').replace(/^omp-/, '');
 
-/** Do both ids name the same agent (either form; the sender may be a shortened prefix)? */
+/** Do both ids name the same agent (either form; a shortened sender matches a prefix)? */
 const sameAgent = (linked, sender) => {
   const key = agentKey(sender);
   const other = agentKey(linked);
-  return sender.length >= MIN_ID && (other === key || other.startsWith(key));
+  return other === key || (sender.length >= MIN_ID && other.startsWith(key));
 };
 
 const linksAgent = (linked, ids) => ids.some((id) => sameAgent(linked, id));
+
+/** The same topic: the same project and the same name (case and spaces do not matter) */
+const sameTopic = (a, b) => {
+  const norm = (text) => cleanName(text ?? '').toLowerCase();
+  return !!a && !!b && norm(a.project) === norm(b.project) && norm(a.task) === norm(b.task);
+};
 
 /** First line `orkumo send` puts before a message; the German form of older transcripts too */
 const SENDER_RE = /^\[(?:from agent|von Agent) (\S+)(?: "([^"]*)"| „([^“]*)“)? via orkumo send\]/;
