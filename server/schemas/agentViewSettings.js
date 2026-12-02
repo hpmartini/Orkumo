@@ -6,10 +6,20 @@ export const optionalShortString = z.string().max(200).optional().nullable();
 export const OWNER_NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .'-]{0,59}$/u;
 export const DEFAULT_OWNER_NAME = 'the owner';
 
+/**
+ * Revision of the stored grouping: 2 = the rail groups by state (Needs you / Running /
+ * Finished). A stored 'project' from before it is migrated once (settingsService.js); the
+ * marker then keeps a later choice of 'project'.
+ */
+export const GROUPING_REV = 2;
+
 /** PUT /api/settings/agent-view body; strict, so every new preference must be listed here */
 export const agentViewSettingsSchema = z
   .object({
     grouping: z.enum(['state', 'directory', 'project', 'none']).optional(),
+    // Migration marker of the grouping (settingsService.js): the server owns it, a client may
+    // send it back
+    groupingRev: z.number().int().min(1).optional(),
     layout: z.enum(['tabs', 'columns', 'rows', 'grid']).optional(),
     scopeCwd: z.string().max(500).nullable().optional(),
     taskCwd: z.string().max(500).nullable().optional(),

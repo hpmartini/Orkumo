@@ -59,10 +59,35 @@ export const ConnectedIssuesPage: React.FC<Omit<IssuesPageProps, 'sessions'>> = 
   return <IssuesPage {...props} sessions={data?.sessions ?? NO_SESSIONS} />;
 };
 
-const IssueRow: React.FC<{ issue: RepoIssue; onOpen: (issue: RepoIssue) => void }> = ({
-  issue,
-  onOpen,
-}) => (
+/**
+ * Head of a label, milestone or assignee group: the group name, its issue count and the
+ * divider under it.
+ */
+const GroupHead: React.FC<{ label: string; count: number }> = ({ label, count }) => (
+  <h3 className="sticky top-0 z-[1] px-3 py-1 text-xs font-medium text-gray-400 bg-gray-900/95 border-b border-gray-800 flex items-center gap-2">
+    {label}
+    <span className="text-gray-600 tabular-nums">{count}</span>
+  </h3>
+);
+
+/**
+ * Head of a repo group (#327): the repo is what the list is about, so its name is bigger than
+ * the head of the other groupings - 14px, semibold, primary colour. The count and the divider
+ * under it stay.
+ */
+const RepoHead: React.FC<{ label: string; count: number }> = ({ label, count }) => (
+  <h3 className="sticky top-0 z-[1] px-3 py-1.5 flex items-baseline gap-2 bg-gray-900/95 border-b border-gray-800">
+    <span className="truncate min-w-0 text-sm font-semibold text-gray-100">{label}</span>
+    <span className="shrink-0 text-xs text-gray-500 tabular-nums">{count}</span>
+  </h3>
+);
+
+const IssueRow: React.FC<{
+  issue: RepoIssue;
+  onOpen: (issue: RepoIssue) => void;
+  /** The repo of the row is in the group head, so the row does not repeat it */
+  showRepo: boolean;
+}> = ({ issue, onOpen, showRepo }) => (
   <li>
     <button
       type="button"
@@ -78,9 +103,11 @@ const IssueRow: React.FC<{ issue: RepoIssue; onOpen: (issue: RepoIssue) => void 
       />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 min-w-0">
-          <span className="text-xs text-gray-500 shrink-0" title={issue.repo}>
-            {shortRepo(issue.repo)}
-          </span>
+          {showRepo && (
+            <span className="text-xs text-gray-500 shrink-0" title={issue.repo} data-repo-prefix>
+              {shortRepo(issue.repo)}
+            </span>
+          )}
           <span className="text-xs text-gray-500 tabular-nums shrink-0">#{issue.number}</span>
           <span className="text-sm text-gray-100 truncate">{issue.title}</span>
           {issue.onBoard && (
@@ -145,7 +172,7 @@ export const IssuesPage: React.FC<IssuesPageProps> = ({ active, contextId, sessi
 
   const data = loaded?.key === loadKey ? loaded.data : null;
   const issues = useMemo(() => data?.issues ?? [], [data]);
-  const { shown, groups } = useMemo(() => queryIssues(issues, query), [issues, query]);
+  const { shown, groups, group } = useMemo(() => queryIssues(issues, query), [issues, query]);
   const options = useMemo(() => issueOptions(issues), [issues]);
   const filtered = hasFilters(query);
   // Typing replaces the history entry; every other change is one Back step
@@ -206,16 +233,14 @@ export const IssuesPage: React.FC<IssuesPageProps> = ({ active, contextId, sessi
     body = <p className="px-3 py-6 text-sm text-gray-500">No issues match</p>;
   else
     body = groups.map((g) => (
-      <section key={g.key} aria-label={query.group === 'none' ? 'Issues' : g.label}>
-        {query.group !== 'none' && (
-          <h3 className="sticky top-0 z-[1] px-3 py-1 text-xs font-medium text-gray-400 bg-gray-900/95 border-b border-gray-800 flex items-center gap-2">
-            {g.label}
-            <span className="text-gray-600 tabular-nums">{g.issues.length}</span>
-          </h3>
+      <section key={g.key} aria-label={group === 'none' ? 'Issues' : g.label}>
+        {group === 'repo' && <RepoHead label={g.label} count={g.issues.length} />}
+        {group !== 'none' && group !== 'repo' && (
+          <GroupHead label={g.label} count={g.issues.length} />
         )}
         <ul className="divide-y divide-gray-800/70">
           {g.issues.map((issue) => (
-            <IssueRow key={issue.id} issue={issue} onOpen={openIssue} />
+            <IssueRow key={issue.id} issue={issue} onOpen={openIssue} showRepo={group !== 'repo'} />
           ))}
         </ul>
       </section>
