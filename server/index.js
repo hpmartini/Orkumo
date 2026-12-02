@@ -3113,11 +3113,12 @@ async function backfillAgentThreads(owner, registry) {
     const session = orchestrator.findSessionByRef(owner.sessions, id);
     if (session?.id === owner.session.id) continue;
     const agents = [...new Set([id, session?.id, session?.sessionId].filter(Boolean))];
+    const project = session?.cwd ? projectNameIn(registry, session.cwd) : 'Agent';
     wanted.push({
       agents,
-      name: {
-        project: session?.cwd ? projectNameIn(registry, session.cwd) : 'Agent',
-        task: session?.name || name || id,
+      name: orchestratorThreads.agentThreadName(session, project) ?? {
+        project,
+        task: name || id,
       },
       now: ts - 1,
       origin: agentOrigin(agents, owner.sessions, ts),
@@ -3141,10 +3142,10 @@ async function nameThreads(owner, threads, report, registry) {
   const agentName = (id) => {
     const session = orchestrator.findSessionByRef(owner.sessions, id);
     if (!session || session.id === owner.session.id) return null;
-    return {
-      project: orchestratorThreads.cleanName(projectNameIn(registry, session.cwd || '')),
-      task: orchestratorThreads.cleanName(session.name || id) || 'Agent',
-    };
+    return orchestratorThreads.agentThreadName(
+      session,
+      orchestratorThreads.cleanName(projectNameIn(registry, session.cwd || ''))
+    );
   };
   const fallback = provisionalName(owner);
   const names = new Map();

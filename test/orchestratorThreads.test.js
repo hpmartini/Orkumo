@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { threadOwnerKey } from '../server/services/orchestratorService.js';
 import {
   createThreadStore,
+  agentThreadName,
   cleanName,
   taskThread,
   threadView,
@@ -628,6 +629,67 @@ describe('entries without visible text', () => {
       {}
     );
     expect(served.map((e) => e.key)).toEqual(['m2']);
+  });
+});
+
+describe('the name of a server-made thread', () => {
+  it('is the title of the agent, not its first prompt', () => {
+    expect(
+      agentThreadName(
+        { name: 'Fix the login', prompt: 'Fix the login button of the header' },
+        'Shop'
+      )
+    ).toEqual({ project: 'Shop', task: 'Fix the login' });
+  });
+
+  it('is nothing when the agent is named after its first prompt', () => {
+    expect(
+      agentThreadName({ name: 'Fix the login button', prompt: 'Fix the login button' }, 'Shop')
+    ).toBe(null);
+  });
+
+  it('is the title of the task the thread is bound to', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'x' },
+      binding: { project: 'p1', task: 't1' },
+      parentKey: null,
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+    };
+    const report = {
+      projects: [{ id: 'p1', name: 'Shop', tasks: [{ id: 't1', title: 'Login' }] }],
+    };
+    expect(
+      threadName(thread, {
+        agentName: () => null,
+        report,
+        projects: [],
+        text: '',
+        fallback: { project: 'Orchestrator', task: 'New topic' },
+      })
+    ).toEqual({ project: 'Shop', task: 'Login' });
+  });
+
+  it('never renames a thread the owner renamed', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'My name' },
+      binding: null,
+      parentKey: null,
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+      renamed: true,
+    };
+    expect(isAutoNamed(thread)).toBe(false);
   });
 });
 

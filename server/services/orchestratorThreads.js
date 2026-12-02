@@ -868,6 +868,16 @@ export function mentionedProject(text, projects) {
 }
 
 /**
+ * The name of a thread of an agent: the title of its session, not its first prompt (an omp
+ * session is named after its prompt until it titles itself). null when it has no title yet
+ */
+export function agentThreadName(session, project) {
+  const name = String(session?.name ?? '').trim();
+  if (!name || (session?.prompt && session.prompt === name)) return null;
+  return { project: cleanName(project ?? ''), task: cleanName(name) || 'Agent' };
+}
+
+/**
  * Name of a server-named thread, in this order: the agent it links (its project and name), its
  * status task, the first project `text` names, else the provisional `fallback`
  * @param {{ agentName: (id: string) => ({ project: string, task: string } | null),
