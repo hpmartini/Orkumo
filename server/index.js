@@ -2282,6 +2282,24 @@ app.post(
   }
 );
 
+/**
+ * A peer message of an agent that works in a thread carries the thread's tag line: the chat
+ * routes it into that thread instead of the main chat (the UI reads the tag, not the sender).
+ * The text goes into the queue with the tag line, so the route reads it after the tag.
+ */
+const tagPeerMessage = async (req) => {
+  const from = req.body.from;
+  if (!from) return req.body.text;
+  try {
+    const owner = await chatOrchestrator(req.params.paneId);
+    const tag = owner ? orchestratorThreads.threadTagForSender(ownerThreads(owner), from) : null;
+    return tag ? orchestratorThreads.taggedText(req.body.text, tag) : req.body.text;
+  } catch (error) {
+    console.warn('[orchestrator] thread of a peer message:', error.message);
+    return req.body.text;
+  }
+};
+
 /** Types a message into an agent pane's terminal and submits it (quick window follow-ups) */
 app.post(
   PANE_MESSAGE_PATH,
@@ -2295,6 +2313,7 @@ app.post(
     // `/exit` or a `!` shell line ends the agent like a stop does
     guardEnding: async (req, res, { paneId }) =>
       orchestrator.endsOrRunsShell(req.body.text) && (await refuseEnding(req, res, { paneId })),
+    tagPeerMessage,
   })
 );
 
@@ -2794,7 +2813,11 @@ app.post(
       const outcome = await deliverToOrchestrator(
         req.params.id,
         state,
-        orchestratorReports.answerText(entry, option, req.body.text),
+        await taggedAnswer(
+          state,
+          entry,
+          orchestratorReports.answerText(entry, option, req.body.text)
+        ),
         8000
       );
       if (outcome.status) return res.status(outcome.status).json({ error: outcome.error });
@@ -2864,7 +2887,11 @@ app.post(
         settingsService.getAgentViewSettings()
       );
       if (!session) return res.status(409).json({ error: 'The orchestrator is not running' });
-      const thread = threadStore.create(orchestrator.threadOwnerKey(session), bound);
+      const thread = threadStore.create(orchestrator.threadOwnerKey(session), {
+        ...bound,
+        // the request that opened the thread
+        origin: { text, at: Date.now(), agentId: null, from: 'user' },
+      });
       // the tag, the header (title, refs), 8000 characters of text and ten attachment lines
       const outcome = await deliverToOrchestrator(
         req.params.id,
@@ -2895,6 +2922,39 @@ async function chatOrchestrator(ref) {
     session,
     sessions,
   };
+}
+
+/**
+ * The orchestrator a report belongs to: the session that serves it and the threads it keeps
+ */
+async function reportOwner(state) {
+  const sessions = await orchestratorSessions();
+  const { orchestrators, orchestratorRoles } = settingsService.getAgentViewSettings();
+  const session = orchestratorReports.orchestratorSessionOf(
+    state.report.orchestrator.id,
+    state.report.orchestrator.agentId,
+    sessions,
+    { orchestrators, orchestratorRoles }
+  );
+  if (!session) return null;
+  return {
+    id: orchestrator.threadOwnerKey(session),
+    report: orchestrator.sessionRole(session, orchestratorRoles) ?? session.id,
+  };
+}
+
+/**
+ * The answer to a status entry, tagged with the thread of the entry's task (the thread the
+ * instruction for it opened): its tag line leads the answer, so the chat keeps it there
+ */
+async function taggedAnswer(state, entry, text) {
+  const owner = await reportOwner(state).catch(() => null);
+  const bound = orchestratorThreads.taskThread(state.report, { entry: entry.id });
+  if (!owner || !bound) return text;
+  const thread = ownerThreads(owner).find((t) =>
+    orchestratorThreads.sameBinding(t.binding, bound.binding)
+  );
+  return thread ? orchestratorThreads.threadText(thread, text) : text;
 }
 
 /**
@@ -2940,6 +3000,31 @@ const ownerThreads = (owner) => {
 const threadKey = (owner, id) =>
   threadStore.list(owner.id).some((t) => t.id === id) ? owner.id : owner.report;
 
+/**
+ * The threads of an orchestrator that wait for an answer (its newest own message has none): the
+ * count for the row of the orchestrator. Cached by the number of entries: the routing of the
+ * chat runs only when it grew
+ */
+const unansweredCounts = new Map();
+const orchestratorUnanswered = async (session) => {
+  const owner = await chatOrchestrator(session.id).catch(() => null);
+  if (!owner) return null;
+  const threads = ownerThreads(owner);
+  if (!threads.length) return 0;
+  const items = await ownEntries(owner).catch(() => []);
+  const cached = unansweredCounts.get(owner.id);
+  if (cached && cached.entries === items.length) return cached.count;
+  const entries = orchestratorThreads.routedEntries(
+    items,
+    threads,
+    threadStore.state(owner.id).overrides
+  );
+  const count = orchestratorThreads.unansweredThreads(entries, threads);
+  unansweredCounts.set(owner.id, { entries: items.length, count });
+  return count;
+};
+agentService.setUnansweredThreads(orchestratorUnanswered);
+
 /** Registered projects (name, folders) for thread names; scanned at most once a minute */
 let registryMemo = null;
 async function registeredProjects() {
@@ -2971,6 +3056,18 @@ const mentionNames = (registry, report) => [
 ];
 
 /**
+ * The origin of a thread of an agent: the first prompt of that agent (its session file), the
+ * request that made the thread. null when the agent has no prompt to read (its file is not here)
+ */
+const agentOrigin = (agents, sessions, at) => {
+  const session = (agents ?? [])
+    .map((id) => orchestrator.findSessionByRef(sessions, id))
+    .find(Boolean);
+  const text = session?.prompt ?? null;
+  return text ? { text, at: at ?? Date.now(), agentId: session.id, from: 'agent' } : null;
+};
+
+/**
  * `orkumo start` from an orchestrator chat: a thread for the new agent, named after it and its
  * project, opened at `now` (taken before the start, so before the agent can answer). Never fails
  * the start: the agent runs already
@@ -2981,9 +3078,18 @@ async function openAgentThread(sender, { agents, cwd, name, now }) {
     const owner = await chatOrchestrator(sender);
     if (!owner) return;
     const project = projectNameIn(await registeredProjects().catch(() => []), cwd);
-    threadStore.addAgentThreads(owner.id, [{ agents, name: { project, task: name }, now }], {
-      start: true,
-    });
+    threadStore.addAgentThreads(
+      owner.id,
+      [
+        {
+          agents,
+          name: { project, task: name },
+          now,
+          origin: agentOrigin(agents, owner.sessions, now),
+        },
+      ],
+      { start: true }
+    );
   } catch (error) {
     console.warn('[orchestrator] thread for a started agent:', error.message);
   }
@@ -3032,13 +3138,16 @@ async function backfillAgentThreads(owner, registry) {
   for (const { id, name, ts } of senders.flatMap((m) => [...m.values()])) {
     const session = orchestrator.findSessionByRef(owner.sessions, id);
     if (session?.id === owner.session.id) continue;
+    const agents = [...new Set([id, session?.id, session?.sessionId].filter(Boolean))];
+    const project = session?.cwd ? projectNameIn(registry, session.cwd) : 'Agent';
     wanted.push({
-      agents: [...new Set([id, session?.id, session?.sessionId].filter(Boolean))],
-      name: {
-        project: session?.cwd ? projectNameIn(registry, session.cwd) : 'Agent',
-        task: session?.name || name || id,
+      agents,
+      name: orchestratorThreads.agentThreadName(session, project) ?? {
+        project,
+        task: name || id,
       },
       now: ts - 1,
+      origin: agentOrigin(agents, owner.sessions, ts),
       // what was in the main chat until now counts as read
       readAt: Date.now(),
     });
@@ -3059,10 +3168,10 @@ async function nameThreads(owner, threads, report, registry) {
   const agentName = (id) => {
     const session = orchestrator.findSessionByRef(owner.sessions, id);
     if (!session || session.id === owner.session.id) return null;
-    return {
-      project: orchestratorThreads.cleanName(projectNameIn(registry, session.cwd || '')),
-      task: orchestratorThreads.cleanName(session.name || id) || 'Agent',
-    };
+    return orchestratorThreads.agentThreadName(
+      session,
+      orchestratorThreads.cleanName(projectNameIn(registry, session.cwd || ''))
+    );
   };
   const fallback = provisionalName(owner);
   const names = new Map();
@@ -3139,6 +3248,27 @@ async function threadList(owner) {
     console.warn('[orchestrator] thread names:', error.message);
     return threads;
   });
+  // a thread without an origin takes the one of its first agent (its first prompt), once
+  let origins = false;
+  for (const thread of threads) {
+    if (thread.origin || !(thread.agents ?? []).length) continue;
+    const origin = agentOrigin(thread.agents, owner.sessions, thread.createdAt);
+    if (!origin) continue;
+    threadStore.update(threadKey(owner, thread.id), thread.id, { origin });
+    origins = true;
+  }
+  if (origins) threads = ownerThreads(owner);
+  // a thread with nothing in it is closed (a plain close: it shows in the closed list). Only
+  // when the chat of the orchestrator is known: a transcript that is not there says nothing
+  const transcripts = await ownTranscripts(owner).catch(() => []);
+  if (transcripts.length && orchestratorThreads.emptyThreads(threads).length) {
+    const items = await ownEntries(owner).catch(() => []);
+    const content = orchestratorThreads
+      .routeEntries(items, threads, threadStore.state(owner.id).overrides)
+      .filter(Boolean);
+    for (const key of [owner.id, owner.report]) threadStore.closeEmpty(key, content);
+    threads = ownerThreads(owner);
+  }
   return threads.map((thread) => orchestratorThreads.threadView(thread, report));
 }
 

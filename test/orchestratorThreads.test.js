@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { threadOwnerKey } from '../server/services/orchestratorService.js';
 import {
   createThreadStore,
+  agentThreadName,
   cleanName,
   taskThread,
   threadView,
@@ -14,10 +15,12 @@ import {
   threadText,
   returnMisplacedThreads,
   routeEntries,
+  routedEntries,
   createSenderScanner,
   createEntryScanner,
   threadName,
   isAutoNamed,
+  unansweredThreads,
 } from '../server/services/orchestratorThreads.js';
 import example from '../server/orchestrator/report.example.json';
 
@@ -573,6 +576,303 @@ describe('entries routed as the UI routes them (CLI thread list/messages)', () =
     expect(routeEntries(items, [marked, thread('t2')], moved)).toEqual([null, null, null]);
     const merged = { entries: {}, merged: { t1: 't2' } };
     expect(routeEntries(items, [marked, thread('t2')], merged)).toEqual(['t2', 't2', null]);
+  });
+});
+
+describe('entries without visible text', () => {
+  const assistant = (id, content) =>
+    JSON.stringify({
+      type: 'assistant',
+      uuid: id,
+      timestamp: new Date(T0).toISOString(),
+      message: { role: 'assistant', id, content },
+    });
+
+  it('a turn of tool calls alone has no entry', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = path.join(tmp(), 'tools.jsonl');
+    fs.writeFileSync(
+      file,
+      `${assistant('m1', [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }])}\n`
+    );
+    const items = await createEntryScanner()(file, TRANSCRIPT_READERS.claude);
+    expect(items.filter((i) => i.kind === 'answer')).toEqual([]);
+  });
+
+  it('a turn with text has its entry', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = path.join(tmp(), 'text.jsonl');
+    fs.writeFileSync(file, `${assistant('m1', [{ type: 'text', text: 'Report sent.' }])}\n`);
+    const items = await createEntryScanner()(file, TRANSCRIPT_READERS.claude);
+    expect(items.filter((i) => i.kind === 'answer').map((i) => i.text)).toEqual(['Report sent.']);
+  });
+
+  it('the text of a turn that follows tool calls is one entry with the key of the turn', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = path.join(tmp(), 'mixed.jsonl');
+    fs.writeFileSync(
+      file,
+      `${assistant('m1', [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }])}\n${assistant('m2', [{ type: 'text', text: 'Report sent.' }])}\n`
+    );
+    const items = await createEntryScanner()(file, TRANSCRIPT_READERS.claude);
+    expect(items.filter((i) => i.kind === 'answer')).toMatchObject([
+      { key: 'm1', text: 'Report sent.' },
+    ]);
+  });
+
+  it('an empty entry is not served', () => {
+    const served = routedEntries(
+      [
+        { kind: 'answer', key: 'm1', text: '', first: '', ts: 11 },
+        { kind: 'answer', key: 'm2', text: 'Report sent.', first: 'Report sent.', ts: 12 },
+      ],
+      [],
+      {}
+    );
+    expect(served.map((e) => e.key)).toEqual(['m2']);
+  });
+});
+
+describe('the threads without an answer', () => {
+  const entries = [
+    { key: 'u1', kind: 'user', text: 'do it', ts: 1, thread: 't1' },
+    { key: 'a1', kind: 'answer', text: 'done', ts: 2, thread: 't1' },
+    { key: 'u2', kind: 'user', text: 'and this', ts: 3, thread: 't1' },
+    { key: 'u3', kind: 'user', text: 'hello', ts: 4, thread: 't2' },
+    { key: 'a2', kind: 'answer', text: 'hi', ts: 5, thread: 't2' },
+  ];
+  const threads = [
+    { id: 't1', closed: false },
+    { id: 't2', closed: false },
+  ];
+
+  it('counts the threads whose newest own message has no answer', () => {
+    expect(unansweredThreads(entries, threads)).toBe(1);
+  });
+
+  it('counts no closed thread', () => {
+    expect(
+      unansweredThreads(entries, [
+        { id: 't1', closed: true },
+        { id: 't2', closed: false },
+      ])
+    ).toBe(0);
+  });
+
+  it('counts a message of another agent no own message', () => {
+    const peer = [
+      {
+        key: 'u1',
+        kind: 'user',
+        text: '[from agent w1 "worker" via orkumo send]\n\nhi',
+        ts: 1,
+        thread: 't1',
+      },
+    ];
+    expect(unansweredThreads(peer, threads)).toBe(0);
+  });
+});
+
+describe('the name of a server-made thread', () => {
+  it('is the title of the agent, not its first prompt', () => {
+    expect(
+      agentThreadName(
+        { name: 'Fix the login', prompt: 'Fix the login button of the header' },
+        'Shop'
+      )
+    ).toEqual({ project: 'Shop', task: 'Fix the login' });
+  });
+
+  it('is nothing when the agent is named after its first prompt', () => {
+    expect(
+      agentThreadName({ name: 'Fix the login button', prompt: 'Fix the login button' }, 'Shop')
+    ).toBe(null);
+  });
+
+  it('is the title of the task the thread is bound to', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'x' },
+      binding: { project: 'p1', task: 't1' },
+      parentKey: null,
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+    };
+    const report = {
+      projects: [{ id: 'p1', name: 'Shop', tasks: [{ id: 't1', title: 'Login' }] }],
+    };
+    expect(
+      threadName(thread, {
+        agentName: () => null,
+        report,
+        projects: [],
+        text: '',
+        fallback: { project: 'Orchestrator', task: 'New topic' },
+      })
+    ).toEqual({ project: 'Shop', task: 'Login' });
+  });
+
+  it('never renames a thread the owner renamed', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'My name' },
+      binding: null,
+      parentKey: null,
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+      renamed: true,
+    };
+    expect(isAutoNamed(thread)).toBe(false);
+  });
+});
+
+describe('the origin of a thread', () => {
+  it('is the request that created it', () => {
+    const s = createThreadStore(tmp());
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Login' },
+      origin: { text: 'Fix the login', at: T0, agentId: null, from: 'user' },
+      now: T0,
+    });
+    expect(s.list('lead')[0].origin).toEqual({
+      text: 'Fix the login',
+      at: T0,
+      agentId: null,
+      from: 'user',
+    });
+  });
+
+  it('is set once and never replaced', () => {
+    const s = createThreadStore(tmp());
+    const thread = s.create('lead', { name: { project: 'Shop', task: 'Login' }, now: T0 });
+    s.update('lead', thread.id, {
+      origin: { text: 'first', at: T0, agentId: null, from: 'user' },
+    });
+    s.update('lead', thread.id, {
+      origin: { text: 'second', at: T0, agentId: null, from: 'user' },
+    });
+    expect(s.list('lead')[0].origin.text).toBe('first');
+  });
+
+  it('is served with the thread list', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'Login' },
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+      origin: { text: 'Fix the login', at: T0, agentId: 'w1', from: 'agent' },
+    };
+    expect(threadView(thread, null)).toMatchObject({
+      origin: { text: 'Fix the login', at: T0, agentId: 'w1', from: 'agent' },
+    });
+  });
+
+  it('is null for a thread without one', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'Login' },
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+    };
+    expect(threadView(thread, null).origin).toBe(null);
+  });
+});
+
+describe('a successor of an agent in a thread', () => {
+  it('joins the thread of its topic instead of opening a second one', () => {
+    const s = createThreadStore(tmp());
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Fix the login' },
+      agents: ['job1'],
+      now: T0,
+      autoName: true,
+    });
+    expect(
+      s.addAgentThreads(
+        'lead',
+        [{ agents: ['job2'], name: { project: 'Shop', task: 'fix the login' }, now: T0 }],
+        { start: true }
+      )
+    ).toEqual([]);
+    expect(s.list('lead')).toHaveLength(1);
+    expect(s.list('lead')[0].agents).toEqual(['job1', 'job2']);
+  });
+
+  it('opens a thread of its own for another topic', () => {
+    const s = createThreadStore(tmp());
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Fix the login' },
+      agents: ['job1'],
+      now: T0,
+      autoName: true,
+    });
+    expect(
+      s.addAgentThreads(
+        'lead',
+        [{ agents: ['job2'], name: { project: 'Shop', task: 'Fix the cart' }, now: T0 }],
+        { start: true }
+      )
+    ).toHaveLength(1);
+    expect(s.list('lead')).toHaveLength(2);
+  });
+});
+
+describe('threads with nothing in them', () => {
+  const store = () => createThreadStore(tmp());
+  const empty = (s) =>
+    s.create('lead', { name: { project: 'Shop', task: 'Empty' }, now: T0, autoName: true });
+
+  it('a thread made by the server with nothing in it is closed', () => {
+    const s = store();
+    empty(s);
+    s.closeEmpty('lead');
+    expect(s.list('lead').map((t) => t.closed)).toEqual([true]);
+  });
+
+  it('a thread the owner made stays open', () => {
+    const s = store();
+    s.create('lead', { name: { project: 'Shop', task: 'Mine' }, now: T0 });
+    s.closeEmpty('lead');
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
+  });
+
+  it('a thread with an agent or with an entry in it stays open', () => {
+    const s = store();
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Worker' },
+      agents: ['w1'],
+      now: T0,
+      autoName: true,
+    });
+    const withEntry = empty(s);
+    s.closeEmpty('lead', [withEntry.id]);
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false, false]);
+  });
+
+  it('shows the thread in the closed list', () => {
+    const s = store();
+    empty(s);
+    s.closeEmpty('lead');
+    expect(s.list('lead').map((t) => t.closed)).toEqual([true]);
+    // a plain close: the owner opens the thread again
+    s.update('lead', s.list('lead')[0].id, { closed: false });
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
   });
 });
 

@@ -66,7 +66,8 @@ export function taskThread(report, target) {
   };
 }
 
-const sameBinding = (a, b) =>
+/** Do both bindings name the same status task (an entry without a task binds to itself) */
+export const sameBinding = (a, b) =>
   !!a &&
   !!b &&
   a.project === b.project &&
@@ -87,7 +88,8 @@ export function threadView(thread, report) {
   const entry = report?.inbox.find(
     (e) => (b?.entry && e.id === b.entry) || (task && e.taskId === task.id)
   );
-  if (!task && !entry) return { ...thread, repo: project?.repo ?? null, summary: null };
+  if (!task && !entry)
+    return { ...thread, origin: thread.origin ?? null, repo: project?.repo ?? null, summary: null };
   const description = entry?.description
     ?.split('\n')
     .find((l) => l.trim() && !l.startsWith('#'))
@@ -99,7 +101,7 @@ export function threadView(thread, report) {
   const summary = [task?.note || task?.title || entry?.title, description, refs.join(' ')]
     .filter(Boolean)
     .join(' · ');
-  return { ...thread, repo: project?.repo ?? null, summary };
+  return { ...thread, origin: thread.origin ?? null, repo: project?.repo ?? null, summary };
 }
 
 /** Sessions working in the project's repo (by their git remote), never the orchestrator itself */
@@ -188,7 +190,10 @@ export function createThreadStore(dir) {
     return result;
   };
 
-  const newThread = (threads, { name, binding, parentKey, agents, now, readAt, autoName }) => {
+  const newThread = (
+    threads,
+    { name, binding, parentKey, agents, now, readAt, autoName, origin }
+  ) => {
     const clean = { project: cleanName(name.project), task: cleanName(name.task) || 'Thread' };
     const taken = new Set(threads.flatMap((t) => [t.tag, tagOf(t.name)]));
     let unique = clean;
@@ -205,9 +210,22 @@ export function createThreadStore(dir) {
       readAt,
       closed: false,
       commands: [],
+      origin: origin ?? null,
       ...(autoName ? { autoName: true } : {}),
     };
   };
+
+  /**
+   * A tidy-up action of the orchestrator: `fn(doc)` changes threads and overrides (throws to
+   * refuse, nothing stored); the state before goes on the undo stack under `label`
+   */
+  const tidy = (orchestratorId, label, fn) =>
+    change(orchestratorId, (doc) => {
+      const before = { label, threads: clone(doc.threads), overrides: clone(doc.overrides) };
+      fn(doc);
+      doc.undo = [...doc.undo, before].slice(-UNDO_MAX);
+      return doc;
+    });
 
   return {
     list: (id) => load(id).threads,
@@ -258,6 +276,7 @@ export function createThreadStore(dir) {
         now = Date.now(),
         readAt = now,
         autoName = false,
+        origin = null,
       }
     ) {
       return change(orchestratorId, (doc) => {
@@ -275,6 +294,7 @@ export function createThreadStore(dir) {
           now,
           readAt,
           autoName,
+          origin,
         });
         doc.threads.push(thread);
         return thread;
@@ -290,11 +310,13 @@ export function createThreadStore(dir) {
     update(
       orchestratorId,
       threadId,
-      { closed, readAt, agents, name, command, cancelCommand, now = Date.now() }
+      { closed, readAt, agents, name, command, cancelCommand, origin, now = Date.now() }
     ) {
       return change(orchestratorId, (doc) => {
         const thread = doc.threads.find((t) => t.id === threadId);
         if (!thread) throw httpError(404, 'No thread with this id');
+        // the origin is the request that created the thread: it is set once
+        if (origin && !thread.origin) thread.origin = origin;
         if (name) {
           const clean = { project: cleanName(name.project), task: cleanName(name.task) };
           if (!clean.task) throw httpError(400, 'A thread name needs a task');
@@ -337,11 +359,19 @@ export function createThreadStore(dir) {
             t.agents.some((a) => linksAgent(a, init.agents))
           );
           if (linking.some((t) => !start || !t.binding)) continue;
+          // a successor continues the topic: it joins the thread of that topic (a restart, a
+          // handoff) instead of opening a second one
+          const topic = start && doc.threads.find((t) => !t.closed && sameTopic(t.name, init.name));
+          if (topic) {
+            topic.agents = [...new Set([...topic.agents, ...init.agents])];
+            continue;
+          }
           for (const t of linking) t.agents = t.agents.filter((a) => !linksAgent(a, init.agents));
           const thread = newThread(doc.threads, {
             ...init,
             binding: null,
             parentKey: null,
+            origin: init.origin ?? null,
             readAt: init.readAt ?? init.now,
             // follows the agent's name: an omp session is named after its prompt until it titles itself
             autoName: true,
@@ -356,13 +386,19 @@ export function createThreadStore(dir) {
      * A tidy-up action of the orchestrator: `fn(doc)` changes threads and overrides (throws to
      * refuse, nothing stored); the state before goes on the undo stack under `label`
      */
-    tidy(orchestratorId, label, fn) {
-      return change(orchestratorId, (doc) => {
-        const before = { label, threads: clone(doc.threads), overrides: clone(doc.overrides) };
-        fn(doc);
-        doc.undo = [...doc.undo, before].slice(-UNDO_MAX);
-        return doc;
+    tidy,
+    /**
+     * Close the threads with nothing in them (made by the server, no agent, no origin text and
+     * no entry routed to them). A plain close, like the naming of a thread: the thread shows in
+     * the closed list and the owner opens it again
+     */
+    closeEmpty(orchestratorId, content = []) {
+      const doomed = emptyThreads(load(orchestratorId).threads, content);
+      if (!doomed.length) return [];
+      change(orchestratorId, (doc) => {
+        for (const t of doc.threads) if (doomed.some((d) => d.id === t.id)) t.closed = true;
       });
+      return doomed;
     },
     /**
      * Takes back the last tidy-up action: threads and overrides as they were, except what the user
@@ -437,8 +473,26 @@ export const tidyActions = {
 
 /** A sender id of a message header (often shortened) names this linked agent; as the UI routes */
 const MIN_ID = 8;
-const linksAgent = (linked, ids) =>
-  ids.some((id) => linked === id || (id.length >= MIN_ID && linked.startsWith(id)));
+/**
+ * The id of an agent without its harness prefix: `omp-<uuid>` and `<uuid>` name the same agent,
+ * so a lookup that compares one form against the other finds nothing
+ */
+const agentKey = (id) => String(id ?? '').replace(/^omp-/, '');
+
+/** Do both ids name the same agent (either form; a shortened sender matches a prefix)? */
+const sameAgent = (linked, sender) => {
+  const key = agentKey(sender);
+  const other = agentKey(linked);
+  return other === key || (sender.length >= MIN_ID && other.startsWith(key));
+};
+
+const linksAgent = (linked, ids) => ids.some((id) => sameAgent(linked, id));
+
+/** The same topic: the same project and the same name (case and spaces do not matter) */
+const sameTopic = (a, b) => {
+  const norm = (text) => cleanName(text ?? '').toLowerCase();
+  return !!a && !!b && norm(a.project) === norm(b.project) && norm(a.task) === norm(b.task);
+};
 
 /** First line `orkumo send` puts before a message; the German form of older transcripts too */
 const SENDER_RE = /^\[(?:from agent|von Agent) (\S+)(?: "([^"]*)"| „([^“]*)“)? via orkumo send\]/;
@@ -555,7 +609,6 @@ export function createEntryScanner() {
         if (state.last === 'assistant' && state.open) item = state.open;
         else {
           item = { kind: 'answer', key: id, text: '', first: '', ts: event.ts };
-          state.items.push(item);
           state.open = item;
         }
         state.byMessage.set(id, item);
@@ -565,6 +618,11 @@ export function createEntryScanner() {
         if (!item.first && t.trim()) item.first = t.trimStart().slice(0, TEXT_MAX);
         if (item.text.length < TEXT_MAX)
           item.text = (item.text ? `${item.text}\n\n${t}` : t).slice(0, TEXT_MAX);
+      }
+      // an entry needs visible text: a turn of tool calls alone has none (no empty bubble)
+      if (item.text.trim() && !state.listed.has(item)) {
+        state.listed.add(item);
+        state.items.push(item);
       }
     } else if (event.type === 'result') {
       if (state.last !== 'assistant') state.items.push({ kind: 'result', key: `r${state.count}` });
@@ -594,7 +652,15 @@ export function createEntryScanner() {
     const { size } = await fsp.stat(file);
     let state = files.get(file);
     if (!state || size < state.offset)
-      state = { offset: 0, items: [], byMessage: new Map(), open: null, last: null, count: 0 };
+      state = {
+        offset: 0,
+        items: [],
+        byMessage: new Map(),
+        listed: new Set(),
+        open: null,
+        last: null,
+        count: 0,
+      };
     files.set(file, state);
     if (size === state.offset) return state.items;
     const handle = await fsp.open(file, 'r');
@@ -625,9 +691,6 @@ export function createEntryScanner() {
 /** Routing key of a chat item key: without the history page prefixes `h<before>:` */
 export const entryKey = (key) => String(key ?? '').replace(/^(?:h\d+:)+/, '');
 
-const sameAgent = (linked, sender) =>
-  sender.length >= MIN_ID && (linked === sender || linked.startsWith(sender));
-
 /** Thread of one item by tag or linked agent, null for the main chat (agents-ui `threadOf`) */
 function threadOf(item, threads) {
   const byTag = (text) => {
@@ -649,6 +712,31 @@ function threadOf(item, threads) {
       t.agents.some((a) => sameAgent(a, sender))
   );
   return linked.length === 1 ? linked[0].id : null;
+}
+
+/**
+ * The tag line of the thread a sender's message belongs to: the one thread that links the sender
+ * (both id forms name the same agent). null when no thread links it, and null when several do —
+ * an ambiguous sender stays in the main chat, as the UI routes it nowhere.
+ */
+export function threadTagForSender(threads, senderId) {
+  if (!senderId) return null;
+  const hits = threads.filter(
+    (t) => !t.closed && (t.agents ?? []).some((a) => sameAgent(a, senderId))
+  );
+  return hits.length === 1 ? (hits[0].tag ?? null) : null;
+}
+
+/**
+ * The text with the thread's tag line: behind the sender header (the message stays the agent's
+ * message) or in front of it (a message the user typed)
+ */
+export function taggedText(text, tag) {
+  const body = String(text ?? '');
+  if (!tag) return body;
+  const sent = AGENT_MESSAGE_RE.exec(body);
+  if (!sent) return `${tag}\n${body}`;
+  return `${sent[0].trimEnd()}\n${tag}\n${body.slice(sent[0].length)}`;
 }
 
 /** A logged command is the marked one, with or without the plugin prefix (agents-ui `sameCommand`) */
@@ -718,19 +806,20 @@ export function routeEntries(items, threads, overrides) {
 /** Entries (user messages and answers) with their thread: what the tidy-up CLI reads */
 export const routedEntries = (items, threads, overrides) => {
   const routed = routeEntries(items, threads, overrides);
-  return items.flatMap((item, i) =>
-    item.kind === 'user' || item.kind === 'answer'
-      ? [
-          {
-            key: item.key,
-            kind: item.kind,
-            text: item.text,
-            ts: item.ts ?? null,
-            thread: routed[i],
-          },
-        ]
-      : []
-  );
+  return items.flatMap((item, i) => {
+    if (item.kind !== 'user' && item.kind !== 'answer') return [];
+    // an answer without visible text is no answer (an empty bubble)
+    if (item.kind === 'answer' && !item.text.trim()) return [];
+    return [
+      {
+        key: item.key,
+        kind: item.kind,
+        text: item.text,
+        ts: item.ts ?? null,
+        thread: routed[i],
+      },
+    ];
+  });
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -741,6 +830,24 @@ export const routedEntries = (items, threads, overrides) => {
 const LEGACY_NAME_RE = /^Answer \d{1,2}:\d{2}$/;
 export const isAutoNamed = (thread) =>
   !thread.renamed && (thread.autoName === true || LEGACY_NAME_RE.test(thread.name.project));
+
+/**
+ * A thread with nothing in it: made by the server, no agent, no origin text, no entry routed to
+ * it, opened on no answer and still open
+ */
+const isEmptyThread = (thread, content) =>
+  isAutoNamed(thread) &&
+  !thread.closed &&
+  !thread.parentKey &&
+  !(thread.agents ?? []).length &&
+  !thread.origin?.text &&
+  !content.has(thread.id);
+
+/** The threads with nothing in them: the ones to close */
+export const emptyThreads = (threads, content = []) => {
+  const ids = content instanceof Set ? content : new Set(content);
+  return threads.filter((t) => isEmptyThread(t, ids));
+};
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -760,6 +867,36 @@ export function mentionedProject(text, projects) {
         best = { at: m.index, len: alias.length, name: project.name };
     }
   return best?.name ?? null;
+}
+
+/**
+ * The name of a thread of an agent: the title of its session, not its first prompt (an omp
+ * session is named after its prompt until it titles itself). null when it has no title yet
+ */
+export function agentThreadName(session, project) {
+  const name = String(session?.name ?? '').trim();
+  if (!name || (session?.prompt && session.prompt === name)) return null;
+  return { project: cleanName(project ?? ''), task: cleanName(name) || 'Agent' };
+}
+
+/**
+ * The open threads whose newest own message has no answer after it: the orchestrator asked and
+ * nobody answered. The entries of the chat, routed as the UI routes them
+ */
+export function unansweredThreads(entries, threads) {
+  const open = new Set(threads.filter((t) => !t.closed).map((t) => t.id));
+  const asked = new Map();
+  const answered = new Map();
+  entries.forEach((entry, i) => {
+    const id = entry.thread;
+    if (!id || !open.has(id)) return;
+    if (entry.kind === 'answer') answered.set(id, i);
+    // a message of another agent is no own message
+    else if (entry.kind === 'user' && !AGENT_MESSAGE_RE.test(entry.text ?? '')) asked.set(id, i);
+  });
+  let count = 0;
+  for (const [id, at] of asked) if (at > (answered.get(id) ?? -1)) count++;
+  return count;
 }
 
 /**

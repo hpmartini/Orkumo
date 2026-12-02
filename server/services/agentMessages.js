@@ -87,10 +87,14 @@ export function replySource(text) {
  *   server can type into? (ptyService.paneHasAgentPty)
  * @param {(req: object, res: object, ctx: { paneId: string }) => Promise<boolean>} [deps.guardEnding]
  *   refuses the request when it would end the agent (an `/exit` or a `!` shell line)
+ * @param {(req: object) => Promise<string>} [deps.tagPeerMessage] the text the route submits: a
+ *   peer message of an agent that works in a thread carries the tag line of that thread, so the
+ *   chat routes it there. The tag goes in before the guard and the submit: both read it
  * @returns {(req: object, res: object) => Promise<void>}
  */
-export function createPaneMessageHandler({ queue, paneHasPty, guardEnding }) {
+export function createPaneMessageHandler({ queue, paneHasPty, guardEnding, tagPeerMessage }) {
   return async (req, res) => {
+    if (tagPeerMessage) req.body.text = await tagPeerMessage(req);
     if (guardEnding && (await guardEnding(req, res, { paneId: req.params.paneId }))) return;
     // 404 only when the pane has no agent terminal at all: a pane whose agent is busy keeps the
     // message in the queue until its turn ends
