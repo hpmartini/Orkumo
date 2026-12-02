@@ -1,0 +1,543 @@
+{
+  "threads": [
+    {
+      "id": "t01",
+      "tag": "[Thread: Shop · REVIEW: check the reports]",
+      "name": {
+        "project": "Shop",
+        "task": "REVIEW: check the reports"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [
+        "omp-b9a97269-dc67-5356-bebb-d72d17386f12",
+        "b9a97269-dc67-5356-bebb-d72d17386f12",
+        "omp-c6835f5c-65ee-55e6-bb48-3be554e64833",
+        "c6835f5c-65ee-55e6-bb48-3be554e64833",
+        "omp-d1f2094b-0175-5346-a15c-e574894d3960",
+        "d1f2094b-0175-5346-a15c-e574894d3960",
+        "omp-b991bfc2-021b-553f-81cc-330f2303c2f1",
+        "b991bfc2-021b-553f-81cc-330f2303c2f1"
+      ],
+      "createdAt": 1795778281969,
+      "readAt": 1796079175001,
+      "closed": false,
+      "commands": [],
+      "autoName": true,
+      "origin": {
+        "text": "REVIEW: check the reports — the request that made this thread",
+        "at": 1795778281969,
+        "agentId": "omp-b9a97269-dc67-5356-bebb-d72d17386f12",
+        "from": "agent"
+      }
+    },
+    {
+      "id": "t02",
+      "tag": "[Thread: Portal · RADAR: analyse the two shops]",
+      "name": {
+        "project": "Portal",
+        "task": "RADAR: analyse the two shops"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [
+        "omp-e40e0b54-2b59-5ea4-8965-4826e63baed8",
+        "e40e0b54-2b59-5ea4-8965-4826e63baed8",
+        "omp-00324130-5d01-51e3-8892-a711dd9f5203",
+        "00324130-5d01-51e3-8892-a711dd9f5203",
+        "omp-4009525a-c9e4-57e9-9d41-b3f5a400060a",
+        "4009525a-c9e4-57e9-9d41-b3f5a400060a",
+        "omp-25130e98-8519-5a6a-9207-4fd7cc17048a",
+        "25130e98-8519-5a6a-9207-4fd7cc17048a"
+      ],
+      "createdAt": 1795795102976,
+      "readAt": 1796041970716,
+      "closed": false,
+      "commands": [
+        {
+          "at": 1795801821854,
+          "command": "/skill:boost"
+        }
+      ],
+      "renamed": true,
+      "origin": {
+        "text": "RADAR: analyse the two shops — the request that made this thread",
+        "at": 1795795102976,
+        "agentId": "omp-e40e0b54-2b59-5ea4-8965-4826e63baed8",
+        "from": "agent"
+      }
+    },
+    {
+      "id": "t03",
+      "tag": "[Thread: Wiki · FOOTER: restore the badge]",
+      "name": {
+        "project": "Wiki",
+        "task": "FOOTER: restore the badge"
+      },
+      "binding": null,
+      "parentKey": "9fe45322",
+      "agents": [
+        "omp-a09bb59e-5bac-5abb-9e4f-1f117a005572",
+        "a09bb59e-5bac-5abb-9e4f-1f117a005572",
+        "omp-e0809456-2ffd-5e67-85c6-f1e656f73eb0",
+        "e0809456-2ffd-5e67-85c6-f1e656f73eb0",
+        "omp-bece45c5-3a68-5190-aa20-1408a3c90806",
+        "bece45c5-3a68-5190-aa20-1408a3c90806",
+        "omp-b8e060bd-a0e0-5907-8208-a2703d375c2d",
+        "b8e060bd-a0e0-5907-8208-a2703d375c2d",
+        "omp-617ecf16-c2d7-5290-8191-73a7c0de5a95",
+        "617ecf16-c2d7-5290-8191-73a7c0de5a95",
+        "omp-9db6ae70-2aea-5f76-b1a3-ddf41da8524c",
+        "9db6ae70-2aea-5f76-b1a3-ddf41da8524c",
+        "omp-38d2b986-eae3-51aa-9226-698b09dbb1bb",
+        "38d2b986-eae3-51aa-9226-698b09dbb1bb",
+        "omp-75cde1a3-a003-5102-bcab-02fe91518acf",
+        "75cde1a3-a003-5102-bcab-02fe91518acf",
+        "omp-cd5759c1-0ba2-5dd5-b70d-5514dee5a3b1",
+        "cd5759c1-0ba2-5dd5-b70d-5514dee5a3b1",
+        "omp-95f5e33e-7d80-51cf-af0b-40dfa8b8ba10",
+        "95f5e33e-7d80-51cf-af0b-40dfa8b8ba10"
+      ],
+      "createdAt": 1795795136139,
+      "readAt": 1796052783222,
+      "closed": false,
+      "commands": [],
+      "renamed": true,
+      "origin": {
+        "text": "FOOTER: restore the badge — the request that made this thread",
+        "at": 1795795136139,
+        "agentId": "omp-a09bb59e-5bac-5abb-9e4f-1f117a005572",
+        "from": "agent"
+      }
+    },
+    {
+      "id": "t04",
+      "tag": "[Thread: Demo · SEO: ship the issue]",
+      "name": {
+        "project": "Demo",
+        "task": "SEO: ship the issue"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1795795130986,
+      "readAt": 1795797778413,
+      "closed": true,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t05",
+      "tag": "[Thread: Shop · VIDEO: compare the plan]",
+      "name": {
+        "project": "Shop",
+        "task": "VIDEO: compare the plan"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1795797816314,
+      "readAt": 1795797908716,
+      "closed": true,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t06",
+      "tag": "[Thread: Portal · BADGE: find the partner]",
+      "name": {
+        "project": "Portal",
+        "task": "BADGE: find the partner"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [
+        "omp-62167fe6-49be-525e-ae3b-8d612caa1094",
+        "62167fe6-49be-525e-ae3b-8d612caa1094",
+        "omp-bb78eae1-6452-55d2-bd1c-addd78ce3d74",
+        "bb78eae1-6452-55d2-bd1c-addd78ce3d74",
+        "omp-9c3326b7-6740-5294-85ab-67e28d859d74",
+        "9c3326b7-6740-5294-85ab-67e28d859d74",
+        "omp-ab4754e4-4411-5b2d-ab69-7de8eb88b2eb",
+        "ab4754e4-4411-5b2d-ab69-7de8eb88b2eb",
+        "omp-14b42c7d-f565-55b0-9826-2b1fa5b15344",
+        "14b42c7d-f565-55b0-9826-2b1fa5b15344",
+        "omp-9f3cdae7-b48a-5e4d-a6d9-894ac0dc812b",
+        "9f3cdae7-b48a-5e4d-a6d9-894ac0dc812b"
+      ],
+      "createdAt": 1795851409652,
+      "readAt": 1796050940385,
+      "closed": false,
+      "commands": [],
+      "autoName": true,
+      "origin": {
+        "text": "BADGE: find the partner — the request that made this thread",
+        "at": 1795851409652,
+        "agentId": "omp-62167fe6-49be-525e-ae3b-8d612caa1094",
+        "from": "agent"
+      }
+    },
+    {
+      "id": "t07",
+      "tag": "[Thread: Wiki · DOM: check the domains]",
+      "name": {
+        "project": "Wiki",
+        "task": "DOM: check the domains"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1795851428100,
+      "readAt": 1795851428100,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t08",
+      "tag": "[Thread: Demo · MAIN: keep the overview]",
+      "name": {
+        "project": "Demo",
+        "task": "MAIN: keep the overview"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1795879844638,
+      "readAt": 1795879844638,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t09",
+      "tag": "[Thread: Shop · REVIEW: check the reports]",
+      "name": {
+        "project": "Shop",
+        "task": "REVIEW: check the reports"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [
+        "omp-7f8432e7-db3f-55ab-8635-552e1e042fcd",
+        "7f8432e7-db3f-55ab-8635-552e1e042fcd",
+        "omp-8743cd94-90a8-5969-9475-c9d8cf8a291c",
+        "8743cd94-90a8-5969-9475-c9d8cf8a291c"
+      ],
+      "createdAt": 1796034764027,
+      "readAt": 1796034764027,
+      "closed": false,
+      "commands": [],
+      "autoName": true,
+      "origin": {
+        "text": "REVIEW: check the reports — the request that made this thread",
+        "at": 1796034764027,
+        "agentId": "omp-7f8432e7-db3f-55ab-8635-552e1e042fcd",
+        "from": "agent"
+      }
+    },
+    {
+      "id": "t10",
+      "tag": "[Thread: Portal · RADAR: analyse the two shops]",
+      "name": {
+        "project": "Portal",
+        "task": "RADAR: analyse the two shops"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [
+        "omp-04093a41-0e17-5fcf-b4a2-08e91686df02",
+        "04093a41-0e17-5fcf-b4a2-08e91686df02",
+        "omp-13a4ee53-cef0-5b8b-82ad-e4b4deeebb0a",
+        "13a4ee53-cef0-5b8b-82ad-e4b4deeebb0a"
+      ],
+      "createdAt": 1796034745930,
+      "readAt": 1796034768245,
+      "closed": false,
+      "commands": [],
+      "autoName": true,
+      "origin": {
+        "text": "RADAR: analyse the two shops — the request that made this thread",
+        "at": 1796034745930,
+        "agentId": "omp-04093a41-0e17-5fcf-b4a2-08e91686df02",
+        "from": "agent"
+      }
+    },
+    {
+      "id": "t11",
+      "tag": "[Thread: Wiki · FOOTER: restore the badge]",
+      "name": {
+        "project": "Wiki",
+        "task": "FOOTER: restore the badge"
+      },
+      "binding": {
+        "project": "martini-software",
+        "task": "ms-live"
+      },
+      "parentKey": null,
+      "agents": [
+        "omp-4f592165-7688-5809-996b-18cb61ab1977",
+        "4f592165-7688-5809-996b-18cb61ab1977",
+        "omp-15b4d238-aab5-59f6-9761-e3ea5d3c08bb",
+        "15b4d238-aab5-59f6-9761-e3ea5d3c08bb",
+        "omp-c7b9b602-d029-5d1f-b142-540908478a07",
+        "c7b9b602-d029-5d1f-b142-540908478a07",
+        "omp-e3bd0964-106e-5aab-afc9-a17f9295b0e3",
+        "e3bd0964-106e-5aab-afc9-a17f9295b0e3",
+        "omp-828a3a0d-b358-55de-810f-741ac6577191",
+        "828a3a0d-b358-55de-810f-741ac6577191",
+        "omp-5b692938-b124-5c09-aeb4-e3253e450b3e",
+        "5b692938-b124-5c09-aeb4-e3253e450b3e",
+        "omp-005dad1a-cd48-5580-bf59-2dbde692bfb1",
+        "005dad1a-cd48-5580-bf59-2dbde692bfb1",
+        "omp-2ae62689-7f67-5ac4-892c-e60789202fd4",
+        "2ae62689-7f67-5ac4-892c-e60789202fd4"
+      ],
+      "createdAt": 1796039415240,
+      "readAt": 1796039659889,
+      "closed": false,
+      "commands": [],
+      "origin": {
+        "text": "FOOTER: restore the badge — the request that made this thread",
+        "at": 1796039415240,
+        "agentId": "omp-4f592165-7688-5809-996b-18cb61ab1977",
+        "from": "agent"
+      }
+    },
+    {
+      "id": "t12",
+      "tag": "[Thread: Demo · SEO: ship the issue]",
+      "name": {
+        "project": "Demo",
+        "task": "SEO: ship the issue"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1796039675021,
+      "readAt": 1796039675021,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t13",
+      "tag": "[Thread: Shop · VIDEO: compare the plan]",
+      "name": {
+        "project": "Shop",
+        "task": "VIDEO: compare the plan"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1796039695556,
+      "readAt": 1796039695556,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t14",
+      "tag": "[Thread: Portal · BADGE: find the partner]",
+      "name": {
+        "project": "Portal",
+        "task": "BADGE: find the partner"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1796043793313,
+      "readAt": 1796043793313,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t15",
+      "tag": "[Thread: Wiki · DOM: check the domains]",
+      "name": {
+        "project": "Wiki",
+        "task": "DOM: check the domains"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1796043966504,
+      "readAt": 1796043966504,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t16",
+      "tag": "[Thread: Demo · MAIN: keep the overview]",
+      "name": {
+        "project": "Demo",
+        "task": "MAIN: keep the overview"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [
+        "omp-9a878ec8-76da-5a8f-a3cd-6a479f7935a2",
+        "9a878ec8-76da-5a8f-a3cd-6a479f7935a2",
+        "omp-d0da7695-194c-5bab-9d2d-2f40a92d30b1",
+        "d0da7695-194c-5bab-9d2d-2f40a92d30b1"
+      ],
+      "createdAt": 1796045297902,
+      "readAt": 1796045310202,
+      "closed": false,
+      "commands": [],
+      "autoName": true,
+      "origin": {
+        "text": "MAIN: keep the overview — the request that made this thread",
+        "at": 1796045297902,
+        "agentId": "omp-9a878ec8-76da-5a8f-a3cd-6a479f7935a2",
+        "from": "agent"
+      }
+    },
+    {
+      "id": "t17",
+      "tag": "[Thread: Shop · REVIEW: check the reports]",
+      "name": {
+        "project": "Shop",
+        "task": "REVIEW: check the reports"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [
+        "omp-2ca17a96-5758-599c-a596-4e50e6170fa3",
+        "2ca17a96-5758-599c-a596-4e50e6170fa3",
+        "omp-3ccf8c03-f342-53ab-87f0-c5c6f835bb08",
+        "3ccf8c03-f342-53ab-87f0-c5c6f835bb08"
+      ],
+      "createdAt": 1796045423365,
+      "readAt": 1796045423365,
+      "closed": false,
+      "commands": [],
+      "autoName": true,
+      "origin": {
+        "text": "REVIEW: check the reports — the request that made this thread",
+        "at": 1796045423365,
+        "agentId": "omp-2ca17a96-5758-599c-a596-4e50e6170fa3",
+        "from": "agent"
+      }
+    },
+    {
+      "id": "t18",
+      "tag": "[Thread: Portal · RADAR: analyse the two shops]",
+      "name": {
+        "project": "Portal",
+        "task": "RADAR: analyse the two shops"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1796045429445,
+      "readAt": 1796045429445,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t19",
+      "tag": "[Thread: Wiki · FOOTER: restore the badge]",
+      "name": {
+        "project": "Wiki",
+        "task": "FOOTER: restore the badge"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1796045437383,
+      "readAt": 1796045437383,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t20",
+      "tag": "[Thread: Demo · SEO: ship the issue]",
+      "name": {
+        "project": "Demo",
+        "task": "SEO: ship the issue"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1796045442810,
+      "readAt": 1796045442810,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t21",
+      "tag": "[Thread: Shop · VIDEO: compare the plan]",
+      "name": {
+        "project": "Shop",
+        "task": "VIDEO: compare the plan"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1796045448884,
+      "readAt": 1796045448884,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t22",
+      "tag": "[Thread: Portal · BADGE: find the partner]",
+      "name": {
+        "project": "Portal",
+        "task": "BADGE: find the partner"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1796045455082,
+      "readAt": 1796045455082,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t23",
+      "tag": "[Thread: Wiki · DOM: check the domains]",
+      "name": {
+        "project": "Wiki",
+        "task": "DOM: check the domains"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1796050677314,
+      "readAt": 1796050677314,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    },
+    {
+      "id": "t24",
+      "tag": "[Thread: Demo · MAIN: keep the overview]",
+      "name": {
+        "project": "Demo",
+        "task": "MAIN: keep the overview"
+      },
+      "binding": null,
+      "parentKey": null,
+      "agents": [],
+      "createdAt": 1796079120261,
+      "readAt": 1796079120261,
+      "closed": false,
+      "commands": [],
+      "autoName": true
+    }
+  ],
+  "overrides": {
+    "entries": {},
+    "merged": {}
+  },
+  "undo": []
+}
