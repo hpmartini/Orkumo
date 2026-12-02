@@ -568,7 +568,6 @@ export function createEntryScanner() {
         if (state.last === 'assistant' && state.open) item = state.open;
         else {
           item = { kind: 'answer', key: id, text: '', first: '', ts: event.ts };
-          state.items.push(item);
           state.open = item;
         }
         state.byMessage.set(id, item);
@@ -578,6 +577,11 @@ export function createEntryScanner() {
         if (!item.first && t.trim()) item.first = t.trimStart().slice(0, TEXT_MAX);
         if (item.text.length < TEXT_MAX)
           item.text = (item.text ? `${item.text}\n\n${t}` : t).slice(0, TEXT_MAX);
+      }
+      // an entry needs visible text: a turn of tool calls alone has none (no empty bubble)
+      if (item.text.trim() && !state.listed.has(item)) {
+        state.listed.add(item);
+        state.items.push(item);
       }
     } else if (event.type === 'result') {
       if (state.last !== 'assistant') state.items.push({ kind: 'result', key: `r${state.count}` });
@@ -607,7 +611,15 @@ export function createEntryScanner() {
     const { size } = await fsp.stat(file);
     let state = files.get(file);
     if (!state || size < state.offset)
-      state = { offset: 0, items: [], byMessage: new Map(), open: null, last: null, count: 0 };
+      state = {
+        offset: 0,
+        items: [],
+        byMessage: new Map(),
+        listed: new Set(),
+        open: null,
+        last: null,
+        count: 0,
+      };
     files.set(file, state);
     if (size === state.offset) return state.items;
     const handle = await fsp.open(file, 'r');
@@ -753,19 +765,20 @@ export function routeEntries(items, threads, overrides) {
 /** Entries (user messages and answers) with their thread: what the tidy-up CLI reads */
 export const routedEntries = (items, threads, overrides) => {
   const routed = routeEntries(items, threads, overrides);
-  return items.flatMap((item, i) =>
-    item.kind === 'user' || item.kind === 'answer'
-      ? [
-          {
-            key: item.key,
-            kind: item.kind,
-            text: item.text,
-            ts: item.ts ?? null,
-            thread: routed[i],
-          },
-        ]
-      : []
-  );
+  return items.flatMap((item, i) => {
+    if (item.kind !== 'user' && item.kind !== 'answer') return [];
+    // an answer without visible text is no answer (an empty bubble)
+    if (item.kind === 'answer' && !item.text.trim()) return [];
+    return [
+      {
+        key: item.key,
+        kind: item.kind,
+        text: item.text,
+        ts: item.ts ?? null,
+        thread: routed[i],
+      },
+    ];
+  });
 };
 
 // ---------------------------------------------------------------------------------------------

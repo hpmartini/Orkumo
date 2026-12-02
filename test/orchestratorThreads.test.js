@@ -14,6 +14,7 @@ import {
   threadText,
   returnMisplacedThreads,
   routeEntries,
+  routedEntries,
   createSenderScanner,
   createEntryScanner,
   threadName,
@@ -573,6 +574,60 @@ describe('entries routed as the UI routes them (CLI thread list/messages)', () =
     expect(routeEntries(items, [marked, thread('t2')], moved)).toEqual([null, null, null]);
     const merged = { entries: {}, merged: { t1: 't2' } };
     expect(routeEntries(items, [marked, thread('t2')], merged)).toEqual(['t2', 't2', null]);
+  });
+});
+
+describe('entries without visible text', () => {
+  const assistant = (id, content) =>
+    JSON.stringify({
+      type: 'assistant',
+      uuid: id,
+      timestamp: new Date(T0).toISOString(),
+      message: { role: 'assistant', id, content },
+    });
+
+  it('a turn of tool calls alone has no entry', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = path.join(tmp(), 'tools.jsonl');
+    fs.writeFileSync(
+      file,
+      `${assistant('m1', [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }])}\n`
+    );
+    const items = await createEntryScanner()(file, TRANSCRIPT_READERS.claude);
+    expect(items.filter((i) => i.kind === 'answer')).toEqual([]);
+  });
+
+  it('a turn with text has its entry', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = path.join(tmp(), 'text.jsonl');
+    fs.writeFileSync(file, `${assistant('m1', [{ type: 'text', text: 'Report sent.' }])}\n`);
+    const items = await createEntryScanner()(file, TRANSCRIPT_READERS.claude);
+    expect(items.filter((i) => i.kind === 'answer').map((i) => i.text)).toEqual(['Report sent.']);
+  });
+
+  it('the text of a turn that follows tool calls is one entry with the key of the turn', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = path.join(tmp(), 'mixed.jsonl');
+    fs.writeFileSync(
+      file,
+      `${assistant('m1', [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }])}\n${assistant('m2', [{ type: 'text', text: 'Report sent.' }])}\n`
+    );
+    const items = await createEntryScanner()(file, TRANSCRIPT_READERS.claude);
+    expect(items.filter((i) => i.kind === 'answer')).toMatchObject([
+      { key: 'm1', text: 'Report sent.' },
+    ]);
+  });
+
+  it('an empty entry is not served', () => {
+    const served = routedEntries(
+      [
+        { kind: 'answer', key: 'm1', text: '', first: '', ts: 11 },
+        { kind: 'answer', key: 'm2', text: 'Report sent.', first: 'Report sent.', ts: 12 },
+      ],
+      [],
+      {}
+    );
+    expect(served.map((e) => e.key)).toEqual(['m2']);
   });
 });
 
