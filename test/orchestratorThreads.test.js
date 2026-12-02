@@ -631,6 +631,47 @@ describe('entries without visible text', () => {
   });
 });
 
+describe('threads with nothing in them', () => {
+  const store = () => createThreadStore(tmp());
+  const empty = (s) =>
+    s.create('lead', { name: { project: 'Shop', task: 'Empty' }, now: T0, autoName: true });
+
+  it('a thread made by the server with nothing in it is closed', () => {
+    const s = store();
+    empty(s);
+    s.closeEmpty('lead');
+    expect(s.list('lead').map((t) => t.closed)).toEqual([true]);
+  });
+
+  it('a thread the owner made stays open', () => {
+    const s = store();
+    s.create('lead', { name: { project: 'Shop', task: 'Mine' }, now: T0 });
+    s.closeEmpty('lead');
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
+  });
+
+  it('a thread with an agent or with an entry in it stays open', () => {
+    const s = store();
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Worker' },
+      agents: ['w1'],
+      now: T0,
+      autoName: true,
+    });
+    const withEntry = empty(s);
+    s.closeEmpty('lead', [withEntry.id]);
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false, false]);
+  });
+
+  it('the closing can be taken back', () => {
+    const s = store();
+    empty(s);
+    s.closeEmpty('lead');
+    s.undo('lead');
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
+  });
+});
+
 describe('undo of a tidy-up action', () => {
   it('keeps a command mark sent from the thread after the action', () => {
     const store = createThreadStore(tmp());

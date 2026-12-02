@@ -3194,6 +3194,15 @@ async function threadList(owner) {
     console.warn('[orchestrator] thread names:', error.message);
     return threads;
   });
+  // a thread with nothing in it is closed (a tidy-up action: the orchestrator can take it back)
+  if (orchestratorThreads.emptyThreads(threads).length) {
+    const items = await ownEntries(owner).catch(() => []);
+    const content = orchestratorThreads
+      .routeEntries(items, threads, threadStore.state(owner.id).overrides)
+      .filter(Boolean);
+    for (const key of [owner.id, owner.report]) threadStore.closeEmpty(key, content);
+    threads = ownerThreads(owner);
+  }
   return threads.map((thread) => orchestratorThreads.threadView(thread, report));
 }
 

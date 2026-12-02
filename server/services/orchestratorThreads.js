@@ -210,6 +210,18 @@ export function createThreadStore(dir) {
     };
   };
 
+  /**
+   * A tidy-up action of the orchestrator: `fn(doc)` changes threads and overrides (throws to
+   * refuse, nothing stored); the state before goes on the undo stack under `label`
+   */
+  const tidy = (orchestratorId, label, fn) =>
+    change(orchestratorId, (doc) => {
+      const before = { label, threads: clone(doc.threads), overrides: clone(doc.overrides) };
+      fn(doc);
+      doc.undo = [...doc.undo, before].slice(-UNDO_MAX);
+      return doc;
+    });
+
   return {
     list: (id) => load(id).threads,
     /** Threads, overrides and whether a tidy-up action can be taken back */
@@ -357,13 +369,18 @@ export function createThreadStore(dir) {
      * A tidy-up action of the orchestrator: `fn(doc)` changes threads and overrides (throws to
      * refuse, nothing stored); the state before goes on the undo stack under `label`
      */
-    tidy(orchestratorId, label, fn) {
-      return change(orchestratorId, (doc) => {
-        const before = { label, threads: clone(doc.threads), overrides: clone(doc.overrides) };
-        fn(doc);
-        doc.undo = [...doc.undo, before].slice(-UNDO_MAX);
-        return doc;
+    tidy,
+    /**
+     * Close the threads with nothing in them (made by the server, no agent, no origin text and
+     * no entry routed to them): a tidy-up action, so the orchestrator can take it back
+     */
+    closeEmpty(orchestratorId, content = []) {
+      const doomed = emptyThreads(load(orchestratorId).threads, content);
+      if (!doomed.length) return [];
+      tidy(orchestratorId, 'close empty threads', (doc) => {
+        for (const t of doc.threads) if (doomed.some((d) => d.id === t.id)) t.closed = true;
       });
+      return doomed;
     },
     /**
      * Takes back the last tidy-up action: threads and overrides as they were, except what the user
@@ -789,6 +806,23 @@ export const routedEntries = (items, threads, overrides) => {
 const LEGACY_NAME_RE = /^Answer \d{1,2}:\d{2}$/;
 export const isAutoNamed = (thread) =>
   !thread.renamed && (thread.autoName === true || LEGACY_NAME_RE.test(thread.name.project));
+
+/**
+ * A thread with nothing in it: made by the server, no agent, no origin text, no entry routed to
+ * it and still open
+ */
+const isEmptyThread = (thread, content) =>
+  isAutoNamed(thread) &&
+  !thread.closed &&
+  !(thread.agents ?? []).length &&
+  !thread.origin?.text &&
+  !content.has(thread.id);
+
+/** The threads with nothing in them: the ones to close */
+export const emptyThreads = (threads, content = []) => {
+  const ids = content instanceof Set ? content : new Set(content);
+  return threads.filter((t) => isEmptyThread(t, ids));
+};
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
