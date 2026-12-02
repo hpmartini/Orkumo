@@ -222,6 +222,39 @@ describe('omp turn state from the session tail', () => {
     type: 'message',
     message: { role, content: [{ type: 'text', text: 'x' }], ...extra },
   });
+  /** The form omp's ask tool takes (omp 19.3.0), as the tool call holds it */
+  const askCall = {
+    type: 'toolCall',
+    id: 'toolu_01LSNyQg39UhVgNmrjL5z6D9',
+    name: 'ask',
+    arguments: {
+      i: 'Asking five questions',
+      html: `<form>
+  <fieldset>
+    <legend>Welche Farbe?</legend>
+    <label><input type="radio" name="farbe" value="Rot"> Rot</label>
+    <label><input type="radio" name="farbe" value="Blau"> Blau</label>
+  </fieldset>
+  <fieldset>
+    <legend>Wohin?</legend>
+    <label><input type="radio" name="ziel" value="Staging"> Staging</label>
+    <label><input type="radio" name="ziel" value="Prod"> Prod</label>
+  </fieldset>
+  <fieldset>
+    <legend>Welche Tools?</legend>
+    <label><input type="checkbox" name="tools" value="Git"> Git</label>
+    <label><input type="checkbox" name="tools" value="Bun"> Bun</label>
+    <label><input type="checkbox" name="tools" value="Node"> Node</label>
+  </fieldset>
+  <fieldset>
+    <legend>Wie lange?</legend>
+    <label><input type="radio" name="dauer" value="7 Tage"> 7 Tage</label>
+    <label><input type="radio" name="dauer" value="30 Tage"> 30 Tage</label>
+  </fieldset>
+  <label>Notiz? <input type="text" name="notiz" placeholder="optional"></label>
+</form>`,
+    },
+  };
   const custom = (customType) => ({ type: 'custom', customType, data: {} });
   const notice = (customType, attribution = 'agent') => ({
     type: 'custom_message',
@@ -332,7 +365,7 @@ describe('omp turn state from the session tail', () => {
     add(
       ASKING,
       [
-        message('assistant', { stopReason: 'toolUse' }),
+        message('assistant', { stopReason: 'toolUse', content: [askCall] }),
         { type: 'custom', customType: 'tool_execution_start', data: { toolName: 'ask' } },
       ],
       tenMinAgo
@@ -372,6 +405,8 @@ describe('omp turn state from the session tail', () => {
     expect(rows.find((r) => r.sessionId === ASKING)).toMatchObject({
       status: 'waiting',
       waitingFor: 'ask',
+      // the question the open form asks first
+      question: { text: 'Welche Farbe?', source: 'dialog' },
     });
     expect(rows.find((r) => r.sessionId === SUBAGENT)).toMatchObject({ status: 'idle' });
     expect(rows.find((r) => r.sessionId === PANE)).toMatchObject({

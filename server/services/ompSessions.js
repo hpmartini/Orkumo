@@ -12,6 +12,7 @@ import { execFile } from 'child_process';
 import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { askQuestion } from './ompAsk.js';
 
 export const OMP_SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Finished sessions older than this stay in `omp -r` only */
@@ -319,6 +320,49 @@ export async function readTurnState(file, size, mtimeMs, signalOf = turnSignal) 
 }
 
 /**
+ * The question the open ask of a session asks: the ask tool call holds the whole form as html, the
+ * tool result closes it. Null when the newest ask was answered already or there is none.
+ */
+async function readOpenAskQuestion(file, size) {
+  const answered = new Set();
+  let html = null;
+  const handle = await fsp.open(file, 'r');
+  try {
+    await scanLinesBackward(
+      handle,
+      size,
+      { chunk: TURN_SCAN_CHUNK, max: TURN_SCAN_MAX },
+      (line) => {
+        let record;
+        try {
+          record = JSON.parse(line);
+        } catch {
+          return true;
+        }
+        const message = record?.message;
+        if (record?.type !== 'message' || !message) return true;
+        if (message.role === 'toolResult') {
+          if (message.toolCallId) answered.add(message.toolCallId);
+          return true;
+        }
+        if (message.role !== 'assistant') return true;
+        for (const part of message.content ?? []) {
+          if (part?.type !== 'toolCall' || part.name !== 'ask') continue;
+          // the ask was answered when its result came after the call
+          if (answered.has(part.id)) return false;
+          html = part.arguments?.html ?? null;
+          return false;
+        }
+        return true;
+      }
+    );
+  } finally {
+    await handle.close();
+  }
+  return html ? askQuestion(html) : null;
+}
+
+/**
  * Whether a subagent of a session works: its transcript in the session's artifact folder ends in
  * an open turn and was written after the parent's last write (a subagent killed mid-turn leaves an
  * open tail behind, but the parent writes its outcome afterwards).
@@ -400,15 +444,17 @@ export async function listOmpSessions({
         !!pid &&
         (await readTurnState(file, stat.size, stat.mtimeMs).catch(() => null)) === 'asking';
       const working = pid && !asking ? await isWorking(file, stat, { now, pane }) : false;
+      // the open ask holds the question it asks
+      const ask = asking ? await readOpenAskQuestion(file, stat.size).catch(() => null) : null;
       rows.push(
-        toRow(head, { pid, updatedAt: stat.mtimeMs, paneId: pane?.paneId, working, asking })
+        toRow(head, { pid, updatedAt: stat.mtimeMs, paneId: pane?.paneId, working, asking, ask })
       );
     }
   }
   return rows.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_LISTED);
 }
 
-function toRow(head, { pid, updatedAt, paneId, working, asking = false }) {
+function toRow(head, { pid, updatedAt, paneId, working, asking = false, ask = null }) {
   const waiting = Boolean(pid && working === 'waiting');
   const busy = Boolean(pid && working) && !waiting;
   return {
@@ -426,6 +472,8 @@ function toRow(head, { pid, updatedAt, paneId, working, asking = false }) {
     status: pid ? (asking ? 'waiting' : busy ? 'busy' : 'idle') : null,
     state: pid ? null : 'done',
     waitingFor: asking ? 'ask' : null,
+    // the question the open ask asks: its first one, read from the form of the tool call
+    question: asking ? { text: ask || 'ask', source: 'dialog' } : null,
     detail: pid ? (paneId ? 'running in Orkumo' : `running in a terminal (PID ${pid})`) : null,
     pinned: false,
     order: null,
