@@ -10,7 +10,9 @@
  *   ~/.omp/agent/terminal-sessions/<tty>                which omp session a terminal runs
  *
  * Transcripts under ~/.claude/projects are not watched: nothing in the list comes from them that the
- * files above do not also change, and every running agent appends to them constantly.
+ * files above do not also change (a row's `question` is read from the tail of its transcript, but
+ * only changes when a turn ends or starts, which they report), and every running agent appends to
+ * them constantly.
  */
 import fs from 'fs';
 import path from 'path';

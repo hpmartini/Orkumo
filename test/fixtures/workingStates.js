@@ -107,4 +107,121 @@ export const WORKING_CASES = [
     turn: 'idle',
     expected: 'waiting',
   },
+  // 2026-12-01 (decision 3 of the threads/status redesign): a question at the end of the last answer counts as
+  // waiting for the user. The server reads it from the transcript tail (`question.source: 'prose'`, see QUESTION_CASES)
+  // and attaches it to an idle row; `working`, `failed` and `loop` never give way to it.
+  {
+    label: 'turn ended on a question to the user',
+    cli: 'working',
+    job: 'working',
+    status: 'idle',
+    tempo: 'idle',
+    inFlight: null,
+    question: { text: 'Soll ich den PR erstellen?', source: 'prose' },
+    expected: 'needs-input',
+  },
+  {
+    label: 'turn ended on a question, own subagents still running',
+    cli: 'working',
+    job: 'working',
+    status: 'busy',
+    tempo: 'active',
+    inFlight: { tasks: 2, queued: 0, kinds: ['local_agent'], drainableMonitors: 0 },
+    turn: 'idle',
+    question: { text: 'Soll ich den PR erstellen?', source: 'prose' },
+    expected: 'needs-input',
+  },
+  {
+    label: 'finished job whose last answer asks',
+    cli: 'done',
+    job: 'done',
+    status: 'idle',
+    tempo: 'idle',
+    inFlight: null,
+    question: { text: 'Soll ich den PR erstellen?', source: 'prose' },
+    expected: 'needs-input',
+  },
+];
+
+// Final assistant messages of a turn and the prose question the server reads from them: the text after the fenced
+// code, quotes, inline code and URLs are taken out has a last line that ends with "?". `question` is the sentence
+// the row shows, null when nothing asks.
+export const QUESTION_CASES = [
+  {
+    label: 'a real question at the end',
+    text: 'Die Migration ist fertig und alle Tests laufen.\n\nSoll ich den PR jetzt erstellen?',
+    question: 'Soll ich den PR jetzt erstellen?',
+  },
+  {
+    label: 'the question is the last sentence of a longer last line',
+    text: 'Alle Tests laufen. Soll ich den PR jetzt erstellen?',
+    question: 'Soll ich den PR jetzt erstellen?',
+  },
+  {
+    label: 'two questions in a row stay together',
+    text: 'Fertig.\n\nNehme ich Variante A? Oder soll ich beide bauen?',
+    question: 'Nehme ich Variante A? Oder soll ich beide bauen?',
+  },
+  {
+    label: 'English, the question in bold',
+    text: 'I removed the dead code.\n\n**Should I also drop the old config keys?**',
+    question: 'Should I also drop the old config keys?',
+  },
+  {
+    label: 'an abbreviation does not end the sentence',
+    text: 'Fertig. Läuft das z. B. auf Node 22 oder 24?',
+    question: 'Läuft das z. B. auf Node 22 oder 24?',
+  },
+  {
+    label: 'a question with its proposal in a code block',
+    text: 'Soll ich das so übernehmen?\n\n```sh\nnpm run build -- --watch\n```',
+    question: 'Soll ich das so übernehmen?',
+  },
+  {
+    label: 'a question, then a line of inline code',
+    text: 'Soll ich diesen Befehl ausführen?\n`npm run build`',
+    question: 'Soll ich diesen Befehl ausführen?',
+  },
+  {
+    label: 'a quote after the question',
+    text: 'Soll ich weitermachen?\n\n> Aus der Doku: Wie geht das?',
+    question: 'Soll ich weitermachen?',
+  },
+  {
+    label: '"?" only inside a fenced code block',
+    text: 'Der reguläre Ausdruck dafür:\n\n```js\nconst colour = /colou?r/;\nconst first = list.find((item) => item.ok)?.value ?? fallback?\n```',
+    question: null,
+  },
+  {
+    label: '"?" only inside a code block that never closes',
+    text: 'Der Aufruf sieht so aus:\n\n```js\nconst answer = ready ?',
+    question: null,
+  },
+  {
+    label: '"?" only inside a quote',
+    text: 'Die Doku sagt dazu:\n\n> Wie geht das?',
+    question: null,
+  },
+  {
+    label: 'a URL with a query string at the end',
+    text: 'Die Doku steht hier: https://docs.example.com/search?q=cache&page=2',
+    question: null,
+  },
+  {
+    label: 'a URL that ends in "?"',
+    text: 'Details dazu: https://docs.example.com/faq?',
+    question: null,
+  },
+  {
+    label: 'a rhetorical question in the middle, a statement at the end',
+    text: 'Warum scheitert der Build? Weil der Cache veraltet war.\n\nIch habe ihn geleert und den Build wiederholt.',
+    question: null,
+  },
+  {
+    label: 'a question followed by a statement: the last line decides',
+    text: 'Soll ich weitermachen?\n\nDanach prüfe ich noch die Doku.',
+    question: null,
+  },
+  { label: 'the plain end of a turn', text: 'Fertig. Alle 42 Tests laufen.', question: null },
+  { label: 'no text at all', text: '', question: null },
 ];

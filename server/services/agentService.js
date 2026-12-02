@@ -31,7 +31,9 @@ import {
   ompSessionsDir,
   OMP_SESSION_ID_RE,
   readTurnState,
+  readProseQuestion,
 } from './ompSessions.js';
+import { QUESTION_MAX_CHARS } from './proseQuestion.js';
 import { getAllPtySessions, ptyEvents, PTY_ACTIVE_MS } from './ptyService.js';
 import { settingsService } from './settingsService.js';
 import { paneIdOf } from '../../config/ptyEnv.js';
@@ -521,12 +523,38 @@ export function claudeTurnSignal(record) {
     : null;
 }
 
+/**
+ * What one Claude Code record says about the final answer of a turn (`readProseQuestion`): `null` for
+ * records that say nothing about it (bookkeeping, hooks, the stop hooks and duration that close a
+ * turn), `{ id, content }` for a record of the assistant message that ended the turn with `end_turn`
+ * (one message spans several records, they share its `id`), `false` for anything else (a prompt, a
+ * tool call or its result, an interrupt, an answer cut off): the turn has no final answer.
+ */
+function claudeFinalAnswer(record) {
+  if (!record || record.isSidechain) return null;
+  if (record.type === 'assistant') {
+    const message = record.message;
+    return message?.stop_reason === 'end_turn'
+      ? { id: message.id ?? null, content: message.content }
+      : false;
+  }
+  const signal = claudeTurnSignal(record);
+  return signal === null || (signal === 'idle' && record.type === 'system') ? null : false;
+}
+
 /** 'working' | 'idle' | null from the end of a Claude transcript (null: unknown or unreadable) */
 async function claudeTurn(file) {
   if (!file) return null;
   const stat = await fsp.stat(file).catch(() => null);
   if (!stat) return null;
   return readTurnState(file, stat.size, stat.mtimeMs, claudeTurnSignal).catch(() => null);
+}
+
+/** The question the final answer of a Claude transcript ends with; null when it asks none or is unreadable */
+async function claudeProseQuestion(file) {
+  const stat = file ? await fsp.stat(file).catch(() => null) : null;
+  if (!stat) return null;
+  return readProseQuestion(file, stat.size, stat.mtimeMs, claudeFinalAnswer).catch(() => null);
 }
 
 /**
@@ -554,13 +582,26 @@ function interactiveDisplayState(session, paneActive = false) {
     : 'interactive';
 }
 
+/** States a question in the last answer takes over from: the turn ended, nothing runs, fails or loops */
+const PROSE_TAKES_OVER = new Set(['idle', 'completed', 'waiting', 'interactive']);
+
+/** `state`, or needs-input when the row's last answer ended on a question (`question.source: 'prose'`) */
+const askedState = (session, state) =>
+  session?.question?.source === 'prose' && PROSE_TAKES_OVER.has(state) ? 'needs-input' : state;
+
 /**
- * Derive the display state used by the agent view from a session record.
+ * Derive the display state used by the agent view from a session record. A question the last answer
+ * ended on makes a row whose turn ended wait for the user; `working`, `failed`, `stopped` and `loop`
+ * keep their state.
  * @param {object} session
  * @param {string|null} [jobState] `state` from the job's state.json, when it differs from the CLI
  * @returns {'working'|'waiting'|'needs-input'|'idle'|'completed'|'failed'|'stopped'|'loop'|'interactive'}
  */
 export function deriveDisplayState(session, jobState = null) {
+  return askedState(session, sessionDisplayState(session, jobState));
+}
+
+function sessionDisplayState(session, jobState) {
   if (!session) return 'idle';
   if (session.kind === 'interactive') return interactiveDisplayState(session);
   // A Claude app session: the local process knows busy/idle, claude.ai whether it waits for an answer
@@ -865,6 +906,46 @@ async function transcriptTitle(cwd, sessionId) {
   return title;
 }
 
+/** Transcript of a Claude session by its working directory and id; null when either is unknown */
+const claudeTranscript = (cwd, sessionId) =>
+  cwd && sessionId ? path.join(PROJECTS_DIR, projectSlug(cwd), `${sessionId}.jsonl`) : null;
+
+/**
+ * What a row that waits asks: its job (`blocked`, `source: 'job'`) or an open dialog (`waitingFor`,
+ * `'dialog'`). `texts` are the candidates for the text, the first one with content wins; null when
+ * the row does not wait or none of them says anything.
+ */
+function waitingQuestion(session, texts) {
+  if (session.displayState !== 'needs-input') return null;
+  const text = texts
+    .map((candidate) =>
+      typeof candidate === 'string' ? candidate.replace(/\s+/g, ' ').trim() : ''
+    )
+    .find(Boolean);
+  if (!text) return null;
+  return {
+    text: text.length > QUESTION_MAX_CHARS ? `${text.slice(0, QUESTION_MAX_CHARS - 1)}…` : text,
+    source: session.kind === 'background' ? 'job' : 'dialog',
+  };
+}
+
+/**
+ * Sets `question` on a row listed by the CLI: what its job or dialog asks, else the question its last
+ * answer ended on, read from the transcript tail (cached, `readProseQuestion`). That question makes a
+ * row whose turn ended wait for the user (`askedState`).
+ * @param {object} session row, its display state already derived
+ * @param {{ texts?: unknown[], file?: string|null }} [options] `texts`: candidates for the text of
+ *   what the job or dialog asks; `file`: the session's transcript
+ */
+async function addQuestion(session, { texts = [], file = null } = {}) {
+  session.question = waitingQuestion(session, texts);
+  if (session.question || !PROSE_TAKES_OVER.has(session.displayState)) return;
+  const prose = await claudeProseQuestion(file);
+  if (!prose) return;
+  session.question = { text: prose, source: 'prose' };
+  session.displayState = askedState(session, session.displayState);
+}
+
 /**
  * A session started in the Claude app (iOS, Android, web) and running here via Remote Control:
  * claude.ai's title, origin and turn status instead of the CLI's `claude-<xx>` name. null for
@@ -898,6 +979,10 @@ async function toAppSession(entry) {
     },
   };
   session.displayState = deriveDisplayState(session);
+  await addQuestion(session, {
+    texts: [session.waitingFor, info?.statusDetail],
+    file: claudeTranscript(cwd, sessionId),
+  });
   return session;
 }
 
@@ -935,7 +1020,7 @@ export function withPane(session, panes) {
   return {
     ...session,
     paneId: pane?.paneId || null,
-    displayState: interactiveDisplayState(session, pane?.active),
+    displayState: askedState(session, interactiveDisplayState(session, pane?.active)),
   };
 }
 
@@ -986,8 +1071,9 @@ async function listClaudeSessions(options, panes) {
       if (entry.kind !== 'background' || !entry.id) {
         const appSession = await toAppSession(entry);
         if (appSession) return withPane(appSession, panes);
+        const transcript = claudeTranscript(entry.cwd, entry.sessionId);
         // A terminal started in an Orkumo pane: its row names the pane, so the pane finds its session
-        return withPane(
+        const row = withPane(
           {
             id: `interactive-${entry.pid || entry.sessionId || Math.random().toString(36).slice(2)}`,
             sessionId: entry.sessionId || null,
@@ -1001,12 +1087,7 @@ async function listClaudeSessions(options, panes) {
             state: null,
             waitingFor: entry.waitingFor || null,
             // busy also covers background tasks after the turn: the transcript tells
-            turn:
-              entry.status === 'busy' && entry.sessionId && entry.cwd
-                ? await claudeTurn(
-                    path.join(PROJECTS_DIR, projectSlug(entry.cwd), `${entry.sessionId}.jsonl`)
-                  )
-                : null,
+            turn: entry.status === 'busy' ? await claudeTurn(transcript) : null,
             detail: entry.status === 'busy' ? 'working in a terminal' : 'interactive session',
             pinned: false,
             order: null,
@@ -1015,6 +1096,8 @@ async function listClaudeSessions(options, panes) {
           },
           panes
         );
+        await addQuestion(row, { texts: [row.waitingFor], file: transcript });
+        return row;
       }
       const state = (await readJobState(entry.id)) || {};
       const order = await readOrder(entry.id);
@@ -1067,6 +1150,10 @@ async function listClaudeSessions(options, panes) {
       if (session.status === 'busy' || session.tempo === 'active')
         session.turn = await claudeTurn(session.transcriptPath);
       session.displayState = deriveDisplayState(session, state.state || null);
+      await addQuestion(session, {
+        texts: [state.needsAsk?.text, state.needs, session.waitingFor, session.detail],
+        file: session.transcriptPath || claudeTranscript(session.cwd, session.sessionId),
+      });
       return session;
     })
   );
@@ -1957,8 +2044,10 @@ let scheduler = null;
 let ompScheduler = null;
 let watches = null;
 
-function snapshotKey(session) {
-  return `${session.state}|${session.displayState}|${session.status}|${session.detail}|${session.name}|${session.pinned}|${session.order}|${session.links.length}|${session.waitingFor}`;
+/** What of a row changes the list a client sees: the watcher pushes the sessions when one key differs */
+export function snapshotKey(session) {
+  const { question, held } = session;
+  return `${session.state}|${session.displayState}|${session.status}|${session.detail}|${session.name}|${session.pinned}|${session.order}|${session.links.length}|${session.waitingFor}|${question?.source}|${question?.text}|${held?.length ?? 0}`;
 }
 
 async function refreshSessions() {
