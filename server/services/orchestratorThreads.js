@@ -66,7 +66,8 @@ export function taskThread(report, target) {
   };
 }
 
-const sameBinding = (a, b) =>
+/** Do both bindings name the same status task (an entry without a task binds to itself) */
+export const sameBinding = (a, b) =>
   !!a &&
   !!b &&
   a.project === b.project &&
@@ -437,8 +438,20 @@ export const tidyActions = {
 
 /** A sender id of a message header (often shortened) names this linked agent; as the UI routes */
 const MIN_ID = 8;
-const linksAgent = (linked, ids) =>
-  ids.some((id) => linked === id || (id.length >= MIN_ID && linked.startsWith(id)));
+/**
+ * The id of an agent without its harness prefix: `omp-<uuid>` and `<uuid>` name the same agent,
+ * so a lookup that compares one form against the other finds nothing
+ */
+const agentKey = (id) => String(id ?? '').replace(/^omp-/, '');
+
+/** Do both ids name the same agent (either form; the sender may be a shortened prefix)? */
+const sameAgent = (linked, sender) => {
+  const key = agentKey(sender);
+  const other = agentKey(linked);
+  return sender.length >= MIN_ID && (other === key || other.startsWith(key));
+};
+
+const linksAgent = (linked, ids) => ids.some((id) => sameAgent(linked, id));
 
 /** First line `orkumo send` puts before a message; the German form of older transcripts too */
 const SENDER_RE = /^\[(?:from agent|von Agent) (\S+)(?: "([^"]*)"| „([^“]*)“)? via orkumo send\]/;
@@ -625,9 +638,6 @@ export function createEntryScanner() {
 /** Routing key of a chat item key: without the history page prefixes `h<before>:` */
 export const entryKey = (key) => String(key ?? '').replace(/^(?:h\d+:)+/, '');
 
-const sameAgent = (linked, sender) =>
-  sender.length >= MIN_ID && (linked === sender || linked.startsWith(sender));
-
 /** Thread of one item by tag or linked agent, null for the main chat (agents-ui `threadOf`) */
 function threadOf(item, threads) {
   const byTag = (text) => {
@@ -649,6 +659,31 @@ function threadOf(item, threads) {
       t.agents.some((a) => sameAgent(a, sender))
   );
   return linked.length === 1 ? linked[0].id : null;
+}
+
+/**
+ * The tag line of the thread a sender's message belongs to: the one thread that links the sender
+ * (both id forms name the same agent). null when no thread links it, and null when several do —
+ * an ambiguous sender stays in the main chat, as the UI routes it nowhere.
+ */
+export function threadTagForSender(threads, senderId) {
+  if (!senderId) return null;
+  const hits = threads.filter(
+    (t) => !t.closed && (t.agents ?? []).some((a) => sameAgent(a, senderId))
+  );
+  return hits.length === 1 ? (hits[0].tag ?? null) : null;
+}
+
+/**
+ * The text with the thread's tag line: behind the sender header (the message stays the agent's
+ * message) or in front of it (a message the user typed)
+ */
+export function taggedText(text, tag) {
+  const body = String(text ?? '');
+  if (!tag) return body;
+  const sent = AGENT_MESSAGE_RE.exec(body);
+  if (!sent) return `${tag}\n${body}`;
+  return `${sent[0].trimEnd()}\n${tag}\n${body.slice(sent[0].length)}`;
 }
 
 /** A logged command is the marked one, with or without the plugin prefix (agents-ui `sameCommand`) */

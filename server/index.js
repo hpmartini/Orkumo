@@ -2282,6 +2282,23 @@ app.post(
   }
 );
 
+/**
+ * A peer message of an agent that works in a thread carries the thread's tag line: the chat
+ * routes it into that thread instead of the main chat (the UI reads the tag, not the sender)
+ */
+const tagPeerMessage = async (req, res, next) => {
+  const from = req.body.from;
+  if (!from) return next();
+  try {
+    const owner = await chatOrchestrator(req.params.paneId);
+    const tag = owner ? orchestratorThreads.threadTagForSender(ownerThreads(owner), from) : null;
+    if (tag) req.body.text = orchestratorThreads.taggedText(req.body.text, tag);
+  } catch (error) {
+    console.warn('[orchestrator] thread of a peer message:', error.message);
+  }
+  next();
+};
+
 /** Types a message into an agent pane's terminal and submits it (quick window follow-ups) */
 app.post(
   PANE_MESSAGE_PATH,
@@ -2289,6 +2306,7 @@ app.post(
   sameSiteOnly,
   validateParams(z.string().regex(/^[\w.:-]{1,200}$/)),
   validate(z.object({ text: typedTextSchema(100000), ...messageSenderSchema })),
+  tagPeerMessage,
   createPaneMessageHandler({
     queue: deliveryQueue,
     paneHasPty: paneHasAgentPty,
@@ -2794,7 +2812,11 @@ app.post(
       const outcome = await deliverToOrchestrator(
         req.params.id,
         state,
-        orchestratorReports.answerText(entry, option, req.body.text),
+        await taggedAnswer(
+          state,
+          entry,
+          orchestratorReports.answerText(entry, option, req.body.text)
+        ),
         8000
       );
       if (outcome.status) return res.status(outcome.status).json({ error: outcome.error });
@@ -2895,6 +2917,39 @@ async function chatOrchestrator(ref) {
     session,
     sessions,
   };
+}
+
+/**
+ * The orchestrator a report belongs to: the session that serves it and the threads it keeps
+ */
+async function reportOwner(state) {
+  const sessions = await orchestratorSessions();
+  const { orchestrators, orchestratorRoles } = settingsService.getAgentViewSettings();
+  const session = orchestratorReports.orchestratorSessionOf(
+    state.report.orchestrator.id,
+    state.report.orchestrator.agentId,
+    sessions,
+    { orchestrators, orchestratorRoles }
+  );
+  if (!session) return null;
+  return {
+    id: orchestrator.threadOwnerKey(session),
+    report: orchestrator.sessionRole(session, orchestratorRoles) ?? session.id,
+  };
+}
+
+/**
+ * The answer to a status entry, tagged with the thread of the entry's task (the thread the
+ * instruction for it opened): its tag line leads the answer, so the chat keeps it there
+ */
+async function taggedAnswer(state, entry, text) {
+  const owner = await reportOwner(state).catch(() => null);
+  const bound = orchestratorThreads.taskThread(state.report, { entry: entry.id });
+  if (!owner || !bound) return text;
+  const thread = ownerThreads(owner).find((t) =>
+    orchestratorThreads.sameBinding(t.binding, bound.binding)
+  );
+  return thread ? orchestratorThreads.threadText(thread, text) : text;
 }
 
 /**
