@@ -3033,26 +3033,18 @@ const threadKey = (owner, id) =>
 
 /**
  * The threads of an orchestrator that wait for an answer (its newest own message has none): the
- * count for the row of the orchestrator. Cached by the number of entries: the routing of the
- * chat runs only when it grew
+ * count for the row of the orchestrator, kept while the chat, the threads and the tidy-up layer
+ * stay as they are. A chat that could not be read keeps the row as it is
  */
-const unansweredCounts = new Map();
+const unansweredCount = orchestratorThreads.createUnansweredCounter();
 const orchestratorUnanswered = async (session, sessions) => {
   const owner = await chatOrchestrator(session.id, sessions).catch(() => null);
   if (!owner) return null;
   const threads = ownerThreads(owner);
   if (!threads.length) return 0;
-  const items = await ownEntries(owner).catch(() => []);
-  const cached = unansweredCounts.get(owner.id);
-  if (cached && cached.entries === items.length) return cached.count;
-  const entries = orchestratorThreads.routedEntries(
-    items,
-    threads,
-    threadStore.state(owner.id).overrides
-  );
-  const count = orchestratorThreads.unansweredThreads(entries, threads);
-  unansweredCounts.set(owner.id, { entries: items.length, count });
-  return count;
+  const items = await ownEntries(owner).catch(() => null);
+  if (!items) return null;
+  return unansweredCount(owner.id, items, threads, threadStore.state(owner.id).overrides);
 };
 agentService.setUnansweredThreads(orchestratorUnanswered);
 

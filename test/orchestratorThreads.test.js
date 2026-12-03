@@ -22,6 +22,7 @@ import {
   isAutoNamed,
   unansweredThreads,
   requestOfSend,
+  createUnansweredCounter,
 } from '../server/services/orchestratorThreads.js';
 import example from '../server/orchestrator/report.example.json';
 
@@ -968,5 +969,50 @@ describe('the request a first send puts into a thread', () => {
     expect(requestOfSend([thread(), thread({ id: 't2' })], '[Thread: Shop · Login]\nGo')).toBe(
       null
     );
+  });
+});
+
+describe('the count of unanswered threads follows its inputs', () => {
+  const thread = (id, extra = {}) => ({
+    id,
+    tag: `[Thread: Shop · ${id}]`,
+    agents: [],
+    createdAt: T0,
+    closed: false,
+    commands: [],
+    ...extra,
+  });
+  const ask = (id, key) => ({
+    kind: 'user',
+    key,
+    text: `[Thread: Shop · ${id}]\nPlease check`,
+    ts: T0 + 1,
+  });
+  const none = { entries: {}, merged: {} };
+
+  it('changes when a thread closes or opens, though the chat did not grow', () => {
+    const count = createUnansweredCounter();
+    const items = [ask('a', 'u1'), ask('b', 'u2')];
+    const [a, b] = [thread('a'), thread('b')];
+    expect(count('lead', items, [a, b], none)).toBe(2);
+    expect(count('lead', items, [a, { ...b, closed: true }], none)).toBe(1);
+    expect(count('lead', items, [a, b], none)).toBe(2);
+  });
+
+  it('changes when an entry moves or a thread merges, though the chat did not grow', () => {
+    const count = createUnansweredCounter();
+    const items = [ask('a', 'u1'), ask('b', 'u2')];
+    const threads = [thread('a'), thread('b')];
+    expect(count('lead', items, threads, none)).toBe(2);
+    expect(count('lead', items, threads, { entries: { u2: 'a' }, merged: {} })).toBe(1);
+    expect(count('lead', items, threads, { entries: {}, merged: { b: 'a' } })).toBe(1);
+  });
+
+  it('keeps the counts of two orchestrators apart', () => {
+    const count = createUnansweredCounter();
+    const items = [ask('a', 'u1')];
+    expect(count('one', items, [thread('a')], none)).toBe(1);
+    expect(count('two', items, [thread('a', { closed: true })], none)).toBe(0);
+    expect(count('one', items, [thread('a')], none)).toBe(1);
   });
 });

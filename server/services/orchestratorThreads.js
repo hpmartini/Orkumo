@@ -921,6 +921,29 @@ export function unansweredThreads(entries, threads) {
 }
 
 /**
+ * `unansweredThreads` per orchestrator, kept while its inputs stay the same: the chat (its length
+ * and newest entry), the threads (links, tags, open state, command marks) and the tidy-up layer.
+ * A close, a reopen, a move or a merge changes the count without a new entry, so the entry count
+ * alone would keep the old one
+ */
+export function createUnansweredCounter() {
+  const cache = new Map();
+  return (ownerId, items, threads, overrides) => {
+    const key = JSON.stringify([
+      items.length,
+      items.at(-1)?.key ?? null,
+      threads.map((t) => [t.id, t.tag, t.closed, t.agents, t.createdAt, t.commands]),
+      overrides,
+    ]);
+    const hit = cache.get(ownerId);
+    if (hit?.key === key) return hit.count;
+    const count = unansweredThreads(routedEntries(items, threads, overrides), threads);
+    cache.set(ownerId, { key, count });
+    return count;
+  };
+}
+
+/**
  * Name of a server-named thread, in this order: the agent it links (its project and name), its
  * status task, the first project `text` names, else the provisional `fallback`
  * @param {{ agentName: (id: string) => ({ project: string, task: string } | null),
