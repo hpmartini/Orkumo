@@ -186,19 +186,12 @@ describe('rename (AC-1)', () => {
 });
 
 describe('orkumo start opens a thread for the new agent (AC-5)', () => {
+  const PROMPT = `Fix the login form.\n\n${'Check every field and report back. '.repeat(10)}\nDone when green.`;
+
   it('from the orchestrator: a thread named after the agent, linked to it, created before it ran', async () => {
     const before = Date.now();
     const run = cli(
-      [
-        'start',
-        '--project',
-        shop,
-        '--harness',
-        'claude',
-        '--name',
-        'fix-login',
-        'Fix the login form',
-      ],
+      ['start', '--project', shop, '--harness', 'claude', '--name', 'fix-login', PROMPT],
       ORCH
     );
     expect(run.stderr).toBe('');
@@ -210,6 +203,8 @@ describe('orkumo start opens a thread for the new agent (AC-5)', () => {
       binding: null,
       closed: false,
     });
+    // the whole request, a long multi-line prompt included - not a flattened preview
+    expect(thread.origin).toMatchObject({ text: PROMPT, from: 'agent' });
     expect(thread.createdAt).toBeGreaterThanOrEqual(before);
     expect(thread.createdAt).toBeLessThanOrEqual(Date.now());
   });

@@ -76,6 +76,15 @@ export function replySource(text) {
   return DIALOG_KEY.test(typed) || typed.startsWith('!') ? 'answer' : 'ui';
 }
 
+/** Tells the host a message was accepted; what the host does with it never fails the request */
+async function accepted(onAccepted, req) {
+  try {
+    await onAccepted?.(req);
+  } catch (error) {
+    console.warn('[messages] after an accepted message:', error.message);
+  }
+}
+
 /**
  * The text a route submits: a peer message of an agent that works in a thread carries the tag line
  * of that thread (`tagPeerMessage`). Never a dialog answer - an explicit `source: 'answer'`, a
@@ -107,9 +116,17 @@ async function submittedText(req, tagPeerMessage) {
  *   peer message of an agent that works in a thread carries the tag line of that thread, so the
  *   chat routes it there. The tag goes in after the guard (which reads the original) and before
  *   the submit; a dialog answer is never tagged
+ * @param {(req: object) => Promise<void>} [deps.onAccepted] called once the message is delivered
+ *   or held (the thread of a chat records its first request there); never fails the request
  * @returns {(req: object, res: object) => Promise<void>}
  */
-export function createPaneMessageHandler({ queue, paneHasPty, guardEnding, tagPeerMessage }) {
+export function createPaneMessageHandler({
+  queue,
+  paneHasPty,
+  guardEnding,
+  tagPeerMessage,
+  onAccepted,
+}) {
   return async (req, res) => {
     if (guardEnding && (await guardEnding(req, res, { paneId: req.params.paneId }))) return;
     req.body.text = await submittedText(req, tagPeerMessage);
@@ -117,13 +134,12 @@ export function createPaneMessageHandler({ queue, paneHasPty, guardEnding, tagPe
     // message in the queue until its turn ends
     if (!paneHasPty(req.params.paneId))
       return res.status(404).json({ error: 'No agent runs in this pane' });
-    respondDelivery(
-      res,
-      await queue.submit({ via: 'pane', paneId: req.params.paneId }, req.body.text, {
-        source: req.body.source ?? 'ui',
-        from: req.body.from ?? null,
-      })
-    );
+    const result = await queue.submit({ via: 'pane', paneId: req.params.paneId }, req.body.text, {
+      source: req.body.source ?? 'ui',
+      from: req.body.from ?? null,
+    });
+    if (result.delivered || result.queued) await accepted(onAccepted, req);
+    respondDelivery(res, result);
   };
 }
 
@@ -144,6 +160,8 @@ export function createPaneMessageHandler({ queue, paneHasPty, guardEnding, tagPe
  *   refuses the request when it would end the agent (an `/exit` or a `!` shell line)
  * @param {(req: object) => Promise<string>} [deps.tagPeerMessage] as for the pane route: the
  *   queue and the resume path of `replySession` get the same tagged text
+ * @param {(req: object) => Promise<void>} [deps.onAccepted] as for the pane route; also after a
+ *   reply that `replySession` took
  * @param {(res: object, error: Error) => void} deps.sendError answers a failed request
  * @returns {(req: object, res: object) => Promise<void>}
  */
@@ -153,6 +171,7 @@ export function createReplyHandler({
   replySession,
   guardEnding,
   tagPeerMessage,
+  onAccepted,
   sendError,
 }) {
   return async (req, res) => {
@@ -162,16 +181,17 @@ export function createReplyHandler({
       const mode = req.body.mode || 'auto';
       const job = mode === 'resume' ? null : await liveJob(req.params.id);
       if (job) {
-        respondDelivery(
-          res,
-          await queue.submit({ via: 'reply', id: req.params.id }, req.body.text, {
-            source: req.body.source ?? replySource(req.body.text),
-            from: req.body.from ?? null,
-          })
-        );
+        const result = await queue.submit({ via: 'reply', id: req.params.id }, req.body.text, {
+          source: req.body.source ?? replySource(req.body.text),
+          from: req.body.from ?? null,
+        });
+        if (result.delivered || result.queued) await accepted(onAccepted, req);
+        respondDelivery(res, result);
         return;
       }
-      res.json(await replySession(req.params.id, req.body.text, { mode }));
+      const result = await replySession(req.params.id, req.body.text, { mode });
+      await accepted(onAccepted, req);
+      res.json(result);
     } catch (error) {
       sendError(res, error);
     }

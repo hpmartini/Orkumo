@@ -9,6 +9,7 @@ import { WebSocketServer } from 'ws';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import os from 'os';
+import crypto from 'crypto';
 // Static files: Nginx in the frontend container (Docker); webApp below for direct browser access.
 import {
   getConfig,
@@ -1734,6 +1735,8 @@ app.post('/api/agents/dispatch', agentLimiter, validate(agentDispatchSchema), as
       cwd: opts.cwd,
       name: result.name || opts.name || result.id,
       now,
+      prompt: opts.prompt,
+      topicKey: opts.name || opts.prompt,
     });
     res.status(201).json(result);
   } catch (error) {
@@ -2224,6 +2227,21 @@ const tagPeerMessage = async (req) => {
   }
 };
 
+/**
+ * The first message typed into a thread without a request (its tag leads the text) is the request
+ * that opened it: kept as the thread's origin. Peer messages and dialog answers are not
+ */
+const recordThreadRequest = async (req) => {
+  if (req.body.from || req.body.source === 'answer') return;
+  const owner = await chatOrchestrator(req.params.paneId ?? req.params.id);
+  if (!owner) return;
+  const found = orchestratorThreads.requestOfSend(ownerThreads(owner), req.body.text);
+  if (!found) return;
+  threadStore.update(threadKey(owner, found.thread.id), found.thread.id, {
+    origin: { text: found.text, at: Date.now(), agentId: null, from: 'user' },
+  });
+};
+
 app.post(
   AGENT_REPLY_PATH,
   agentLimiter,
@@ -2237,6 +2255,7 @@ app.post(
     guardEnding: async (req, res, { ref }) =>
       orchestrator.endsOrRunsShell(req.body.text) && (await refuseEnding(req, res, { ref })),
     tagPeerMessage,
+    onAccepted: recordThreadRequest,
     sendError: sendAgentError,
   })
 );
@@ -2318,6 +2337,7 @@ app.post(
     guardEnding: async (req, res, { paneId }) =>
       orchestrator.endsOrRunsShell(req.body.text) && (await refuseEnding(req, res, { paneId })),
     tagPeerMessage,
+    onAccepted: recordThreadRequest,
   })
 );
 
@@ -3081,11 +3101,19 @@ const agentOrigin = (agents, sessions, at) => {
 };
 
 /**
+ * The topic of a start: a stable id for what the agent was started for - the project and the
+ * name the caller gave it, else the whole prompt. A restart repeats it, whatever the agent is
+ * called later; the display name of the thread is never compared
+ */
+const startTopic = (cwd, key) =>
+  key ? crypto.createHash('sha1').update(`${cwd}\n${key}`).digest('hex') : undefined;
+
+/**
  * `orkumo start` from an orchestrator chat: a thread for the new agent, named after it and its
  * project, opened at `now` (taken before the start, so before the agent can answer). Never fails
  * the start: the agent runs already
  */
-async function openAgentThread(sender, { agents, cwd, name, now }) {
+async function openAgentThread(sender, { agents, cwd, name, now, prompt, topicKey }) {
   if (!sender) return;
   try {
     const owner = await chatOrchestrator(sender);
@@ -3098,7 +3126,11 @@ async function openAgentThread(sender, { agents, cwd, name, now }) {
           agents,
           name: { project, task: name },
           now,
-          origin: agentOrigin(agents, owner.sessions, now),
+          // what the start asked for, in full: the row's own prompt is a flattened preview
+          origin: prompt
+            ? { text: prompt, at: now, agentId: agents[0], from: 'agent' }
+            : agentOrigin(agents, owner.sessions, now),
+          topic: startTopic(cwd, topicKey),
         },
       ],
       { start: true }
@@ -3669,6 +3701,8 @@ app.post(
         // omp names its session itself, later: the task line of the prompt until then
         name: orchestratorThreads.cleanName(req.body.prompt.split('\n')[0], 40),
         now,
+        prompt: req.body.prompt,
+        topicKey: req.body.prompt,
       });
       res.status(201).json(started);
     } catch (error) {

@@ -61,6 +61,7 @@ describe('agent message routes over a real delivery queue', () => {
   let paneRunning;
   let refuse;
   let queue;
+  let accepted;
   let replySession;
   let server;
   let base;
@@ -69,6 +70,7 @@ describe('agent message routes over a real delivery queue', () => {
     probeState = IDLE;
     row = JOB;
     typed = [];
+    accepted = [];
     failure = null;
     paneRunning = true;
     refuse = false;
@@ -102,6 +104,7 @@ describe('agent message routes over a real delivery queue', () => {
         replySession,
         guardEnding,
         tagPeerMessage,
+        onAccepted: async (req) => accepted.push(req.body.text),
         sendError: (res, error) => res.status(error.status || 500).json({ error: error.message }),
       })
     );
@@ -113,6 +116,7 @@ describe('agent message routes over a real delivery queue', () => {
         paneHasPty: () => paneRunning,
         guardEnding,
         tagPeerMessage,
+        onAccepted: async (req) => accepted.push(req.body.text),
       })
     );
     server = app.listen(0, '127.0.0.1');
@@ -312,6 +316,24 @@ describe('agent message routes over a real delivery queue', () => {
       await new Promise((resolve) => local.close(resolve));
       expect(res.status).toBe(403);
       expect(seen).toBe('/exit');
+    });
+  });
+
+  describe('an accepted send is reported once (R1)', () => {
+    it('after a delivery, a held message and a resumed reply, not after a failure', async () => {
+      await message({ text: 'one' });
+      probeState = WORKING;
+      await message({ text: 'two' });
+      expect(accepted).toEqual(['one', 'two']);
+      row = null;
+      await reply({ text: 'three' });
+      expect(accepted).toEqual(['one', 'two', 'three']);
+      failure = 'pty write failed';
+      probeState = IDLE;
+      await message({ text: 'four' }, 'p2');
+      paneRunning = false;
+      await message({ text: 'five' }, 'p3');
+      expect(accepted).toEqual(['one', 'two', 'three']);
     });
   });
 

@@ -192,7 +192,7 @@ export function createThreadStore(dir) {
 
   const newThread = (
     threads,
-    { name, binding, parentKey, agents, now, readAt, autoName, origin }
+    { name, binding, parentKey, agents, now, readAt, autoName, origin, topic }
   ) => {
     const clean = { project: cleanName(name.project), task: cleanName(name.task) || 'Thread' };
     const taken = new Set(threads.flatMap((t) => [t.tag, tagOf(t.name)]));
@@ -211,6 +211,7 @@ export function createThreadStore(dir) {
       closed: false,
       commands: [],
       origin: origin ?? null,
+      ...(topic ? { topic } : {}),
       ...(autoName ? { autoName: true } : {}),
     };
   };
@@ -351,7 +352,7 @@ export function createThreadStore(dir) {
      * One unbound thread per agent no thread links yet (closed ones count): what `orkumo start`
      * and the transcript backfill open. `start`: only an unbound thread counts, and bound threads
      * a poll linked the new agent to meanwhile let go of it (its own thread wins)
-     * @param {{ agents: string[], name: { project: string, task: string }, now: number, readAt?: number }[]} wanted
+     * @param {{ agents: string[], name: { project: string, task: string }, now: number, readAt?: number, origin?: object, topic?: string }[]} wanted
      */
     addAgentThreads(orchestratorId, wanted, { start = false } = {}) {
       return change(orchestratorId, (doc) => {
@@ -362,10 +363,16 @@ export function createThreadStore(dir) {
           );
           if (linking.some((t) => !start || !t.binding)) continue;
           // a successor continues the topic: it joins the thread of that topic (a restart, a
-          // handoff) instead of opening a second one
-          const topic = start && doc.threads.find((t) => !t.closed && sameTopic(t.name, init.name));
+          // handoff) instead of opening a second one. The topic is the id the start carried, never
+          // the display name: that one changes when the agent titles itself
+          const topic =
+            start && init.topic && doc.threads.find((t) => !t.closed && t.topic === init.topic);
           if (topic) {
+            for (const t of linking) {
+              if (t !== topic) t.agents = t.agents.filter((a) => !linksAgent(a, init.agents));
+            }
             topic.agents = [...new Set([...topic.agents, ...init.agents])];
+            if (!topic.origin && init.origin) topic.origin = init.origin;
             continue;
           }
           for (const t of linking) t.agents = t.agents.filter((a) => !linksAgent(a, init.agents));
@@ -374,6 +381,7 @@ export function createThreadStore(dir) {
             binding: null,
             parentKey: null,
             origin: init.origin ?? null,
+            topic: init.topic,
             readAt: init.readAt ?? init.now,
             // follows the agent's name: an omp session is named after its prompt until it titles itself
             autoName: true,
@@ -489,12 +497,6 @@ const sameAgent = (linked, sender) => {
 };
 
 const linksAgent = (linked, ids) => ids.some((id) => sameAgent(linked, id));
-
-/** The same topic: the same project and the same name (case and spaces do not matter) */
-const sameTopic = (a, b) => {
-  const norm = (text) => cleanName(text ?? '').toLowerCase();
-  return !!a && !!b && norm(a.project) === norm(b.project) && norm(a.task) === norm(b.task);
-};
 
 /** First line `orkumo send` puts before a message; the German form of older transcripts too */
 const SENDER_RE = /^\[(?:from agent|von Agent) (\S+)(?: "([^"]*)"| „([^“]*)“)? via orkumo send\]/;
@@ -739,6 +741,18 @@ export function taggedText(text, tag) {
   const sent = AGENT_MESSAGE_RE.exec(body);
   if (!sent) return `${tag}\n${body}`;
   return `${sent[0].trimEnd()}\n${tag}\n${body.slice(sent[0].length)}`;
+}
+
+/**
+ * The request a message the owner typed makes of a thread: the one thread whose tag leads the
+ * text, when that thread has no request yet, and the text behind the tag. null otherwise
+ */
+export function requestOfSend(threads, text) {
+  const body = String(text ?? '').trimStart();
+  const hits = threads.filter((t) => t.tag && body.startsWith(t.tag));
+  if (hits.length !== 1 || hits[0].origin) return null;
+  const request = body.slice(hits[0].tag.length).trim();
+  return request ? { thread: hits[0], text: request } : null;
 }
 
 /** A logged command is the marked one, with or without the plugin prefix (agents-ui `sameCommand`) */

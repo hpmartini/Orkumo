@@ -21,6 +21,7 @@ import {
   threadName,
   isAutoNamed,
   unansweredThreads,
+  requestOfSend,
 } from '../server/services/orchestratorThreads.js';
 import example from '../server/orchestrator/report.example.json';
 
@@ -795,18 +796,36 @@ describe('the origin of a thread', () => {
 });
 
 describe('a successor of an agent in a thread', () => {
-  it('joins the thread of its topic instead of opening a second one', () => {
+  const first = (s) =>
+    s.addAgentThreads(
+      'lead',
+      [
+        {
+          agents: ['job1'],
+          name: { project: 'Shop', task: 'Fix the login form and' },
+          topic: 'topic-login',
+          now: T0,
+        },
+      ],
+      { start: true }
+    );
+
+  it('joins the thread of its topic although the thread was renamed since', () => {
     const s = createThreadStore(tmp());
-    s.create('lead', {
-      name: { project: 'Shop', task: 'Fix the login' },
-      agents: ['job1'],
-      now: T0,
-      autoName: true,
-    });
+    const [thread] = first(s);
+    // polling titles the thread after the agent
+    s.autoRename('lead', new Map([[thread.id, { project: 'Shop', task: 'Login form repair' }]]));
     expect(
       s.addAgentThreads(
         'lead',
-        [{ agents: ['job2'], name: { project: 'Shop', task: 'fix the login' }, now: T0 }],
+        [
+          {
+            agents: ['job2'],
+            name: { project: 'Shop', task: 'Fix the login form and' },
+            topic: 'topic-login',
+            now: T0,
+          },
+        ],
         { start: true }
       )
     ).toEqual([]);
@@ -814,22 +833,49 @@ describe('a successor of an agent in a thread', () => {
     expect(s.list('lead')[0].agents).toEqual(['job1', 'job2']);
   });
 
-  it('opens a thread of its own for another topic', () => {
+  it('opens a thread of its own for another topic that shares the display name', () => {
     const s = createThreadStore(tmp());
-    s.create('lead', {
-      name: { project: 'Shop', task: 'Fix the login' },
-      agents: ['job1'],
-      now: T0,
-      autoName: true,
-    });
+    first(s);
     expect(
       s.addAgentThreads(
         'lead',
-        [{ agents: ['job2'], name: { project: 'Shop', task: 'Fix the cart' }, now: T0 }],
+        [
+          {
+            agents: ['job2'],
+            name: { project: 'Shop', task: 'Fix the login form and' },
+            topic: 'topic-cart',
+            now: T0,
+          },
+        ],
         { start: true }
       )
     ).toHaveLength(1);
     expect(s.list('lead')).toHaveLength(2);
+  });
+
+  it('lets go of a bound thread a poll linked the successor to', () => {
+    const s = createThreadStore(tmp());
+    first(s);
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Status task' },
+      binding: { project: 'shop', task: 'login' },
+      agents: ['job2'],
+      now: T0,
+    });
+    s.addAgentThreads(
+      'lead',
+      [
+        {
+          agents: ['job2'],
+          name: { project: 'Shop', task: 'x' },
+          topic: 'topic-login',
+          now: T0,
+        },
+      ],
+      { start: true }
+    );
+    const holders = s.list('lead').filter((t) => t.agents.includes('job2'));
+    expect(holders.map((t) => t.topic)).toEqual(['topic-login']);
   });
 });
 
@@ -889,5 +935,38 @@ describe('undo of a tidy-up action', () => {
       closed: false,
       commands: [{ at: 42, command: '/status-report' }],
     });
+  });
+});
+
+describe('the request a first send puts into a thread', () => {
+  const thread = (extra = {}) => ({
+    id: 't1',
+    tag: '[Thread: Shop · Login]',
+    agents: [],
+    closed: false,
+    origin: null,
+    ...extra,
+  });
+
+  it('is the text behind the tag line, whole and multi-line', () => {
+    const text = '[Thread: Shop · Login]\nFix the login.\n\nAlso the logout.';
+    expect(requestOfSend([thread()], text)).toEqual({
+      thread: expect.objectContaining({ id: 't1' }),
+      text: 'Fix the login.\n\nAlso the logout.',
+    });
+  });
+
+  it('is nothing for a thread that has its request already, an untagged text or a bare tag', () => {
+    expect(requestOfSend([thread({ origin: { text: 'x' } })], '[Thread: Shop · Login]\nMore')).toBe(
+      null
+    );
+    expect(requestOfSend([thread()], 'Fix the login.')).toBe(null);
+    expect(requestOfSend([thread()], '[Thread: Shop · Login]')).toBe(null);
+  });
+
+  it('is nothing when two threads wear the tag', () => {
+    expect(requestOfSend([thread(), thread({ id: 't2' })], '[Thread: Shop · Login]\nGo')).toBe(
+      null
+    );
   });
 });
