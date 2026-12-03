@@ -26,7 +26,7 @@
  */
 import fsp from 'fs/promises';
 import { paneIdOf } from '../../config/ptyEnv.js';
-import { IDLE_STOPS } from './ompSessions.js';
+import { IDLE_STOPS, readTurnState } from './ompSessions.js';
 import { isTurnActive } from './agentService.js';
 import { TRANSCRIPT_READERS } from './chatTranscripts.js';
 
@@ -440,20 +440,35 @@ export function createDeliveryProbe({
     return state.base + state.count;
   };
 
-  const turnsOf = async (target, row, harness) => {
+  const transcriptOf = async (row, harness) => {
     const sessionId = sessionIdOf(row);
     if (!sessionId) return null;
-    let file = null;
     try {
-      file = await locate(harness, sessionId, {
+      return await locate(harness, sessionId, {
         cwd: row?.cwd ?? null,
         jobId: row?.kind === 'background' ? row.id : null,
       });
     } catch {
-      file = null;
+      return null;
     }
+  };
+
+  const turnsOf = async (target, row, harness, file) => {
     if (!file) return null;
-    return countTurns(stateKey(target), harness, file, sessionId);
+    return countTurns(stateKey(target), harness, file, sessionIdOf(row));
+  };
+
+  /**
+   * Does the transcript of a running omp session end in an open ask form? The rows lag the file
+   * by a listing (the cache, the watcher): a message typed in that moment would land in the form
+   * and corrupt its answer. The turn state of the file is cached per size and mtime, so asking
+   * every round is cheap.
+   */
+  const askOpenIn = async (row, harness, file) => {
+    if (harness !== 'omp' || !row?.pid || !file) return false;
+    const stat = await fsp.stat(file).catch(() => null);
+    if (!stat) return false;
+    return (await readTurnState(file, stat.size, stat.mtimeMs).catch(() => null)) === 'asking';
   };
 
   /**
@@ -485,6 +500,7 @@ export function createDeliveryProbe({
       throw new Error(`the ${half} rows are missing: the state of the target cannot be read`);
     }
 
+    const file = known ? await transcriptOf(row, harness) : null;
     return {
       running: runningOf(target, row, ptys),
       // a pane without a row (pi, an unknown harness, a row not listed yet) counts as busy while
@@ -494,8 +510,8 @@ export function createDeliveryProbe({
           ? true
           : !!(pty?.outputAt && now() - pty.outputAt < PTY_QUIET_MS)
         : busyOf(row, harness),
-      dialog: known ? dialogOf(row) : false,
-      turns: known ? await turnsOf(target, row, harness) : null,
+      dialog: known ? dialogOf(row) || (await askOpenIn(row, harness, file)) : false,
+      turns: known ? await turnsOf(target, row, harness, file) : null,
     };
   };
 

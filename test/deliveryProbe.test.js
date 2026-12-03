@@ -8,7 +8,7 @@ vi.mock('node-pty', () => ({ spawn: vi.fn() }));
 
 const { createDeliveryProbe, createRowLister } =
   await import('../server/services/deliveryProbe.js');
-const { IDLE_STOPS } = await import('../server/services/ompSessions.js');
+const { IDLE_STOPS, listOmpSessions } = await import('../server/services/ompSessions.js');
 const { isTurnActive } = await import('../server/services/agentService.js');
 
 const NOW = 1_700_000_000_000;
@@ -801,5 +801,72 @@ describe('the rows of the delivery probe (N3)', () => {
     // the pump asks every second: the failure is reported once per streak
     await lister();
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('deliveryProbe - an omp pane with an open ask form', () => {
+  const ID = '01a1d000-bafe-7128-b415-8612c599aa56';
+  const ompRecord = (type, extra = {}) => ({ type, ...extra });
+  const askTranscript = () => {
+    fs.mkdirSync(path.join(root, '-w'), { recursive: true });
+    return transcript(`-w/2026-11-09T13-53-05-245Z_${ID}.jsonl`, [
+      ompRecord('title', { v: 1, title: 'form' }),
+      ompRecord('session', {
+        version: 3,
+        id: ID,
+        timestamp: '2026-11-09T13:53:05.245Z',
+        cwd: '/w',
+      }),
+      { type: 'message', message: { role: 'user', content: 'ask me' } },
+      {
+        type: 'message',
+        message: {
+          role: 'assistant',
+          stopReason: 'toolUse',
+          content: [
+            { type: 'toolCall', name: 'ask', arguments: { questions: [{ question: 'Colour?' }] } },
+          ],
+        },
+      },
+      { type: 'custom', customType: 'tool_execution_start', data: { toolName: 'ask' } },
+    ]);
+  };
+
+  it('the row ompSessions lists for the open ask is a dialog for the probe', async () => {
+    const file = askTranscript();
+    const [row] = await listOmpSessions({
+      sessionsDir: root,
+      now: Date.now(),
+      running: new Map([[file, 4711]]),
+      panes: new Map([[4711, { paneId: 'p1', active: false }]]),
+    });
+    expect(row).toMatchObject({ status: 'waiting', question: { source: 'dialog' } });
+    const { probe } = setup({ rows: [row], ptys: [pty('p1')], locate: () => file });
+    expect(await probe(PANE)).toMatchObject({ running: true, dialog: true });
+  });
+
+  it('a listing that is a moment old does not hide the form: the transcript says it is open', async () => {
+    const file = askTranscript();
+    // the row was listed before the ask opened: idle
+    const { probe } = setup({
+      rows: [ompRow({ sessionId: ID, status: 'idle', displayState: 'idle' })],
+      ptys: [pty('p1')],
+      locate: () => file,
+    });
+    expect(await probe(PANE)).toMatchObject({ dialog: true });
+  });
+
+  it('the form is closed once the answer is written', async () => {
+    const file = askTranscript();
+    append(file, [
+      { type: 'message', message: { role: 'toolResult', content: 'Colour: blue' } },
+      ompAssistant('stop'),
+    ]);
+    const { probe } = setup({
+      rows: [ompRow({ sessionId: ID, status: 'idle', displayState: 'idle' })],
+      ptys: [pty('p1')],
+      locate: () => file,
+    });
+    expect(await probe(PANE)).toMatchObject({ dialog: false });
   });
 });
