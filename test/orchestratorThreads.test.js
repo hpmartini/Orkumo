@@ -636,6 +636,36 @@ describe('entries without visible text', () => {
   });
 });
 
+describe('R2-7: which tags the entries strip', () => {
+  const t1 = {
+    id: 't1',
+    tag: '[Thread: Shop · Login]',
+    agents: [],
+    closed: false,
+    createdAt: 0,
+    commands: [],
+  };
+  const answer = (key, text) => ({ kind: 'answer', key, text, first: text.trimStart(), ts: 1 });
+  const served = (text, threads = [t1]) =>
+    routedEntries([answer('m1', text)], threads, {}).map((e) => e.key);
+
+  it('an answer that is only a tag no thread has is text, as the UI shows it', () => {
+    expect(served('[Thread: Elsewhere · Topic]')).toEqual(['m1']);
+    expect(served('[Thread: Elsewhere · Topic]\nDone.')).toEqual(['m1']);
+  });
+
+  it('an answer that is only the tag of a thread (closed ones too) has no entry', () => {
+    expect(served('[Thread: Shop · Login]')).toEqual([]);
+    expect(served('[Thread: Shop · Login]\n[Thread: Shop · Login]\n')).toEqual([]);
+    expect(served('[Thread: Shop · Login]', [{ ...t1, closed: true }])).toEqual([]);
+  });
+
+  it('a tag inside a code fence is text; a tag line between text lines is not', () => {
+    expect(served('```\n[Thread: Shop · Login]\n```')).toEqual(['m1']);
+    expect(served('[Thread: Shop · Login]\nDone.\n[Thread: Shop · Login]')).toEqual(['m1']);
+  });
+});
+
 describe('the threads without an answer', () => {
   const entries = [
     { key: 'u1', kind: 'user', text: 'do it', ts: 1, thread: 't1' },

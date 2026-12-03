@@ -822,23 +822,52 @@ export function routeEntries(items, threads, overrides) {
   });
 }
 
+const FENCE_RE = /^\s*(`{3,}|~{3,})/;
+
 /**
- * Does an answer show something to read? The tag line that routes it is no text: the UI strips it
- * and hides a bubble with nothing left. The marker stays in the item (it still routes the answers
- * that follow); only the count and the entries leave such an answer out
+ * The text the UI shows of a message (agents-ui `stripTag`): without the tags of `tags` (every
+ * thread of the chat, closed and merged ones too) as a leading one and as lines that are only
+ * one, and nothing inside a code fence. Text that looks like a tag but names no thread stays
  */
-const hasVisibleText = (text) =>
-  !!String(text ?? '')
-    .replace(/^(?:\s*\[Thread: [^\]\n]*\])+/, '')
-    .trim();
+export function stripTags(text, tags) {
+  if (!tags.size) return text;
+  const start = text.trimStart();
+  const lead = [...tags].find((tag) => start.startsWith(tag));
+  const body = lead ? start.slice(lead.length).replace(/^[ \t]*\n?/, '') : text;
+  let fence = null;
+  const kept = [];
+  for (const line of body.split('\n')) {
+    const mark = FENCE_RE.exec(line)?.[1];
+    if (mark && !fence) fence = mark;
+    else if (
+      mark &&
+      fence &&
+      mark[0] === fence[0] &&
+      mark.length >= fence.length &&
+      !line.trim().slice(mark.length)
+    )
+      fence = null;
+    else if (!fence && tags.has(line.trim())) continue;
+    kept.push(line);
+  }
+  return kept.join('\n');
+}
+
+/**
+ * Does an answer show something to read? The tag line of a known thread that routes it is no
+ * text: the UI strips it and hides a bubble with nothing left. The marker stays in the item (it
+ * still routes the answers that follow); only the count and the entries leave such an answer out
+ */
+const hasVisibleText = (text, tags) => !!stripTags(String(text ?? ''), tags).trim();
 
 /** Entries (user messages and answers) with their thread: what the tidy-up CLI reads */
 export const routedEntries = (items, threads, overrides) => {
   const routed = routeEntries(items, threads, overrides);
+  const tags = new Set(threads.map((t) => t.tag).filter(Boolean));
   return items.flatMap((item, i) => {
     if (item.kind !== 'user' && item.kind !== 'answer') return [];
     // an answer without visible text is no answer (an empty bubble)
-    if (item.kind === 'answer' && !hasVisibleText(item.text)) return [];
+    if (item.kind === 'answer' && !hasVisibleText(item.text, tags)) return [];
     return [
       {
         key: item.key,
