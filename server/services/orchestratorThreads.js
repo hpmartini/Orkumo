@@ -860,18 +860,21 @@ const LEGACY_NAME_RE = /^Answer \d{1,2}:\d{2}$/;
 export const isAutoNamed = (thread) =>
   !thread.renamed && (thread.autoName === true || LEGACY_NAME_RE.test(thread.name.project));
 
-/** How long a thread that is new or opened again may wait for its first message */
+/** How long a thread new to the chat may wait for its first message */
 export const DRAFT_GRACE_MS = 60 * 60 * 1000;
 
 /**
  * A thread with nothing in it: made by the server, no agent, no origin text, no entry routed to
- * it, opened on no answer and still open. A draft (the composer made it and waits for the first
- * send) and a thread the owner opened again are not abandoned yet: they get `DRAFT_GRACE_MS`
+ * it, opened on no answer and still open. Never one the user made (the create endpoint: it waits
+ * in the tab strip until used) or opened again (`reopenedAt`): those are the owner's to close. A
+ * thread new to the chat is not abandoned yet either: it gets `DRAFT_GRACE_MS`
  */
 const isEmptyThread = (thread, content, now) =>
   isAutoNamed(thread) &&
   !thread.closed &&
-  now - Math.max(thread.createdAt ?? 0, thread.reopenedAt ?? 0) >= DRAFT_GRACE_MS &&
+  thread.createdBy !== 'user' &&
+  !thread.reopenedAt &&
+  now - (thread.createdAt ?? 0) >= DRAFT_GRACE_MS &&
   !thread.parentKey &&
   !(thread.agents ?? []).length &&
   !thread.origin?.text &&

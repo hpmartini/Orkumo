@@ -23,6 +23,7 @@ import {
   unansweredThreads,
   requestOfSend,
   createUnansweredCounter,
+  DRAFT_GRACE_MS,
 } from '../server/services/orchestratorThreads.js';
 import example from '../server/orchestrator/report.example.json';
 
@@ -910,6 +911,28 @@ describe('threads with nothing in them', () => {
     const withEntry = empty(s);
     s.closeEmpty('lead', [withEntry.id]);
     expect(s.list('lead').map((t) => t.closed)).toEqual([false, false]);
+  });
+
+  it('R2-6: a draft the user created stays open however long it waits', () => {
+    const s = store();
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Draft' },
+      now: T0,
+      autoName: true,
+      createdBy: 'user',
+    });
+    s.closeEmpty('lead', [], T0 + 2 * DRAFT_GRACE_MS);
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
+  });
+
+  it('R2-6: a thread the owner opened again stays open after the grace period', () => {
+    const s = store();
+    const made = empty(s);
+    s.closeEmpty('lead', [], T0 + 2 * DRAFT_GRACE_MS);
+    expect(s.list('lead').map((t) => t.closed)).toEqual([true]);
+    s.update('lead', made.id, { closed: false, now: T0 + 3 * DRAFT_GRACE_MS });
+    s.closeEmpty('lead', [], T0 + 5 * DRAFT_GRACE_MS);
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
   });
 
   it('shows the thread in the closed list', () => {
