@@ -311,8 +311,8 @@ describe('omp turn state from the session tail', () => {
       ],
       mtime
     );
-  const ids = Array.from({ length: 8 }, (_, i) => `01a1d0${i}0-bafe-7128-b415-8612c599aa56`);
-  const [TOOL, AFTER_STOP, EXITED, SUBAGENT, STALE_SUB, PANE, HUGE, ASKING] = ids;
+  const ids = Array.from({ length: 9 }, (_, i) => `01a1d0${i}0-bafe-7128-b415-8612c599aa56`);
+  const [TOOL, AFTER_STOP, EXITED, SUBAGENT, STALE_SUB, PANE, HUGE, ASKING, PANE_UNKNOWN] = ids;
   const running = new Map();
 
   beforeAll(() => {
@@ -352,7 +352,10 @@ describe('omp turn state from the session tail', () => {
       [message('user')],
       tenMinAgo
     );
+    // the turn ended while the pane still prints (the TUI redraws): the transcript wins
     add(PANE, [message('assistant', { stopReason: 'stop' })], tenMinAgo);
+    // the tail says nothing about the turn: the pane's output is all there is
+    add(PANE_UNKNOWN, [message('assistant')], tenMinAgo);
     // a tool result far larger than one read chunk ends the file
     add(
       HUGE,
@@ -389,7 +392,11 @@ describe('omp turn state from the session tail', () => {
       sessionsDir: root,
       now: stamp + 1000,
       running,
-      panes: new Map([[pid(PANE), { paneId: 'pane-1', active: true }]]),
+      panes: new Map([
+        [pid(PANE), { paneId: 'pane-1', active: true }],
+        [pid(PANE_UNKNOWN), { paneId: 'pane-2', active: true }],
+        [pid(SUBAGENT), { paneId: 'pane-3', active: true }],
+      ]),
     });
     const state = Object.fromEntries(rows.map((r) => [r.sessionId, r.displayState]));
     expect(state).toEqual({
@@ -399,7 +406,8 @@ describe('omp turn state from the session tail', () => {
       // the parent's turn ended: its async subagent runs in the background, no turn of its own
       [SUBAGENT]: 'waiting',
       [STALE_SUB]: 'idle',
-      [PANE]: 'working',
+      [PANE]: 'idle',
+      [PANE_UNKNOWN]: 'working',
       [HUGE]: 'working',
       [ASKING]: 'needs-input',
     });
@@ -412,10 +420,14 @@ describe('omp turn state from the session tail', () => {
     expect(rows.find((r) => r.sessionId === SUBAGENT)).toMatchObject({ status: 'idle' });
     expect(rows.find((r) => r.sessionId === PANE)).toMatchObject({
       paneId: 'pane-1',
+      status: 'idle',
+    });
+    expect(rows.find((r) => r.sessionId === PANE_UNKNOWN)).toMatchObject({
+      paneId: 'pane-2',
       status: 'busy',
     });
     // a subagent's transcript is no session of its own
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(9);
   });
 });
 

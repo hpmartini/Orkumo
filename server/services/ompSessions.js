@@ -461,10 +461,11 @@ async function subagentWorking(file, parentMtimeMs) {
  * ended, an async subagent still runs) or false
  */
 async function isWorking(file, stat, { now, pane }) {
-  if (pane?.active) return true;
+  // the transcript tells the turn first: a TUI that redraws prints after its turn ended. The pane's
+  // output and recent writes only count when the transcript cannot establish the state
   const turn = await readTurnState(file, stat.size, stat.mtimeMs).catch(() => null);
   if (turn === 'working') return true;
-  if (turn === null && now - stat.mtimeMs < RECENT_WRITE_MS) return true;
+  if (turn === null && (pane?.active || now - stat.mtimeMs < RECENT_WRITE_MS)) return true;
   const sub = await subagentWorking(file, stat.mtimeMs);
   if (sub && turn === 'idle') return 'waiting';
   return sub;

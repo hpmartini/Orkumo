@@ -660,7 +660,7 @@ describe('omp sessions - the question at the end of the last turn', () => {
     expect(rows[ompId(2)]).toMatchObject({ pid: null, displayState: 'completed', question: null });
   });
 
-  it('a newer message of the user, a tool call or output of the pane means work, not a question', async () => {
+  it('a newer message of the user or a tool call means work, not a question', async () => {
     const { rows } = await ompRows(
       [
         {
@@ -673,9 +673,15 @@ describe('omp sessions - the question at the end of the last turn', () => {
       ],
       { panes: new Map([[13, { paneId: 'pane-3', active: true }]]) }
     );
-    for (const i of [1, 2, 3]) {
+    for (const i of [1, 2]) {
       expect(rows[ompId(i)]).toMatchObject({ displayState: 'working', question: null });
     }
+    // a pane that still prints after the ended turn (the TUI redraws) hides nothing: the
+    // transcript says the turn ended, so the question stands
+    expect(rows[ompId(3)]).toMatchObject({
+      displayState: 'needs-input',
+      question: { source: 'prose' },
+    });
   });
 
   it('an answer that was cut off or failed is no question', async () => {
