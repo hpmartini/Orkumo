@@ -162,3 +162,12 @@ export function usePaneModes(modes: ModeEntry[]) {
     };
   }, [filters, open, peerKeys]);
 }
+
+/** The pane hooks of `usePaneModes` as the agents view's host fields; all three or none */
+export function paneModeHost(p: ReturnType<typeof usePaneModes>) {
+  return {
+    renderPaneActions: p.renderPaneActions,
+    renderPaneView: p.renderPaneView,
+    closePaneView: p.closePaneView,
+  };
+}
