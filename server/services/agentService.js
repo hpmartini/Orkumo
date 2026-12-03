@@ -518,9 +518,13 @@ export function claudeTurnSignal(record) {
   // a skill or a command with text runs a turn; `/model`, its stdout and `!` shells do not
   if (text.startsWith('<command-message>') || /<command-args>(?!\s*<\/command-args>)/.test(text))
     return 'working';
-  return Array.isArray(content) && content.some((b) => b?.type === 'tool_result')
-    ? 'working'
-    : null;
+  // harness bookkeeping around a built-in command or a `!` shell runs outside a turn; any other
+  // text is the user's own prompt, whatever markup it opens with
+  return /^<(?:local-command-(?:caveat|stdout|stderr)|bash-(?:input|stdout|stderr)|command-name)\b/.test(
+    text
+  )
+    ? null
+    : 'working';
 }
 
 /**
@@ -530,7 +534,7 @@ export function claudeTurnSignal(record) {
  * (one message spans several records, they share its `id`), `false` for anything else (a prompt, a
  * tool call or its result, an interrupt, an answer cut off): the turn has no final answer.
  */
-function claudeFinalAnswer(record) {
+export function claudeFinalAnswer(record) {
   if (!record || record.isSidechain) return null;
   if (record.type === 'assistant') {
     const message = record.message;

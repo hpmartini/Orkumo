@@ -20,7 +20,8 @@ vi.mock('child_process', async (importOriginal) => {
   return { ...actual, default: { ...actual, execFile }, execFile };
 });
 
-const { claudeTurnSignal, listSessions } = await import('../server/services/agentService.js');
+const { claudeTurnSignal, claudeFinalAnswer, listSessions } =
+  await import('../server/services/agentService.js');
 
 // Record shapes as Claude Code 2.1.322 writes them (anonymised)
 let n = 0;
@@ -109,6 +110,17 @@ describe('claudeTurnSignal (Claude Code transcript records)', () => {
     expect(
       tail([...endedTurn(), prompt('[from agent omp-1 "playmaker" via orkumo send] hi')])
     ).toBe('working');
+  });
+
+  it('a plain prompt that begins with markup starts a turn, and ends the question of the last one', () => {
+    for (const text of [
+      '<div>the header breaks</div> please fix it',
+      '<!-- TODO --> what does this comment mean?',
+      '<Button onClick={go} /> is not clickable',
+    ]) {
+      expect(tail([...endedTurn(), prompt(text)]), text).toBe('working');
+      expect(claudeFinalAnswer(prompt(text)), text).toBe(false);
+    }
   });
 
   it('a tool call or its result keeps the turn open', () => {
