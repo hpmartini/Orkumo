@@ -1,10 +1,10 @@
 # Konzept: Threads- und Status-Ansichten
 
-Stand 2026-11-26 · Branch `feat/threads-status-redesign` (Orkumo + agents-ui) · Status: **Entwurf zur Freigabe, kein Produktionscode**
+Stand 2026-11-26 · Branch `feat/threads-status-redesign` (Orkumo + agents-ui) · Status: **freigegeben 30.11., umgesetzt (Branch feat/threads-status-redesign)**
 
 Ziel: Hape steuert täglich 5–15 Agents und sieht ohne Nachfragen, wer arbeitet, wer auf ihn wartet, wer fertig ist, wer gescheitert ist – und in welchem Thread er antworten muss.
 
-Prototyp: agents-ui `demo/prototype.tsx`, Start `npx vite demo --port 5611 --strictPort` im agents-ui-Worktree, dann `http://localhost:5611/?view=prototype` (Parameter unten).
+Der Wegwerf-Prototyp ist entfernt; Stand im agents-ui-Commit 91620dd (demo/prototype.tsx). Nachweise: Screenshots im PR.
 
 ## 1. Methode und Belege
 
@@ -76,11 +76,11 @@ Die Korrektur der Statuslogik („working“ aus dem Turn-Ende statt aus dem Tem
 
 **Pills über dem Composer** zeigen `Art · Name · Status`: „Shell · Preview server · running 14m“, „Subagent · Draft changelog · working · step 4“. Klick öffnet darüber eine Detailkarte (Befehl, letzte Ausgabezeilen, Start); erneuter Klick oder × schließt. Fertige Pills zeigen „done“/„failed“ und verschwinden nach dem nächsten Turn.
 
-**Empfehlung: Subagents sind Threads (ein Modell für beides).** Jeder Subagent bekommt einen Thread-Tab mit Bot-Icon, Zustand und eigenem Verlauf; seine Pill verlinkt dorthin.
+**Subagents sind keine Threads** (Entscheidung Hape: „Ein Thema = ein Thread, auch wenn mehrere Subagents drauf arbeiten“). Ein Subagent erscheint als Pill mit Detailkarte im Thread seines Themas, nicht als eigener Tab.
 
-- Für: ein Ort für „was läuft da und was sagt es“, gleiche Status-Logik, Antworten an einen Subagent sind eindeutig geroutet; die Orchestrator-Threads werden der Normalfall statt Sonderfall.
-- Gegen: mehr Tabs bei agentlastigen Läufen (10+ Subagents) → Tabs brechen um; Gegenmittel: fertige Subagent-Threads klappen in „N finished“ zusammen. Subagents liefern heute nur Start/Ende im Transkript, kein Zwischenstand → Thread zeigt anfangs wenig.
-- Alternative: Subagents nur als Pills mit Detailkarte (weniger Fläche, aber zwei Modelle).
+- Für: ein Thema bleibt an einem Ort, die Tabs bleiben überschaubar auch bei agentlastigen Läufen (10+ Subagents); die Antwort an das Thema ist eindeutig geroutet.
+- Gegen: Subagents liefern heute nur Start/Ende im Transkript, kein Zwischenstand; die Detailkarte zeigt entsprechend wenig.
+- Verworfen: Subagent-Threads mit Bot-Icon (mehr Tabs, zweites Modell neben den Themen).
 
 ### 3.4 Lesebreite der Antwortkarten
 
@@ -113,25 +113,44 @@ Geprüft an `src/components/Choice.tsx`, nicht am PR-Text:
 
 ## 4. Vorher / Nachher
 
-| Thema                   | Vorher                                                               | Nachher (Prototyp)                                                    |
-| ----------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Rail                    | `before-01-rail.png`                                                 | `after/01-needs-you-{dark,light}.png`                                 |
-| Frage auffinden         | `before-02-question-card.png`                                        | `after/01-needs-you-*` (Frage in Zeile + über Composer, Choice-Pills) |
-| Frage nur im Text       | `before-05-prose-question-idle.png`                                  | `after/02-prose-question-*` („from the answer text“)                  |
-| Failed                  | `before-10-failed.png` (Pane-Kopf „ready“, kein Grund, keine Aktion) | `after/03-failed-*` (Grund, Show log, Retry)                          |
-| Falsches working        | `before-03-false-working.png`                                        | `after/04-waiting-on-tasks-*`                                         |
-| Thread-Fehlrouting      | `before-04-thread-misroute.png`, `before-09-max-threads.png`         | `after/05-unanswered-thread-*`                                        |
-| Subagent als Thread     | –                                                                    | `after/06-subagent-thread-*`                                          |
-| Pills                   | `before-03` (Chips)                                                  | `after/07-pill-open-*`                                                |
-| Lesebreite maximiert    | `before-06-max-reading-width.png`                                    | `after/08-reading-max-*`                                              |
-| Lesebreite schmal/Split | `before-07-narrow-reading.png`, `before-08-narrow-threads.png`       | `after/09-reading-split-*`, `after/10-narrow-*`                       |
-| Working                 | –                                                                    | `after/11-working-*`                                                  |
+| Thema                   | Vorher                                                               | Nachher (Prototyp)                                                     |
+| ----------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Rail                    | `before-01-rail.png`                                                 | `after/01-needs-you-{dark,light}.png`                                  |
+| Frage auffinden         | `before-02-question-card.png`                                        | `after/01-needs-you-*` (Frage in Zeile + über Composer, Choice-Pills)  |
+| Frage nur im Text       | `before-05-prose-question-idle.png`                                  | `after/02-prose-question-*` („from the answer text“)                   |
+| Failed                  | `before-10-failed.png` (Pane-Kopf „ready“, kein Grund, keine Aktion) | `after/03-failed-*` (Grund, Show log, Retry)                           |
+| Falsches working        | `before-03-false-working.png`                                        | `after/04-waiting-on-tasks-*`                                          |
+| Thread-Fehlrouting      | `before-04-thread-misroute.png`, `before-09-max-threads.png`         | `after/05-unanswered-thread-*`                                         |
+| Subagent im Thread      | –                                                                    | `after/06-subagent-thread-*` (Pill + Detailkarte im Thread des Themas) |
+| Pills                   | `before-03` (Chips)                                                  | `after/07-pill-open-*`                                                 |
+| Lesebreite maximiert    | `before-06-max-reading-width.png`                                    | `after/08-reading-max-*`                                               |
+| Lesebreite schmal/Split | `before-07-narrow-reading.png`, `before-08-narrow-threads.png`       | `after/09-reading-split-*`, `after/10-narrow-*`                        |
+| Working                 | –                                                                    | `after/11-working-*`                                                   |
 
 Alle Bilder unter `briefings/assets/threads-status/`.
 
 ## 5. Shape-Brief (für die Umsetzung)
 
 - **Mode:** Operate. Klarheit vor Ausdruck; Marke steckt in Präzision (Vokabular, Kanten, Zustände).
-- **Umfang erste Stufe:** Rail-Gruppen + Zeilentext, Zustandsvokabular, Pane-Kopf, Lesebreite, Composer-Ziel, Pills mit Art/Status. Zweite Stufe: Thread-Tabs statt Thread-Panel, Subagent-Threads, „No answer“-Erkennung. Dritte: #327, Choice-Schwelle, App-`DESIGN.md`, helles Theme.
+- **Umfang erste Stufe:** Rail-Gruppen + Zeilentext, Zustandsvokabular, Pane-Kopf, Lesebreite, Composer-Ziel, Pills mit Art/Status. Zweite Stufe: Thread-Tabs statt Thread-Panel, Subagent-Pills im Thread ihres Themas, „No answer“-Erkennung. Dritte: #327, Choice-Schwelle, App-`DESIGN.md`, helles Theme.
 - **Annahmen (aus dem Briefing abgeleitet, nicht bestätigt):** A1 Hape arbeitet überwiegend dunkel, helles Theme ist Wunsch, kein Muss. A2 Projekt-Gruppierung ist verzichtbar, wenn Projekt-Tag + Filter bleiben. A3 „No answer“ ab sofort nach dem Senden, Hervorhebung ab 5 min. A4 ~74 Zeichen pro Zeile passen auch für Deutsch.
 - **Nicht im Umfang:** Statuslogik selbst (anderer Agent), Terminal-Ansicht, Board.
+
+## 6. Entscheidungen
+
+1. Subagents sind keine Threads: Pill + Detailkarte im Thread ihres Themas.
+2. Zustandsgruppen: Needs you / Running / Finished.
+3. Eine Frage nur im Antworttext (Prosa) zählt als Frage.
+4. Choice bekommt einen Filter ab mehr als 5 Optionen.
+5. Lesebreite: 60 Zeichen (Split) / 110 Zeichen (maximiert).
+6. „No answer · Nm“ nur ohne Statuswechsel seit der Nachricht.
+7. Helles Theme später.
+8. Ein PR-Paar (Orkumo + agents-ui).
+
+## 7. Nachträge
+
+- Die Fragekarte steht im Thread des Turns, in dem sie gestellt wurde.
+- omp-ask-Formulare erscheinen als Fragekarten.
+- Thread-Lebenszyklus: Ein Neustart tritt dem bestehenden Thread bei; die Herkunft (`origin`) steht oben im Thread; leere automatische Threads schließen sich; der Titel kommt aus dem Thema.
+- Peer-Nachrichten gebundener Agents landen in deren Thread.
+- Keine leeren Einträge in der Thread-Liste.
