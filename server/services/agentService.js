@@ -2052,7 +2052,8 @@ export function snapshotKey(session) {
 
 /**
  * The host tells the rows how many threads of an orchestrator wait for an answer (the host knows
- * its threads); null for every other row
+ * its threads); `fn(row, rows)` gets the rows of the refresh in progress - the host must not list
+ * them again - and answers null for every other row
  */
 let unansweredProvider = null;
 export function setUnansweredThreads(fn) {
@@ -2064,7 +2065,7 @@ async function withUnanswered(sessions) {
   if (!unansweredProvider) return sessions;
   const out = [];
   for (const session of sessions) {
-    const count = await unansweredProvider(session).catch(() => null);
+    const count = await unansweredProvider(session, sessions).catch(() => null);
     out.push(count === null ? session : { ...session, unansweredThreads: count });
   }
   return out;

@@ -2924,8 +2924,8 @@ app.post(
  * The orchestrator a chat pane shows: its threads are keyed by the session, its status report by
  * its role (shared by every session of the role), else the session; null for any other session
  */
-async function chatOrchestrator(ref) {
-  const sessions = await orchestratorSessions();
+async function chatOrchestrator(ref, known) {
+  const sessions = known ?? (await orchestratorSessions());
   const session = orchestrator.findSessionByRef(sessions, ref);
   const { orchestrators, orchestratorRoles } = settingsService.getAgentViewSettings();
   if (!session || !orchestrator.isOrchestratorSession(session, orchestrators)) return null;
@@ -3019,8 +3019,8 @@ const threadKey = (owner, id) =>
  * chat runs only when it grew
  */
 const unansweredCounts = new Map();
-const orchestratorUnanswered = async (session) => {
-  const owner = await chatOrchestrator(session.id).catch(() => null);
+const orchestratorUnanswered = async (session, sessions) => {
+  const owner = await chatOrchestrator(session.id, sessions).catch(() => null);
   if (!owner) return null;
   const threads = ownerThreads(owner);
   if (!threads.length) return 0;
