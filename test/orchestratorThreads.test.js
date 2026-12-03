@@ -25,6 +25,7 @@ import {
   createUnansweredCounter,
   DRAFT_GRACE_MS,
   originEntryKey,
+  threadForAnswer,
 } from '../server/services/orchestratorThreads.js';
 import example from '../server/orchestrator/report.example.json';
 
@@ -1129,6 +1130,46 @@ describe('R2-3: the message that carries the origin', () => {
     const long = 'word '.repeat(2000);
     const cut = `${tag}\n${long}`.slice(0, 4000);
     expect(originEntryKey(thread(long), [user('u1', cut)])).toBe('u1');
+  });
+});
+
+describe('R2-1: the thread an answer to a status entry goes to', () => {
+  const t = (id, extra = {}) => ({
+    id,
+    tag: `[Thread: Shop · ${id}]`,
+    agents: [],
+    closed: false,
+    ...extra,
+  });
+  const binding = { project: 'shop', task: 'login' };
+
+  it('the thread bound to the task wins over a worker thread', () => {
+    const bound = t('bound', { binding });
+    expect(threadForAnswer([t('w', { agents: ['job1'] }), bound], binding, ['job1'])).toBe(bound);
+  });
+
+  it('else the one open unbound thread that links a referenced worker, in either id form', () => {
+    const w = t('w', { agents: ['omp-0b0b0b0b-0000-4000-8000-0000000000a1'] });
+    expect(threadForAnswer([t('x'), w], binding, ['0b0b0b0b-0000-4000-8000-0000000000a1'])).toBe(w);
+  });
+
+  it('no thread when none or several qualify, a closed or other-task thread never does', () => {
+    const w = (id, extra) => t(id, { agents: ['job1'], ...extra });
+    expect(threadForAnswer([w('a'), w('b')], binding, ['job1'])).toBe(null);
+    expect(threadForAnswer([w('a', { closed: true })], binding, ['job1'])).toBe(null);
+    expect(
+      threadForAnswer([w('a', { binding: { project: 'x', task: 'y' } })], binding, ['job1'])
+    ).toBe(null);
+    expect(threadForAnswer([w('a')], binding, [])).toBe(null);
+  });
+
+  it('the tagged answer and the reply that follows it land in the thread', () => {
+    const w = t('w', { agents: ['job1'], createdAt: 0 });
+    const items = [
+      { kind: 'user', key: 'u1', text: `${w.tag}\n[Status answer] yes`, ts: 5 },
+      { kind: 'answer', key: 'm1', text: 'Understood.', first: 'Understood.', ts: 6 },
+    ];
+    expect(routeEntries(items, [w])).toEqual(['w', 'w']);
   });
 });
 

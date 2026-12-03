@@ -746,6 +746,22 @@ export function threadTagForSender(threads, senderId) {
 }
 
 /**
+ * The thread an answer to a status entry belongs to: the one bound to its task (or to the entry
+ * itself), else the one open unbound thread that links one of the workers the entry or its task
+ * names (a worker `orkumo start` launched has a thread of its own). null when none or several
+ * qualify: an ambiguous answer stays in the main chat, as the UI routes it nowhere
+ * @param {string[]} agents agent ids the entry and its task reference
+ */
+export function threadForAnswer(threads, binding, agents) {
+  const bound = threads.find((t) => sameBinding(t.binding, binding));
+  if (bound) return bound;
+  const hits = threads.filter(
+    (t) => !t.closed && !t.binding && (t.agents ?? []).some((a) => linksAgent(a, agents))
+  );
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/**
  * The text with the thread's tag line: behind the sender header (the message stays the agent's
  * message) or in front of it (a message the user typed)
  */

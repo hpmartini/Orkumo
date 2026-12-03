@@ -18,6 +18,12 @@ const CLI = path.join(ROOT, 'server/orchestrator/orkumo.mjs');
 const example = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'server/orchestrator/report.example.json'), 'utf8')
 );
+const W1 = '0b0b0b0b-0000-4000-8000-0000000000a1';
+const W2 = '0b0b0b0b-0000-4000-8000-0000000000a2';
+// worker W1 works on the task, W2 is named by an entry without a task
+const report = structuredClone(example);
+report.projects[1].tasks[0].refs = { ...report.projects[1].tasks[0].refs, agents: [W1] };
+report.inbox[2].refs = { agents: [W2] };
 const ORCH = 'bgorch01';
 const SID = '0a0a0a0a-0000-4000-8000-000000000021';
 
@@ -86,7 +92,7 @@ beforeAll(async () => {
   ];
   fs.writeFileSync(
     path.join(home, 'claude'),
-    `#!/bin/sh\ncase " $* " in\n  *" --bg "*) echo "backgrounded · ${ORCH} · orch" ;;\n  *" attach "*) exit 1 ;;\n  *) echo '${JSON.stringify(sessions)}' ;;\nesac\n`,
+    `#!/bin/sh\ncase " $* " in\n  *" --bg "*) for last; do :; done; printf '%s\\0' "$last" >> "${home}/typed.log"; echo "backgrounded · ${ORCH} · orch" ;;\n  *" attach "*) exit 1 ;;\n  *) echo '${JSON.stringify(sessions)}' ;;\nesac\n`,
     { mode: 0o755 }
   );
   fs.writeFileSync(
@@ -112,7 +118,7 @@ beforeAll(async () => {
   api = `http://127.0.0.1:${port}/api`;
   await waitFor(`${api}/orchestrator/reports`);
   const stored = spawnSync(process.execPath, [CLI, 'report', '-'], {
-    input: JSON.stringify(example),
+    input: JSON.stringify(report),
     encoding: 'utf8',
     env: { PATH: process.env.PATH, HOME: home, ORKUMO_API_URL: api, ORKUMO_AGENT_ID: ORCH },
   });
@@ -176,4 +182,37 @@ describe('R2-3: the request that opened a thread', () => {
       (await listed()).filter((t) => t.origin?.from === 'agent' && t.origin.entryKey === undefined)
     );
   });
+});
+
+describe("R2-1: an answer to a worker's entry goes to the thread of that worker", () => {
+  const typedLog = () =>
+    fs.readFileSync(path.join(home, 'typed.log'), 'utf8').split('\0').filter(Boolean);
+  const answer = (body) => post('/orchestrator/reports/release/answers', body);
+  const threadOf = async (name, agent) => {
+    const { thread } = await (
+      await post('/orchestrator/threads', { session: ORCH, name: { project: 'Shop', task: name } })
+    ).json();
+    const bound = await post('/orchestrator/threads/tidy', {
+      session: ORCH,
+      action: 'bind',
+      thread: thread.id,
+      agent,
+    });
+    expect(bound.status).toBe(200);
+    return thread;
+  };
+
+  it("the task's worker has one open thread: the answer is tagged with it", async () => {
+    const t1 = await threadOf('Codes worker', W1);
+    const res = await answer({ entry: 'merge-offline-cache', text: 'merge it' });
+    expect(res.status).toBe(200);
+    expect(typedLog().at(-1)).toMatch(new RegExp(`^${t1.tag.replace(/[[\]]/g, '\\$&')}\n`));
+  }, 60_000);
+
+  it('an entry without a task names the worker itself', async () => {
+    const t2 = await threadOf('Staging worker', W2);
+    const res = await answer({ entry: 'staging-zugang', text: 'done' });
+    expect(res.status).toBe(200);
+    expect(typedLog().at(-1)).toMatch(new RegExp(`^${t2.tag.replace(/[[\]]/g, '\\$&')}\n`));
+  }, 60_000);
 });

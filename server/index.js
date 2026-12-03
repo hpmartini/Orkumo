@@ -2986,15 +2986,15 @@ async function reportOwner(state) {
 
 /**
  * The answer to a status entry, tagged with the thread of the entry's task (the thread the
- * instruction for it opened): its tag line leads the answer, so the chat keeps it there
+ * instruction for it opened) or of the worker it names: its tag line leads the answer, so the chat
+ * keeps it there
  */
 async function taggedAnswer(state, entry, text) {
   const owner = await reportOwner(state).catch(() => null);
   const bound = orchestratorThreads.taskThread(state.report, { entry: entry.id });
   if (!owner || !bound) return text;
-  const thread = ownerThreads(owner).find((t) =>
-    orchestratorThreads.sameBinding(t.binding, bound.binding)
-  );
+  const agents = [...(entry.refs?.agents ?? []), ...bound.agents];
+  const thread = orchestratorThreads.threadForAnswer(ownerThreads(owner), bound.binding, agents);
   return thread ? orchestratorThreads.threadText(thread, text) : text;
 }
 
