@@ -328,3 +328,18 @@ describe('backfill from the transcript (AC-7)', () => {
     expect((await threads()).threads).toEqual(second);
   });
 });
+
+describe('a thread the user creates from the composer', () => {
+  it('is stored and served with createdBy "user"', async () => {
+    const res = await fetch(`${api}/orchestrator/threads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session: ORCH, name: { project: 'Thread', task: 'Thread' } }),
+    });
+    expect(res.status).toBe(201);
+    const { thread } = await res.json();
+    expect(thread.createdBy).toBe('user');
+    const listed = (await threads()).threads;
+    expect(listed.find((t) => t.id === thread.id)?.createdBy).toBe('user');
+  });
+});

@@ -156,6 +156,9 @@ export function usePaneModes(modes: ModeEntry[]) {
           />
         ) : null;
       },
+      // a question or thread the user must see: the pane closes this view through here, so the
+      // toggle in the header follows
+      closePaneView: (p: PaneArg) => set(p.paneId, null),
     };
   }, [filters, open, peerKeys]);
 }

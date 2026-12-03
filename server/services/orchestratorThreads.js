@@ -192,7 +192,7 @@ export function createThreadStore(dir) {
 
   const newThread = (
     threads,
-    { name, binding, parentKey, agents, now, readAt, autoName, origin, topic }
+    { name, binding, parentKey, agents, now, readAt, autoName, origin, topic, createdBy }
   ) => {
     const clean = { project: cleanName(name.project), task: cleanName(name.task) || 'Thread' };
     const taken = new Set(threads.flatMap((t) => [t.tag, tagOf(t.name)]));
@@ -213,6 +213,7 @@ export function createThreadStore(dir) {
       origin: origin ?? null,
       ...(topic ? { topic } : {}),
       ...(autoName ? { autoName: true } : {}),
+      ...(createdBy ? { createdBy } : {}),
     };
   };
 
@@ -265,7 +266,7 @@ export function createThreadStore(dir) {
     },
     /**
      * A thread for `binding` (the existing one, opened again, its links grown) or a new one; a
-     * name taken already gets a number. `autoName`: named by the server, renamed on later loads
+     * name taken already gets a number. `autoName`: named by the server, renamed on later loads; `createdBy: 'user'`: made from the UI
      */
     create(
       orchestratorId,
@@ -278,6 +279,7 @@ export function createThreadStore(dir) {
         readAt = now,
         autoName = false,
         origin = null,
+        createdBy = null,
       }
     ) {
       return change(orchestratorId, (doc) => {
@@ -297,6 +299,7 @@ export function createThreadStore(dir) {
           readAt,
           autoName,
           origin,
+          createdBy,
         });
         doc.threads.push(thread);
         return thread;

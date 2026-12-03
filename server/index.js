@@ -3443,7 +3443,8 @@ app.post(
         };
       }
       if (!init) return res.status(404).json({ error: 'No task with this id' });
-      const thread = threadStore.create(owner.id, init);
+      // this endpoint is the UI's: its empty threads stay in the tab strip until used
+      const thread = threadStore.create(owner.id, { ...init, createdBy: 'user' });
       const listed = await threadList(owner);
       res.status(201).json({ thread: listed.find((t) => t.id === thread.id) });
     } catch (error) {
