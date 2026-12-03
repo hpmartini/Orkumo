@@ -3270,16 +3270,20 @@ async function threadList(owner) {
     origins = true;
   }
   if (origins) threads = ownerThreads(owner);
-  // a thread with nothing in it is closed (a plain close: it shows in the closed list). Only
-  // when the chat of the orchestrator is known: a transcript that is not there says nothing
+  // a thread of this session with nothing in it is closed (a plain close: it shows in the closed
+  // list). Only when the chat of the orchestrator is known and read: a transcript that is not
+  // there, or a scan that failed, says nothing. Threads the role still keeps are unproven for this
+  // session (another holder may have their content): they are never closed from here
   const transcripts = await ownTranscripts(owner).catch(() => []);
-  if (transcripts.length && orchestratorThreads.emptyThreads(threads).length) {
-    const items = await ownEntries(owner).catch(() => []);
-    const content = orchestratorThreads
-      .routeEntries(items, threads, threadStore.state(owner.id).overrides)
-      .filter(Boolean);
-    for (const key of [owner.id, owner.report]) threadStore.closeEmpty(key, content);
-    threads = ownerThreads(owner);
+  if (transcripts.length && orchestratorThreads.emptyThreads(threadStore.list(owner.id)).length) {
+    const items = await ownEntries(owner).catch(() => null);
+    if (items) {
+      const content = orchestratorThreads
+        .routeEntries(items, threads, threadStore.state(owner.id).overrides)
+        .filter(Boolean);
+      threadStore.closeEmpty(owner.id, content);
+      threads = ownerThreads(owner);
+    }
   }
   return threads.map((thread) => orchestratorThreads.threadView(thread, report));
 }
