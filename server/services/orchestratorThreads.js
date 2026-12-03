@@ -282,6 +282,7 @@ export function createThreadStore(dir) {
       return change(orchestratorId, (doc) => {
         const existing = binding && doc.threads.find((t) => sameBinding(t.binding, binding));
         if (existing) {
+          if (existing.closed) existing.reopenedAt = now;
           existing.closed = false;
           existing.agents = [...new Set([...existing.agents, ...agents])];
           return existing;
@@ -324,6 +325,7 @@ export function createThreadStore(dir) {
           thread.renamed = true;
           delete thread.autoName;
         }
+        if (closed === false && thread.closed) thread.reopenedAt = now;
         if (typeof closed === 'boolean') thread.closed = closed;
         if (typeof readAt === 'number') thread.readAt = Math.max(thread.readAt, readAt);
         if (agents?.length) thread.agents = [...new Set([...thread.agents, ...agents])];
@@ -392,8 +394,8 @@ export function createThreadStore(dir) {
      * no entry routed to them). A plain close, like the naming of a thread: the thread shows in
      * the closed list and the owner opens it again
      */
-    closeEmpty(orchestratorId, content = []) {
-      const doomed = emptyThreads(load(orchestratorId).threads, content);
+    closeEmpty(orchestratorId, content = [], now = Date.now()) {
+      const doomed = emptyThreads(load(orchestratorId).threads, content, now);
       if (!doomed.length) return [];
       change(orchestratorId, (doc) => {
         for (const t of doc.threads) if (doomed.some((d) => d.id === t.id)) t.closed = true;
@@ -831,22 +833,27 @@ const LEGACY_NAME_RE = /^Answer \d{1,2}:\d{2}$/;
 export const isAutoNamed = (thread) =>
   !thread.renamed && (thread.autoName === true || LEGACY_NAME_RE.test(thread.name.project));
 
+/** How long a thread that is new or opened again may wait for its first message */
+export const DRAFT_GRACE_MS = 60 * 60 * 1000;
+
 /**
  * A thread with nothing in it: made by the server, no agent, no origin text, no entry routed to
- * it, opened on no answer and still open
+ * it, opened on no answer and still open. A draft (the composer made it and waits for the first
+ * send) and a thread the owner opened again are not abandoned yet: they get `DRAFT_GRACE_MS`
  */
-const isEmptyThread = (thread, content) =>
+const isEmptyThread = (thread, content, now) =>
   isAutoNamed(thread) &&
   !thread.closed &&
+  now - Math.max(thread.createdAt ?? 0, thread.reopenedAt ?? 0) >= DRAFT_GRACE_MS &&
   !thread.parentKey &&
   !(thread.agents ?? []).length &&
   !thread.origin?.text &&
   !content.has(thread.id);
 
 /** The threads with nothing in them: the ones to close */
-export const emptyThreads = (threads, content = []) => {
+export const emptyThreads = (threads, content = [], now = Date.now()) => {
   const ids = content instanceof Set ? content : new Set(content);
-  return threads.filter((t) => isEmptyThread(t, ids));
+  return threads.filter((t) => isEmptyThread(t, ids, now));
 };
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
