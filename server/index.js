@@ -3301,8 +3301,10 @@ async function threadList(owner) {
   if (transcripts.length && orchestratorThreads.emptyThreads(threadStore.list(owner.id)).length) {
     const items = await ownEntries(owner).catch(() => null);
     if (items) {
+      // what the chat shows in a thread: a tag-only answer is no content
       const content = orchestratorThreads
-        .routeEntries(items, threads, threadStore.state(owner.id).overrides)
+        .routedEntries(items, threads, threadStore.state(owner.id).overrides)
+        .map((entry) => entry.thread)
         .filter(Boolean);
       threadStore.closeEmpty(owner.id, content);
       threads = ownerThreads(owner);

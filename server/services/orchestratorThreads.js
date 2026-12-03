@@ -819,13 +819,23 @@ export function routeEntries(items, threads, overrides) {
   });
 }
 
+/**
+ * Does an answer show something to read? The tag line that routes it is no text: the UI strips it
+ * and hides a bubble with nothing left. The marker stays in the item (it still routes the answers
+ * that follow); only the count and the entries leave such an answer out
+ */
+const hasVisibleText = (text) =>
+  !!String(text ?? '')
+    .replace(/^(?:\s*\[Thread: [^\]\n]*\])+/, '')
+    .trim();
+
 /** Entries (user messages and answers) with their thread: what the tidy-up CLI reads */
 export const routedEntries = (items, threads, overrides) => {
   const routed = routeEntries(items, threads, overrides);
   return items.flatMap((item, i) => {
     if (item.kind !== 'user' && item.kind !== 'answer') return [];
     // an answer without visible text is no answer (an empty bubble)
-    if (item.kind === 'answer' && !item.text.trim()) return [];
+    if (item.kind === 'answer' && !hasVisibleText(item.text)) return [];
     return [
       {
         key: item.key,

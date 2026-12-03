@@ -1016,3 +1016,38 @@ describe('the count of unanswered threads follows its inputs', () => {
     expect(count('one', items, [thread('a')], none)).toBe(1);
   });
 });
+
+describe('an answer that holds only the routing tag', () => {
+  const TAG = '[Thread: Shop · Login]';
+  const threads = [{ id: 't1', tag: TAG, agents: [], createdAt: T0, closed: false, commands: [] }];
+  const ask = { kind: 'user', key: 'u1', text: `${TAG}\nPlease check`, ts: T0 + 1 };
+  const answer = (key, text) => ({
+    kind: 'answer',
+    key,
+    text,
+    first: text.trimStart(),
+    ts: T0 + 2,
+  });
+  const none = { entries: {}, merged: {} };
+
+  it('is no answer: not an entry, and the thread stays unanswered', () => {
+    const items = [ask, answer('a1', `${TAG}\n`)];
+    const entries = routedEntries(items, threads, none);
+    expect(entries.map((e) => e.key)).toEqual(['u1']);
+    expect(unansweredThreads(entries, threads)).toBe(1);
+  });
+
+  it('still routes the answers that follow it into the thread', () => {
+    const items = [ask, answer('a1', `${TAG}\n`), answer('a2', 'Checked, all green.')];
+    expect(routeEntries(items, threads, none)).toEqual(['t1', 't1', 't1']);
+    const entries = routedEntries(items, threads, none);
+    expect(entries.map((e) => e.key)).toEqual(['u1', 'a2']);
+    expect(unansweredThreads(entries, threads)).toBe(0);
+  });
+
+  it('an answer with text behind its tag is an answer', () => {
+    const entries = routedEntries([ask, answer('a1', `${TAG}\nDone.`)], threads, none);
+    expect(entries.map((e) => e.key)).toEqual(['u1', 'a1']);
+    expect(unansweredThreads(entries, threads)).toBe(0);
+  });
+});
