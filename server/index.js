@@ -2920,11 +2920,9 @@ app.post(
         settingsService.getAgentViewSettings()
       );
       if (!session) return res.status(409).json({ error: 'The orchestrator is not running' });
-      const thread = threadStore.create(orchestrator.threadOwnerKey(session), {
-        ...bound,
-        // the request that opened the thread
-        origin: { text, at: Date.now(), agentId: null, from: 'user' },
-      });
+      // No origin: the instruction goes into the chat as the first tagged message of the thread,
+      // which is its request - an origin with the same text would show it twice
+      const thread = threadStore.create(orchestrator.threadOwnerKey(session), bound);
       // the tag, the header (title, refs), 8000 characters of text and ten attachment lines
       const outcome = await deliverToOrchestrator(
         req.params.id,
