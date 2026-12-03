@@ -967,16 +967,19 @@ export function unansweredThreads(entries, threads) {
 
 /**
  * `unansweredThreads` per orchestrator, kept while its inputs stay the same: the chat (its length
- * and newest entry), the threads (links, tags, open state, command marks) and the tidy-up layer.
+ * and newest entry, the length of the newest answer), the threads (links, tags, open state, command marks) and the tidy-up layer.
  * A close, a reopen, a move or a merge changes the count without a new entry, so the entry count
  * alone would keep the old one
  */
 export function createUnansweredCounter() {
   const cache = new Map();
   return (ownerId, items, threads, overrides) => {
+    // the newest answer grows in place (one block after the other under one key): its length too
+    const last = items.findLast((i) => i.kind === 'answer');
     const key = JSON.stringify([
       items.length,
       items.at(-1)?.key ?? null,
+      last?.text?.length ?? 0,
       threads.map((t) => [t.id, t.tag, t.closed, t.agents, t.createdAt, t.commands]),
       overrides,
     ]);

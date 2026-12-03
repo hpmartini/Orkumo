@@ -1052,6 +1052,18 @@ describe('the count of unanswered threads follows its inputs', () => {
     expect(count('lead', items, [a, b], none)).toBe(2);
   });
 
+  it('R2-5: changes when an answer already listed gains visible text', () => {
+    const count = createUnansweredCounter();
+    const a = thread('a');
+    // the scanner lists the answer once it has text; the tag alone is routing, not an answer
+    const answer = { kind: 'answer', key: 'm1', text: a.tag, first: a.tag, ts: T0 + 2 };
+    const items = [ask('a', 'u1'), answer];
+    expect(count('lead', items, [a], none)).toBe(1);
+    // the next block of the same message (same key, same length of the chat)
+    answer.text = `${a.tag}\n\nChecked: all green.`;
+    expect(count('lead', items, [a], none)).toBe(0);
+  });
+
   it('changes when an entry moves or a thread merges, though the chat did not grow', () => {
     const count = createUnansweredCounter();
     const items = [ask('a', 'u1'), ask('b', 'u2')];
