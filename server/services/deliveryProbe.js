@@ -131,8 +131,10 @@ const agentPtyOf = (ptys, paneId) => {
 const busyOf = (row, harness) => {
   if (row.kind === 'background') {
     // `isTurnActive` counts the display states, where a blocked job waits for the user; the queue
-    // asks for the turn, and the turn of a blocked job is open and waits for its answer
-    if (row.state === 'blocked') return row.turn !== 'idle';
+    // asks for the turn, and the turn of a blocked job is open and waits for its answer - unless
+    // the job idles at its prompt (an idle status, or a turn the transcript saw end): that reply
+    // is the very message it waits for
+    if (row.state === 'blocked') return row.turn !== 'idle' && row.status !== 'idle';
     return isTurnActive(row, row.state);
   }
   if (harness === 'omp') return row.status === 'busy' || row.displayState === 'working';

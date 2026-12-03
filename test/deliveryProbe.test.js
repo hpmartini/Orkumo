@@ -663,6 +663,27 @@ describe('deliveryProbe - background job', () => {
     expect((await probe(JOB)).busy).toBe(false);
   });
 
+  it('reports a blocked job idle at its prompt as not busy, so a reply reaches it', async () => {
+    // a blocked job whose listing row has no `turn` and an idle status waits at its prompt
+    const { probe } = setup({
+      rows: [jobRow({ status: 'idle', state: 'blocked' })],
+      locate: () => null,
+    });
+
+    const result = await probe(JOB);
+    expect(result.busy).toBe(false);
+    expect(result.dialog).toBe(false);
+  });
+
+  it('keeps the dialog of an idle blocked job gated on its own', async () => {
+    const { probe } = setup({
+      rows: [jobRow({ status: 'idle', state: 'blocked', waitingFor: 'permission prompt' })],
+      locate: () => null,
+    });
+
+    expect((await probe(JOB)).dialog).toBe(true);
+  });
+
   it('reports a job that finished its turn as not busy', async () => {
     const { probe } = setup({
       rows: [jobRow({ status: 'busy', tempo: 'idle' })],
