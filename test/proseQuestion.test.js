@@ -162,6 +162,23 @@ describe('withPane with a prose question', () => {
       'working'
     );
   });
+
+  it('a terminal row whose transcript shows an ended turn is not working, whatever its pane prints', () => {
+    const row = (extra) => ({
+      id: 'interactive-4242',
+      kind: 'interactive',
+      pid: 4242,
+      turn: 'idle',
+      ...extra,
+    });
+    expect(withPane(row({ status: 'idle' }), panes).displayState).toBe('interactive');
+    // a background task keeps the status busy after the turn ended
+    expect(withPane(row({ status: 'busy' }), panes).displayState).toBe('interactive');
+    // the ended turn's final question stands
+    expect(withPane(row({ status: 'idle', question: asked }), panes).displayState).toBe(
+      'needs-input'
+    );
+  });
 });
 
 // ---------------------------------------------------------------------------------------------

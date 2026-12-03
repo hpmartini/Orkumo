@@ -581,7 +581,10 @@ export function isTurnActive(session, jobState) {
  */
 function interactiveDisplayState(session, paneActive = false) {
   if (session.status === 'waiting' || session.waitingFor) return 'needs-input';
-  return (session.status === 'busy' && session.turn !== 'idle') || paneActive
+  // the transcript tells the turn first: an ended one is no work, however the pane prints (the TUI
+  // redraws). Pane output only counts while the transcript cannot tell
+  const turnKnown = session.turn === 'idle' || session.turn === 'working';
+  return (session.status === 'busy' && session.turn !== 'idle') || (paneActive && !turnKnown)
     ? 'working'
     : 'interactive';
 }
@@ -1091,7 +1094,7 @@ async function listClaudeSessions(options, panes) {
             state: null,
             waitingFor: entry.waitingFor || null,
             // busy also covers background tasks after the turn: the transcript tells
-            turn: entry.status === 'busy' ? await claudeTurn(transcript) : null,
+            turn: await claudeTurn(transcript),
             detail: entry.status === 'busy' ? 'working in a terminal' : 'interactive session',
             pinned: false,
             order: null,
