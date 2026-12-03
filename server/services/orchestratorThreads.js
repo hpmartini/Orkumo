@@ -315,13 +315,16 @@ export function createThreadStore(dir) {
     update(
       orchestratorId,
       threadId,
-      { closed, readAt, agents, name, command, cancelCommand, origin, now = Date.now() }
+      { closed, readAt, agents, name, command, cancelCommand, origin, originKey, now = Date.now() }
     ) {
       return change(orchestratorId, (doc) => {
         const thread = doc.threads.find((t) => t.id === threadId);
         if (!thread) throw httpError(404, 'No thread with this id');
         // the origin is the request that created the thread: it is set once
         if (origin && !thread.origin) thread.origin = origin;
+        // the routing key of the chat message that carries it, once the transcript has it
+        if (originKey && thread.origin && !thread.origin.entryKey)
+          thread.origin.entryKey = originKey;
         if (name) {
           const clean = { project: cleanName(name.project), task: cleanName(name.task) };
           if (!clean.task) throw httpError(400, 'A thread name needs a task');
@@ -764,6 +767,45 @@ export function requestOfSend(threads, text) {
   if (hits.length !== 1 || hits[0].origin) return null;
   const request = body.slice(hits[0].tag.length).trim();
   return request ? { thread: hits[0], text: request } : null;
+}
+
+/**
+ * The request a message the owner typed makes (a first send into a free thread, a Status
+ * instruction): the text behind the tag, kept as the thread's origin
+ */
+export const userOrigin = (text, at = Date.now()) => ({
+  text,
+  at,
+  agentId: null,
+  from: 'user',
+});
+
+const flat = (text) =>
+  String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Routing key of the chat message that carries the origin of a thread: the first message the
+ * owner typed under its tag whose text behind the tag is the request. The client draws the origin
+ * in place of that message instead of beside it. null for an origin of an agent (its request is
+ * not in this chat) and while the message is not in the transcript yet (still queued)
+ */
+export function originEntryKey(thread, items) {
+  const origin = thread.origin;
+  if (origin?.from !== 'user' || !thread.tag || !origin.text) return null;
+  const want = flat(origin.text);
+  for (const item of items) {
+    if (item.kind !== 'user' || AGENT_MESSAGE_RE.test(item.text)) continue;
+    if (item.ts !== undefined && item.ts < (thread.createdAt ?? 0)) continue;
+    const body = item.text.trimStart();
+    if (!body.startsWith(thread.tag)) continue;
+    const got = flat(body.slice(thread.tag.length));
+    // the scanner keeps TEXT_MAX characters of a message: a longer request matches by its start
+    if (got === want || (item.text.length >= TEXT_MAX && want.startsWith(got)))
+      return entryKey(item.key);
+  }
+  return null;
 }
 
 /** A logged command is the marked one, with or without the plugin prefix (agents-ui `sameCommand`) */

@@ -24,6 +24,7 @@ import {
   requestOfSend,
   createUnansweredCounter,
   DRAFT_GRACE_MS,
+  originEntryKey,
 } from '../server/services/orchestratorThreads.js';
 import example from '../server/orchestrator/report.example.json';
 
@@ -1089,6 +1090,45 @@ describe('the request a first send puts into a thread', () => {
     expect(requestOfSend([thread(), thread({ id: 't2' })], '[Thread: Shop · Login]\nGo')).toBe(
       null
     );
+  });
+});
+
+describe('R2-3: the message that carries the origin', () => {
+  const tag = '[Thread: Shop · Login]';
+  const thread = (text, extra = {}) => ({
+    id: 't1',
+    tag,
+    createdAt: T0,
+    origin: { text, at: T0 + 5, agentId: null, from: 'user' },
+    ...extra,
+  });
+  const user = (key, text, ts = T0 + 10) => ({ kind: 'user', key, text, ts });
+
+  it('is the first message under the tag with the request behind it, key without page prefix', () => {
+    const items = [
+      user('u0', `${tag}\nSomething else`),
+      user('h50:u1', `${tag}\nFix the login.\n\nAlso   the logout.`),
+      user('u2', `${tag}\nFix the login.\n\nAlso the logout.`),
+    ];
+    expect(originEntryKey(thread('Fix the login.\n\nAlso the logout.'), items)).toBe('u1');
+  });
+
+  it('is null for an origin of an agent, before the message is typed, or for a peer message', () => {
+    const peer = user('u1', `[from agent w1 "w" via orkumo send]\n${tag}\nFix it`);
+    expect(originEntryKey(thread('Fix it'), [peer])).toBe(null);
+    expect(originEntryKey(thread('Fix it'), [])).toBe(null);
+    const agent = { ...thread('Fix it'), origin: { text: 'Fix it', from: 'agent' } };
+    expect(originEntryKey(agent, [user('u1', `${tag}\nFix it`)])).toBe(null);
+  });
+
+  it('ignores a message from before the thread existed', () => {
+    expect(originEntryKey(thread('Fix it'), [user('u1', `${tag}\nFix it`, T0 - 1)])).toBe(null);
+  });
+
+  it('matches a request longer than the scanner keeps by its start', () => {
+    const long = 'word '.repeat(2000);
+    const cut = `${tag}\n${long}`.slice(0, 4000);
+    expect(originEntryKey(thread(long), [user('u1', cut)])).toBe('u1');
   });
 });
 

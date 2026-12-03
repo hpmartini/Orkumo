@@ -2246,7 +2246,7 @@ const recordThreadRequest = async (req) => {
   const found = orchestratorThreads.requestOfSend(ownerThreads(owner), req.body.text);
   if (!found) return;
   threadStore.update(threadKey(owner, found.thread.id), found.thread.id, {
-    origin: { text: found.text, at: Date.now(), agentId: null, from: 'user' },
+    origin: orchestratorThreads.userOrigin(found.text),
   });
 };
 
@@ -2928,9 +2928,8 @@ app.post(
         settingsService.getAgentViewSettings()
       );
       if (!session) return res.status(409).json({ error: 'The orchestrator is not running' });
-      // No origin: the instruction goes into the chat as the first tagged message of the thread,
-      // which is its request - an origin with the same text would show it twice
-      const thread = threadStore.create(orchestrator.threadOwnerKey(session), bound);
+      const ownerKey = orchestrator.threadOwnerKey(session);
+      const thread = threadStore.create(ownerKey, bound);
       // the tag, the header (title, refs), 8000 characters of text and ten attachment lines
       const outcome = await deliverToOrchestrator(
         req.params.id,
@@ -2939,6 +2938,9 @@ app.post(
         100000
       );
       if (outcome.status) return res.status(outcome.status).json({ error: outcome.error });
+      // the instruction is the request that opened the thread (once: a later message is none);
+      // the chat shows it where it was typed, the list says which message that is
+      threadStore.update(ownerKey, thread.id, { origin: orchestratorThreads.userOrigin(text) });
       res.status(201).json({ ...outcome, thread: thread.id });
     } catch (error) {
       sendAgentError(res, error);
@@ -3314,13 +3316,26 @@ async function threadList(owner) {
     origins = true;
   }
   if (origins) threads = ownerThreads(owner);
+  const transcripts = await ownTranscripts(owner).catch(() => []);
+  // the chat of the orchestrator, read when a decision below needs it (null: it could not be read)
+  let chat;
+  const entries = async () => (chat ??= await ownEntries(owner).catch(() => null));
+  // the request of a thread is drawn where its message was typed: the list names that message
+  // once the transcript has it (a queued message is typed later)
+  if (transcripts.length && threads.some((t) => t.origin?.from === 'user' && !t.origin.entryKey)) {
+    const items = await entries();
+    for (const thread of items ? threads : []) {
+      const key = orchestratorThreads.originEntryKey(thread, items);
+      if (key) threadStore.update(threadKey(owner, thread.id), thread.id, { originKey: key });
+    }
+    threads = ownerThreads(owner);
+  }
   // a thread of this session with nothing in it is closed (a plain close: it shows in the closed
   // list). Only when the chat of the orchestrator is known and read: a transcript that is not
   // there, or a scan that failed, says nothing. Threads the role still keeps are unproven for this
   // session (another holder may have their content): they are never closed from here
-  const transcripts = await ownTranscripts(owner).catch(() => []);
   if (transcripts.length && orchestratorThreads.emptyThreads(threadStore.list(owner.id)).length) {
-    const items = await ownEntries(owner).catch(() => null);
+    const items = await entries();
     if (items) {
       // what the chat shows in a thread: a tag-only answer is no content
       const content = orchestratorThreads
