@@ -11,23 +11,6 @@ import type {
   QuickAgent,
 } from '@hpmartini/agents-ui';
 
-/** The request that made a thread: the user's message, or the first prompt of its first agent */
-export type ThreadOrigin = {
-  text: string;
-  /** ms */
-  at: number;
-  agentId: string | null;
-  from: 'user' | 'agent';
-};
-
-/** A thread of the orchestrator chat; the server tells its origin */
-export type OrchestratorThread = ChatThread & { origin?: ThreadOrigin | null };
-
-/** The threads of the orchestrator chat */
-export type OrchestratorThreadList = Omit<ChatThreadList, 'threads'> & {
-  threads: OrchestratorThread[];
-};
-
 /** `target`: instance prefix (utils/agentTarget) the call goes to; '' is this machine */
 async function request<T>(path: string, init?: RequestInit, target = ''): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${target}${path}`, {
@@ -80,7 +63,7 @@ export const instructOrchestrator = (
  * Threads of an orchestrator chat (`session`: the pane's listed session). They live on the
  * session's instance (its orchestrators and thread store), so a peer pane asks the peer (#220)
  */
-export const fetchThreads = (session: string): Promise<OrchestratorThreadList> =>
+export const fetchThreads = (session: string): Promise<ChatThreadList> =>
   request(`/orchestrator/threads?session=${encodeURIComponent(session)}`, {}, targetOf(session));
 
 export const createThread = async (
@@ -90,9 +73,9 @@ export const createThread = async (
     | { name: { project: string; task: string }; parentKey?: string }
     // the server names it after the project the answer names (AC-9)
     | { answerText: string; parentKey: string }
-): Promise<OrchestratorThread> =>
+): Promise<ChatThread> =>
   (
-    await request<{ thread: OrchestratorThread }>(
+    await request<{ thread: ChatThread }>(
       '/orchestrator/threads',
       {
         method: 'POST',
@@ -112,9 +95,9 @@ export const updateThread = async (
     cancelCommand?: boolean;
     name?: { project: string; task: string };
   }
-): Promise<OrchestratorThread> =>
+): Promise<ChatThread> =>
   (
-    await request<{ thread: OrchestratorThread }>(
+    await request<{ thread: ChatThread }>(
       `/orchestrator/threads/${encodeURIComponent(id)}`,
       {
         method: 'PATCH',
@@ -125,5 +108,5 @@ export const updateThread = async (
   ).thread;
 
 /** Takes back the orchestrator's last tidy-up action (the panel's "Undo tidy-up") */
-export const undoTidy = (session: string): Promise<OrchestratorThreadList> =>
+export const undoTidy = (session: string): Promise<ChatThreadList> =>
   request('/orchestrator/threads/undo', { method: 'POST', body: JSON.stringify({ session }) });
