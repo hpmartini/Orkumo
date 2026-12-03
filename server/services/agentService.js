@@ -546,6 +546,17 @@ export function claudeFinalAnswer(record) {
   return signal === null || (signal === 'idle' && record.type === 'system') ? null : false;
 }
 
+/**
+ * The transcript a job writes now: the path its job file recorded when it still exists, else the
+ * project transcript of one of its sessions (newest id first); null when none is there. Turn and
+ * question detection read the same file
+ */
+async function activeTranscript(recorded, cwd, sessionIds) {
+  const candidates = [recorded, ...sessionIds.map((id) => claudeTranscript(cwd, id))];
+  for (const file of candidates) if (file && (await fsp.stat(file).catch(() => null))) return file;
+  return null;
+}
+
 /** 'working' | 'idle' | null from the end of a Claude transcript (null: unknown or unreadable) */
 async function claudeTurn(file) {
   if (!file) return null;
@@ -1147,7 +1158,11 @@ async function listClaudeSessions(options, panes) {
         loop: state.routine ? { routine: state.routine } : null,
         respawnFlags: Array.isArray(state.respawnFlags) ? state.respawnFlags : [],
         worktree: state.worktree || state.worktreePath || null,
-        transcriptPath: state.linkScanPath || null,
+        transcriptPath: await activeTranscript(
+          state.linkScanPath,
+          entry.cwd || state.cwd,
+          transcripts
+        ),
         cliVersion: state.cliVersion || null,
         pinned: pins.has(entry.id),
         order,
@@ -1159,7 +1174,7 @@ async function listClaudeSessions(options, panes) {
       session.displayState = deriveDisplayState(session, state.state || null);
       await addQuestion(session, {
         texts: [state.needsAsk?.text, state.needs, session.waitingFor, session.detail],
-        file: session.transcriptPath || claudeTranscript(session.cwd, session.sessionId),
+        file: session.transcriptPath,
       });
       return session;
     })

@@ -167,7 +167,32 @@ describe('listSessions - working only while a turn runs', () => {
     inFlight: { tasks: 2, queued: 0, kinds: ['local_agent'], drainableMonitors: 0 },
   };
 
+  // the job file knows its session but has no link-scan path (or one that no longer exists)
+  const bare = (id, state, transcript, linkScanPath) => {
+    write(path.join(home, 'projects', '-w', `${id}-sess.jsonl`), transcript);
+    fs.mkdirSync(path.join(home, 'jobs', id), { recursive: true });
+    fs.writeFileSync(
+      path.join(home, 'jobs', id, 'state.json'),
+      JSON.stringify({ ...state, sessionId: `${id}-sess`, cwd: '/w', linkScanPath })
+    );
+  };
+  const asking = () =>
+    endedTurn().map((r) =>
+      r.message?.content?.[0]?.text === 'Done.'
+        ? {
+            ...r,
+            message: {
+              ...r.message,
+              content: [{ type: 'text', text: 'Soll ich das Release jetzt schneiden?' }],
+            },
+          }
+        : r
+    );
+
   beforeAll(() => {
+    bare('nolink00', active, endedTurn());
+    bare('stale000', active, endedTurn(), path.join(home, 'projects', '-w', 'gone.jsonl'));
+    bare('prose000', { ...active, inFlight: { tasks: 0, queued: 0 } }, asking());
     job('ended000', active, endedTurn());
     job('running0', active, [...endedTurn(), queue('dequeue'), handBack]);
     job('asking00', { ...active, state: 'blocked' }, endedTurn());
@@ -178,6 +203,9 @@ describe('listSessions - working only while a turn runs', () => {
       { ...busy, id: 'running0' },
       { ...busy, id: 'asking00' },
       { ...busy, id: 'quiet000' },
+      { ...busy, id: 'nolink00' },
+      { ...busy, id: 'stale000' },
+      { ...busy, id: 'prose000' },
       { kind: 'interactive', status: 'busy', pid: 77, cwd: '/w', sessionId: 'term-session' },
     ];
   });
@@ -193,5 +221,15 @@ describe('listSessions - working only while a turn runs', () => {
       quiet000: 'idle',
     });
     expect(rows.find((r) => r.kind === 'interactive')?.displayState).toBe('interactive');
+  });
+
+  it('R2-4: the transcript of the session answers when the job has no usable link-scan path', async () => {
+    const rows = await listSessions({ all: true });
+    const by = (id) => rows.find((r) => r.id === id);
+    // an ended turn with tasks left is Waiting, not Working on a stale busy flag
+    expect(by('nolink00')).toMatchObject({ turn: 'idle', displayState: 'waiting' });
+    expect(by('stale000')).toMatchObject({ turn: 'idle', displayState: 'waiting' });
+    // and the final question of that transcript is read
+    expect(by('prose000').question).toMatchObject({ source: 'prose' });
   });
 });
