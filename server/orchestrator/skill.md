@@ -55,7 +55,7 @@ from {{OWNER}}. Don't write your own sender line.
 ## start
 
 ```
-orkumo start --project <path|name> [--harness claude|omp] [--name <name>] [--orchestrator] <prompt…>
+orkumo start --project <path|name> [--harness claude|omp] [--name <name>] [--thread <id>] [--orchestrator] <prompt…>
 ```
 
 `--project`: an absolute path, or a project name from `orkumo projects` (case-insensitive, a unique
@@ -83,7 +83,10 @@ orkumo thread undo                               # takes back the last rename/me
 Opens a thread in the owner's chat for a topic and prints its tag (`[Thread: <Project> · <Task>]`).
 New topic without an agent → `orkumo thread open "<title>"` and start your answers on it with
 its tag; agents you start get their own thread automatically (`orkumo start` from your session
-opens one named after the agent; its messages and your answers to them land there).
+opens one named after the agent; its messages and your answers to them land there). A successor
+of an agent (restart, handoff) continues that thread with `--thread <id>` (an id of
+`orkumo thread list`, a unique prefix is enough): it joins it whatever it is called or asked.
+Without `--thread` Orkumo infers the topic from the name or prompt.
 
 Names: Orkumo names threads after their project (linked agent, status task, or the project your
 answer names). On your first answer in a new thread without a project name: name it after the

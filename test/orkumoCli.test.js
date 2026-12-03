@@ -488,6 +488,36 @@ describe('commands', () => {
     expect(err).toMatch(/--name is ignored/);
   });
 
+  it('R2-2: start --thread carries the thread a successor continues to both start routes', async () => {
+    const claude = await cli(
+      ['start', '--project', 'app', '--thread', 'abcd1234', 'Fix', 'the', 'login'],
+      { 'POST /agents/dispatch': () => [201, { id: 'new1' }] }
+    );
+    expect(claude.code).toBe(0);
+    expect(claude.calls[1].body).toMatchObject({ prompt: 'Fix the login', thread: 'abcd1234' });
+    const omp = await cli(
+      [
+        'start',
+        '--project',
+        '/p/api',
+        '--harness',
+        'omp',
+        '--thread',
+        'abcd1234',
+        'Write',
+        'tests',
+      ],
+      { 'POST /orchestrator/panes': () => [201, { paneId: 'work-9', sessionId: 'u9' }] }
+    );
+    expect(omp.code).toBe(0);
+    expect(omp.calls[1].body).toMatchObject({ prompt: 'Write tests', thread: 'abcd1234' });
+    // without the flag nothing is sent: the server infers the topic
+    const plain = await cli(['start', '--project', 'app', 'Fix the login'], {
+      'POST /agents/dispatch': () => [201, { id: 'new1' }],
+    });
+    expect(plain.calls[1].body).not.toHaveProperty('thread');
+  });
+
   it('start: follows the default harness and rejects ones without a pane or bad prompts', async () => {
     const routes = {
       'GET /orchestrator/projects': () => [200, { projects: PROJECTS, defaultHarness: 'omp' }],

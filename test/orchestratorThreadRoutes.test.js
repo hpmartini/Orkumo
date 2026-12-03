@@ -98,7 +98,7 @@ beforeAll(async () => {
   ];
   fs.writeFileSync(
     path.join(home, 'claude'),
-    `#!/bin/sh\ncase " $* " in\n  *" --bg "*) echo "backgrounded · ${JOB} · fix-login" ;;\n  *) echo '${JSON.stringify(sessions)}' ;;\nesac\n`,
+    `#!/bin/sh\ncase " $* " in\n  *" --bg "*) echo "backgrounded · $(cat "${home}/next-job" 2>/dev/null || echo ${JOB}) · fix-login" ;;\n  *) echo '${JSON.stringify(sessions)}' ;;\nesac\n`,
     { mode: 0o755 }
   );
   fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ directories: [projects] }));
@@ -242,6 +242,57 @@ describe('orkumo start opens a thread for the new agent (AC-5)', () => {
     });
     expect(ui.status).toBe(201);
     expect((await threads()).threads).toHaveLength(count);
+  });
+});
+
+describe('R2-2: a successor continues the thread the start names', () => {
+  const nextJob = (id) => fs.writeFileSync(path.join(home, 'next-job'), id);
+  afterAll(() => fs.rmSync(path.join(home, 'next-job'), { force: true }));
+
+  it('joins that thread, not one inferred from its name or prompt', async () => {
+    const [a] = (await threads()).threads.filter((t) => t.agents.includes(JOB));
+    nextJob('job67890');
+    const run = cli(
+      [
+        'start',
+        '--project',
+        shop,
+        '--harness',
+        'claude',
+        '--name',
+        'a-different-name',
+        '--thread',
+        a.id.slice(0, 8),
+        'Continue the login work with all the handoff context',
+      ],
+      ORCH
+    );
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+    const linked = (await threads()).threads.filter((t) => t.agents.includes('job67890'));
+    expect(linked.map((t) => t.id)).toEqual([a.id]);
+  });
+
+  it('an unknown thread refuses the start before an agent runs', async () => {
+    nextJob('job99999');
+    const before = (await threads()).threads.length;
+    const run = cli(
+      [
+        'start',
+        '--project',
+        shop,
+        '--harness',
+        'claude',
+        '--thread',
+        'nosuchthread',
+        'Do the thing now',
+      ],
+      ORCH
+    );
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toMatch(/No thread/);
+    expect((await threads()).threads).toHaveLength(before);
+    expect((await threads()).threads.some((t) => t.agents.includes('job99999'))).toBe(false);
   });
 });
 

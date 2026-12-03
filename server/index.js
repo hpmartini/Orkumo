@@ -1487,6 +1487,11 @@ const agentDispatchSchema = z.object({
     .string()
     .regex(/^[\w.:-]{1,200}$/)
     .optional(),
+  // `orkumo start --thread`: the thread of that orchestrator the new agent continues
+  thread: z
+    .string()
+    .regex(/^[\w.:-]{1,200}$/)
+    .optional(),
 });
 const agentReplySchema = z.object({
   // typed into the agent like a pane message: no control characters besides tab / newline (an ESC or
@@ -1709,7 +1714,7 @@ app.get('/api/agents/stream', (req, res) => {
  */
 app.post('/api/agents/dispatch', agentLimiter, validate(agentDispatchSchema), async (req, res) => {
   const now = Date.now();
-  const { orchestrator: sender, ...opts } = req.body;
+  const { orchestrator: sender, thread: threadRef, ...opts } = req.body;
   const asOrchestrator = opts.profile === 'orchestrator';
   const gated = await startGateFor(req);
   if (gated) return res.status(gated.status).json({ error: gated.error });
@@ -1729,8 +1734,11 @@ app.post('/api/agents/dispatch', agentLimiter, validate(agentDispatchSchema), as
     return started;
   };
   try {
+    // a thread that is not there refuses the start: nothing runs for a continuation of nothing
+    const threadId = await startThreadId(sender, threadRef);
     const result = await (asOrchestrator ? oneStartAtATime(start) : start());
     await openAgentThread(sender, {
+      threadId,
       agents: [result.id],
       cwd: opts.cwd,
       name: result.name || opts.name || result.id,
@@ -3099,11 +3107,23 @@ const startTopic = (cwd, key) =>
   key ? crypto.createHash('sha1').update(`${cwd}\n${key}`).digest('hex') : undefined;
 
 /**
+ * The id of the thread `orkumo start --thread <ref>` continues (its id or a unique prefix, as
+ * `orkumo thread list` prints it): checked before the agent starts. undefined without a ref; a
+ * ref that is no thread of the calling orchestrator refuses the start
+ */
+async function startThreadId(sender, ref) {
+  if (!ref) return undefined;
+  const owner = sender ? await chatOrchestrator(sender) : null;
+  if (!owner) throw orchestratorReports.httpError(404, 'Not an orchestrator chat');
+  return orchestratorThreads.findThread(ownerThreads(owner), ref).id;
+}
+
+/**
  * `orkumo start` from an orchestrator chat: a thread for the new agent, named after it and its
  * project, opened at `now` (taken before the start, so before the agent can answer). Never fails
  * the start: the agent runs already
  */
-async function openAgentThread(sender, { agents, cwd, name, now, prompt, topicKey }) {
+async function openAgentThread(sender, { agents, cwd, name, now, prompt, topicKey, threadId }) {
   if (!sender) return;
   try {
     const owner = await chatOrchestrator(sender);
@@ -3121,6 +3141,7 @@ async function openAgentThread(sender, { agents, cwd, name, now, prompt, topicKe
             ? { text: prompt, at: now, agentId: agents[0], from: 'agent' }
             : agentOrigin(agents, owner.sessions, now),
           topic: startTopic(cwd, topicKey),
+          threadId,
         },
       ],
       { start: true }
@@ -3668,6 +3689,7 @@ app.post(
       cwd: pathSchema,
       prompt: panePromptSchema,
       orchestrator: orchestratorRefSchema.optional(),
+      thread: orchestratorRefSchema.optional(),
     })
   ),
   async (req, res) => {
@@ -3681,6 +3703,7 @@ app.post(
         agentService.getAllowedDirectories(),
         'Working directory'
       );
+      const threadId = await startThreadId(req.body.orchestrator, req.body.thread);
       const { model, permissionMode } = settingsService.getAgentViewSettings().dispatch;
       const started = await orchestrator.startAgentPane(
         { harness: req.body.harness, cwd, prompt: req.body.prompt, model, permissionMode },
@@ -3688,6 +3711,7 @@ app.post(
       );
       const sid = started.sessionId;
       await openAgentThread(req.body.orchestrator, {
+        threadId,
         // the id `orkumo send` names it by: omp rows are omp-<session>
         agents: [req.body.harness === 'omp' ? `omp-${sid}` : sid, sid],
         cwd,

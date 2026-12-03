@@ -885,6 +885,73 @@ describe('a successor of an agent in a thread', () => {
     expect(s.list('lead')).toHaveLength(2);
   });
 
+  it('R2-2: joins the thread the start names, whatever its name, prompt and topic', () => {
+    const s = createThreadStore(tmp());
+    const [thread] = first(s);
+    const other = s.create('lead', { name: { project: 'Shop', task: 'Cart' }, now: T0 });
+    expect(
+      s.addAgentThreads(
+        'lead',
+        [
+          {
+            agents: ['job2'],
+            name: { project: 'Shop', task: 'A brief with more handoff context' },
+            topic: 'topic-other-words',
+            threadId: thread.id,
+            now: T0,
+          },
+        ],
+        { start: true }
+      )
+    ).toEqual([]);
+    expect(s.list('lead')).toHaveLength(2);
+    expect(s.list('lead').find((t) => t.id === thread.id).agents).toEqual(['job1', 'job2']);
+    expect(s.list('lead').find((t) => t.id === other.id).agents).toEqual([]);
+  });
+
+  it('R2-2: two starts of one name with different threads stay in their threads', () => {
+    const s = createThreadStore(tmp());
+    const a = s.create('lead', { name: { project: 'Shop', task: 'A' }, now: T0 });
+    const b = s.create('lead', { name: { project: 'Shop', task: 'B' }, now: T0 });
+    const start = (agent, threadId) =>
+      s.addAgentThreads(
+        'lead',
+        [
+          {
+            agents: [agent],
+            name: { project: 'Shop', task: 'fix' },
+            topic: 'same',
+            threadId,
+            now: T0,
+          },
+        ],
+        { start: true }
+      );
+    start('job1', a.id);
+    start('job2', b.id);
+    const by = (id) => s.list('lead').find((t) => t.id === id).agents;
+    expect([by(a.id), by(b.id)]).toEqual([['job1'], ['job2']]);
+  });
+
+  it('R2-2: a closed thread the start names opens again', () => {
+    const s = createThreadStore(tmp());
+    const [thread] = first(s);
+    s.update('lead', thread.id, { closed: true });
+    s.addAgentThreads(
+      'lead',
+      [
+        {
+          agents: ['job2'],
+          name: { project: 'Shop', task: 'x' },
+          threadId: thread.id,
+          now: T0 + 5,
+        },
+      ],
+      { start: true }
+    );
+    expect(s.list('lead')[0]).toMatchObject({ closed: false, reopenedAt: T0 + 5 });
+  });
+
   it('lets go of a bound thread a poll linked the successor to', () => {
     const s = createThreadStore(tmp());
     first(s);

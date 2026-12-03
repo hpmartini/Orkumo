@@ -364,17 +364,25 @@ export function createThreadStore(dir) {
           const linking = doc.threads.filter((t) =>
             t.agents.some((a) => linksAgent(a, init.agents))
           );
-          if (linking.some((t) => !start || !t.binding)) continue;
+          // a start that names its thread (`orkumo start --thread`) continues exactly that one,
+          // whatever the agent is called or asked; only without it the topic is inferred
+          const named = start && init.threadId && doc.threads.find((t) => t.id === init.threadId);
+          if (!named && linking.some((t) => !start || !t.binding)) continue;
           // a successor continues the topic: it joins the thread of that topic (a restart, a
           // handoff) instead of opening a second one. The topic is the id the start carried, never
           // the display name: that one changes when the agent titles itself
           const topic =
-            start && init.topic && doc.threads.find((t) => !t.closed && t.topic === init.topic);
+            named ||
+            (start && init.topic && doc.threads.find((t) => !t.closed && t.topic === init.topic));
           if (topic) {
             for (const t of linking) {
               if (t !== topic) t.agents = t.agents.filter((a) => !linksAgent(a, init.agents));
             }
             topic.agents = [...new Set([...topic.agents, ...init.agents])];
+            if (topic.closed) {
+              topic.closed = false;
+              topic.reopenedAt = init.now;
+            }
             if (!topic.origin && init.origin) topic.origin = init.origin;
             continue;
           }

@@ -34,10 +34,12 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
                                           delivery (--timeout <s>, default 600); the flags
                                           come before the message
   orkumo queue [id] [--json]              held messages of the agents and their delivery history
-  orkumo start --project <path|name> [--harness claude|omp] [--name n] [--orchestrator] <prompt…|->
+  orkumo start --project <path|name> [--harness claude|omp] [--name n] [--thread <id>] [--orchestrator] <prompt…|->
                                           start a new agent in a project; --orchestrator: with
                                           Remote Control (Claude app), workers run without;
-                                          from an orchestrator: a thread of its own in your chat
+                                          from an orchestrator: a thread of its own in your chat;
+                                          --thread <id>: a successor (restart, handoff) joins that
+                                          thread of "orkumo thread list" instead
   orkumo thread open <title…>             open a thread in your chat for a topic without an agent
                                           ("Project · Topic");
                                           start your answers on it with the tag it prints
@@ -74,7 +76,14 @@ const COMMANDS = {
   show: { last: false, json: true },
   send: { answer: true, wait: true, timeout: false, json: true },
   queue: { json: true },
-  start: { project: false, harness: false, name: false, orchestrator: true, json: true },
+  start: {
+    project: false,
+    harness: false,
+    name: false,
+    thread: false,
+    orchestrator: true,
+    json: true,
+  },
   stop: {},
   'handoff-reset': { pane: false, auto: true, json: true, session: false },
   projects: { json: true },
@@ -919,9 +928,12 @@ export async function run(argv, deps = {}) {
         // an orchestrator gets a thread for the new agent in its chat
         const sender = senderId(deps.env ?? process.env);
         const from = sender ? { orchestrator: sender } : {};
+        // a successor names the thread it continues; without it the server infers the topic
+        const thread = flags.thread ? { thread: String(flags.thread) } : {};
         if (harness === 'claude') {
           const result = await api('POST', '/agents/dispatch', {
             ...from,
+            ...thread,
             prompt,
             cwd,
             // worker: no dialog/plan/remote/artifact tools, strict MCP; orchestrator: Remote
@@ -936,7 +948,13 @@ export async function run(argv, deps = {}) {
           return 0;
         }
         if (flags.name) err('Note: Oh My Pi names its sessions itself; --name is ignored.');
-        const result = await api('POST', '/orchestrator/panes', { ...from, harness, cwd, prompt });
+        const result = await api('POST', '/orchestrator/panes', {
+          ...from,
+          ...thread,
+          harness,
+          cwd,
+          prompt,
+        });
         if (flags.json) return json(result);
         out(`Started omp-${result.sessionId} in Orkumo pane ${result.paneId} (${cwd}).`);
         return 0;
@@ -1034,7 +1052,8 @@ export async function run(argv, deps = {}) {
         } catch (error) {
           // 409 = a job is already running, 400/404 = the pane cannot be reset: own exit codes
           if (error instanceof CliError && error.status) {
-            const code = error.status === 409 ? 3 : error.status === 400 || error.status === 404 ? 2 : 1;
+            const code =
+              error.status === 409 ? 3 : error.status === 400 || error.status === 404 ? 2 : 1;
             throw new CliError(error.message, code);
           }
           throw error;
