@@ -341,6 +341,13 @@ describe('backfill from the transcript (AC-7)', () => {
         t0 + 9900
       ),
     ];
+    // the worker's own transcript: its first real prompt is the request of its thread
+    const workerDir = path.join(home, '.claude', 'projects', shop.replace(/[^a-zA-Z0-9]/g, '-'));
+    fs.mkdirSync(workerDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(workerDir, `${WORKER}.jsonl`),
+      `${JSON.stringify(user('Review the cart.\n\nList every bug you find.\nThen stop.', t0 - 5000, { uuid: 'w1' }))}\n${JSON.stringify(user('A later instruction', t0 - 4000, { uuid: 'w2' }))}\n`
+    );
     const pre = (await threads()).threads;
     const dir = path.join(home, '.claude', 'projects', tmp.replace(/[^a-zA-Z0-9]/g, '-'));
     fs.mkdirSync(dir, { recursive: true });
@@ -363,6 +370,13 @@ describe('backfill from the transcript (AC-7)', () => {
     // the backlog was in the main chat: read up to the backfill, not unread from its start
     expect(byAgent(docs).readAt).toBeGreaterThanOrEqual(polled);
     expect(byAgent(WORKER)).toMatchObject({ name: { project: 'demo-shop' } });
+    // the first real prompt of the worker, whole, never a preview of it
+    expect(byAgent(WORKER).origin).toMatchObject({
+      text: 'Review the cart.\n\nList every bug you find.\nThen stop.',
+      from: 'agent',
+    });
+    // a sender without a transcript to read: no origin rather than a guess
+    expect(byAgent(docs).origin).toBe(null);
     expect(existing.filter((t) => t.agents.includes(JOB))).toHaveLength(1);
     for (const id of ['deadbeef99', 'feedface77', 'abcdef9876'])
       expect(byAgent(id), id).toBeUndefined();

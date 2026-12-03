@@ -773,6 +773,53 @@ export function taggedText(text, tag) {
   return `${sent[0].trimEnd()}\n${tag}\n${body.slice(sent[0].length)}`;
 }
 
+const HEAD_BYTES = 1024 * 1024;
+
+/**
+ * The first real user prompt of a worker's transcript (`reader`: its entry of TRANSCRIPT_READERS,
+ * which leaves out wrappers, command output and tool results), whole. Read from the head of the
+ * file once per (size, mtime). null when the file has none or cannot be read
+ */
+export function createFirstPrompt() {
+  const memo = new Map();
+  return async function firstPrompt(file, reader) {
+    let stat;
+    try {
+      stat = await fsp.stat(file);
+    } catch {
+      return null;
+    }
+    const hit = memo.get(file);
+    if (hit && hit.size === stat.size && hit.mtimeMs === stat.mtimeMs) return hit.text;
+    let text = null;
+    try {
+      const handle = await fsp.open(file, 'r');
+      try {
+        const buffer = Buffer.alloc(Math.min(stat.size, HEAD_BYTES));
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+        const head = buffer.subarray(0, bytesRead).toString('utf8');
+        // whole lines only: the cut one at the end of a big file is not a record
+        const lines = (bytesRead < stat.size ? head.slice(0, head.lastIndexOf('\n')) : head)
+          .split('\n')
+          .filter(Boolean);
+        for (const event of reader.historyEvents(lines, Infinity)) {
+          const typed = event.type === 'devorbit_user' ? String(event.text ?? '') : '';
+          if (typed.trim() && !AGENT_MESSAGE_RE.test(typed)) {
+            text = typed;
+            break;
+          }
+        }
+      } finally {
+        await handle.close();
+      }
+    } catch {
+      text = null;
+    }
+    memo.set(file, { size: stat.size, mtimeMs: stat.mtimeMs, text });
+    return text;
+  };
+}
+
 /**
  * The request a message the owner typed makes of a thread: the one thread whose tag leads the
  * text, when that thread has no request yet, and the text behind the tag. null otherwise

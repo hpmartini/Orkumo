@@ -3088,15 +3088,27 @@ const mentionNames = (registry, report) => [
   })),
 ];
 
+const firstPrompt = orchestratorThreads.createFirstPrompt();
+
 /**
- * The origin of a thread of an agent: the first prompt of that agent (its session file), the
- * request that made the thread. null when the agent has no prompt to read (its file is not here)
+ * The origin of a thread of an agent: the first real user prompt in the agent's own transcript
+ * (Claude: the transcript its row resolves to; omp: its session file), whole - never the row's
+ * flattened preview. null when no transcript is there to establish it
  */
-const agentOrigin = (agents, sessions, at) => {
+const agentOrigin = async (agents, sessions, at) => {
   const session = (agents ?? [])
     .map((id) => orchestrator.findSessionByRef(sessions, id))
     .find(Boolean);
-  const text = session?.prompt ?? null;
+  if (!session) return null;
+  const omp = session.id.startsWith('omp-');
+  const reader = TRANSCRIPT_READERS[omp ? 'omp' : 'claude'];
+  const sessionId = omp ? (session.sessionId ?? session.id.slice(4)) : session.sessionId;
+  const file =
+    (!omp && session.transcriptPath) ||
+    (sessionId && reader.idRe.test(sessionId)
+      ? await reader.findTranscript(sessionId, session.cwd)
+      : null);
+  const text = file ? await firstPrompt(file, reader) : null;
   return text ? { text, at: at ?? Date.now(), agentId: session.id, from: 'agent' } : null;
 };
 
@@ -3141,7 +3153,7 @@ async function openAgentThread(sender, { agents, cwd, name, now, prompt, topicKe
           // what the start asked for, in full: the row's own prompt is a flattened preview
           origin: prompt
             ? { text: prompt, at: now, agentId: agents[0], from: 'agent' }
-            : agentOrigin(agents, owner.sessions, now),
+            : await agentOrigin(agents, owner.sessions, now),
           topic: startTopic(cwd, topicKey),
           threadId,
         },
@@ -3205,7 +3217,7 @@ async function backfillAgentThreads(owner, registry) {
         task: name || id,
       },
       now: ts - 1,
-      origin: agentOrigin(agents, owner.sessions, ts),
+      origin: await agentOrigin(agents, owner.sessions, ts),
       // what was in the main chat until now counts as read
       readAt: Date.now(),
     });
@@ -3310,7 +3322,7 @@ async function threadList(owner) {
   let origins = false;
   for (const thread of threads) {
     if (thread.origin || !(thread.agents ?? []).length) continue;
-    const origin = agentOrigin(thread.agents, owner.sessions, thread.createdAt);
+    const origin = await agentOrigin(thread.agents, owner.sessions, thread.createdAt);
     if (!origin) continue;
     threadStore.update(threadKey(owner, thread.id), thread.id, { origin });
     origins = true;

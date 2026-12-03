@@ -25,6 +25,7 @@ import {
   createUnansweredCounter,
   DRAFT_GRACE_MS,
   originEntryKey,
+  createFirstPrompt,
   threadForAnswer,
 } from '../server/services/orchestratorThreads.js';
 import example from '../server/orchestrator/report.example.json';
@@ -1170,6 +1171,73 @@ describe('R2-1: the thread an answer to a status entry goes to', () => {
       { kind: 'answer', key: 'm1', text: 'Understood.', first: 'Understood.', ts: 6 },
     ];
     expect(routeEntries(items, [w])).toEqual(['w', 'w']);
+  });
+});
+
+describe('R2-8: the first prompt of a worker', () => {
+  const write = (name, records) => {
+    const file = path.join(tmp(), name);
+    fs.writeFileSync(file, records.map((r) => `${JSON.stringify(r)}\n`).join(''));
+    return file;
+  };
+  const long = `Plan the release.\n\n${'Check every package carefully. '.repeat(20)}\nThen report.`;
+
+  it('Claude: the first user prompt of the transcript, whole', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = write('c.jsonl', [
+      {
+        type: 'user',
+        uuid: 'a',
+        timestamp: new Date(T0).toISOString(),
+        message: { role: 'user', content: long },
+      },
+      {
+        type: 'user',
+        uuid: 'b',
+        timestamp: new Date(T0 + 1).toISOString(),
+        message: { role: 'user', content: 'later' },
+      },
+    ]);
+    expect(await createFirstPrompt()(file, TRANSCRIPT_READERS.claude)).toBe(long);
+  });
+
+  it('omp: the first user message of the session file, not the one-line preview', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = write('o.jsonl', [
+      {
+        type: 'session',
+        id: '0c0c0c0c-0000-4000-8000-000000000003',
+        cwd: '/w',
+        timestamp: new Date(T0).toISOString(),
+      },
+      {
+        type: 'message',
+        id: 'm1',
+        timestamp: new Date(T0).toISOString(),
+        message: { role: 'user', content: [{ type: 'text', text: long }] },
+      },
+    ]);
+    expect(await createFirstPrompt()(file, TRANSCRIPT_READERS.omp)).toBe(long);
+  });
+
+  it('null when nothing in the file is a user prompt, or the file is unreadable', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = write('n.jsonl', [{ type: 'summary', summary: 'x' }]);
+    const first = createFirstPrompt();
+    expect(await first(file, TRANSCRIPT_READERS.claude)).toBe(null);
+    expect(await first(path.join(tmp(), 'missing.jsonl'), TRANSCRIPT_READERS.claude)).toBe(null);
+  });
+
+  it('is read again when the file changes, not before', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = write('s.jsonl', [{ type: 'summary', summary: 'x' }]);
+    const first = createFirstPrompt();
+    expect(await first(file, TRANSCRIPT_READERS.claude)).toBe(null);
+    fs.appendFileSync(
+      file,
+      `${JSON.stringify({ type: 'user', uuid: 'a', timestamp: new Date(T0).toISOString(), message: { role: 'user', content: 'Now there is one' } })}\n`
+    );
+    expect(await first(file, TRANSCRIPT_READERS.claude)).toBe('Now there is one');
   });
 });
 
