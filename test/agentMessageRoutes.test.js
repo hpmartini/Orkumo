@@ -253,6 +253,14 @@ describe('agent message routes over a real delivery queue', () => {
       expect(typed).toEqual([['job1', `${PEER.trimEnd()}\n${TAG}\ndone`]]);
     });
 
+    it('a held peer message carries the text exactly as it will be delivered', async () => {
+      probeState = WORKING;
+      await reply({ text: `${PEER}done`, from: 'w1' });
+      expect(queue.heldFor('job:job1')).toMatchObject([
+        { text: `${PEER.trimEnd()}\n${TAG}\ndone`, source: 'ui' },
+      ]);
+    });
+
     it('a reply that resumes the job is tagged too', async () => {
       row = null;
       await reply({ text: `${PEER}done`, from: 'w1' });
