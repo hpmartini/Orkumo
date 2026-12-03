@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn } from 'child_process';
+import { TextDecoder } from 'util';
 import fs from 'fs';
 import net from 'net';
 import os from 'os';
