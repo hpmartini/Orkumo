@@ -20,6 +20,7 @@ import {
   replySource,
   typedTextSchema,
 } from '../server/services/agentMessages.js';
+import { taggedText } from '../server/services/orchestratorThreads.js';
 import { createDeliveryQueue } from '../server/services/deliveryQueue.js';
 import {
   createPtySession,
@@ -28,6 +29,8 @@ import {
   paneHasAgentPty,
 } from '../server/services/ptyService.js';
 
+const TAG = '[Thread: Shop · Login]';
+const PEER = '[from agent w1 "worker" via orkumo send]\n\n';
 const quiet = { warn() {}, error() {}, log() {} };
 
 const JOB = { kind: 'background', id: 'job1', pid: 4242, state: 'working', waitingFor: null };
@@ -85,6 +88,9 @@ describe('agent message routes over a real delivery queue', () => {
       res.status(403).json({ error: 'refused' });
       return true;
     };
+    // the thread lookup is the edge: a sender that works in a thread gets the tag of that thread
+    const tagPeerMessage = async (req) =>
+      req.body.from ? taggedText(req.body.text, TAG) : req.body.text;
     const app = express();
     app.use(express.json());
     app.post(
@@ -95,13 +101,19 @@ describe('agent message routes over a real delivery queue', () => {
         liveJob: async (id) => (row && row.id === id ? row : null),
         replySession,
         guardEnding,
+        tagPeerMessage,
         sendError: (res, error) => res.status(error.status || 500).json({ error: error.message }),
       })
     );
     app.post(
       PANE_MESSAGE_PATH,
       validate(paneSchema),
-      createPaneMessageHandler({ queue, paneHasPty: () => paneRunning, guardEnding })
+      createPaneMessageHandler({
+        queue,
+        paneHasPty: () => paneRunning,
+        guardEnding,
+        tagPeerMessage,
+      })
     );
     server = app.listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
@@ -227,6 +239,79 @@ describe('agent message routes over a real delivery queue', () => {
       expect(res.status).toBe(403);
       expect(typed).toEqual([]);
       expect(replySession).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('peer messages carry the tag of their thread (R1)', () => {
+    it('a reply to a live job is tagged before the queue', async () => {
+      const res = await reply({ text: `${PEER}done`, from: 'w1' });
+      expect(res.status).toBe(200);
+      expect(typed).toEqual([['job1', `${PEER.trimEnd()}\n${TAG}\ndone`]]);
+    });
+
+    it('a reply that resumes the job is tagged too', async () => {
+      row = null;
+      await reply({ text: `${PEER}done`, from: 'w1' });
+      expect(replySession).toHaveBeenCalledWith(
+        'job1',
+        `${PEER.trimEnd()}\n${TAG}\ndone`,
+        expect.anything()
+      );
+    });
+
+    it('a dialog key or a `!` line from a linked sender stays untagged', async () => {
+      probeState = DIALOG;
+      row = WAITING_JOB;
+      await reply({ text: '1', from: 'w1' });
+      await reply({ text: '!ls', from: 'w1' });
+      expect(typed).toEqual([
+        ['job1', '1'],
+        ['job1', '!ls'],
+      ]);
+    });
+
+    it('an explicit answer to a dialog stays untagged on both routes', async () => {
+      probeState = DIALOG;
+      row = WAITING_JOB;
+      await reply({ text: 'allow once', from: 'w1', source: 'answer' });
+      await message({ text: 'allow once', from: 'w1', source: 'answer' });
+      expect(typed).toEqual([
+        ['job1', 'allow once'],
+        ['p1', 'allow once'],
+      ]);
+    });
+
+    it('the ending guard sees the text as the sender typed it, not the tagged one', async () => {
+      let seen = null;
+      const app = express();
+      app.use(express.json());
+      app.post(
+        PANE_MESSAGE_PATH,
+        validate(paneSchema),
+        createPaneMessageHandler({
+          queue,
+          paneHasPty: () => true,
+          guardEnding: async (req, res) => {
+            seen = req.body.text;
+            res.status(403).json({ error: 'refused' });
+            return true;
+          },
+          tagPeerMessage: async (req) => taggedText(req.body.text, TAG),
+        })
+      );
+      const local = app.listen(0, '127.0.0.1');
+      await new Promise((resolve) => local.once('listening', resolve));
+      const res = await fetch(
+        `http://127.0.0.1:${local.address().port}${PANE_MESSAGE_PATH.replace(':paneId', 'p1')}`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text: '/exit', from: 'w1' }),
+        }
+      );
+      await new Promise((resolve) => local.close(resolve));
+      expect(res.status).toBe(403);
+      expect(seen).toBe('/exit');
     });
   });
 

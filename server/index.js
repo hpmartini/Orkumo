@@ -2206,6 +2206,24 @@ app.get('/api/agents/:id/logs', validateParams(agentIdSchema), async (req, res) 
   }
 });
 
+/**
+ * A peer message of an agent that works in a thread carries the thread's tag line: the chat
+ * routes it into that thread instead of the main chat (the UI reads the tag, not the sender).
+ * The text goes into the queue with the tag line, so the route reads it after the tag.
+ */
+const tagPeerMessage = async (req) => {
+  const from = req.body.from;
+  if (!from) return req.body.text;
+  try {
+    const owner = await chatOrchestrator(req.params.paneId ?? req.params.id);
+    const tag = owner ? orchestratorThreads.threadTagForSender(ownerThreads(owner), from) : null;
+    return tag ? orchestratorThreads.taggedText(req.body.text, tag) : req.body.text;
+  } catch (error) {
+    console.warn('[orchestrator] thread of a peer message:', error.message);
+    return req.body.text;
+  }
+};
+
 app.post(
   AGENT_REPLY_PATH,
   agentLimiter,
@@ -2218,6 +2236,7 @@ app.post(
     // `/exit` or a `!` shell line typed into an orchestrator ends it like a stop does
     guardEnding: async (req, res, { ref }) =>
       orchestrator.endsOrRunsShell(req.body.text) && (await refuseEnding(req, res, { ref })),
+    tagPeerMessage,
     sendError: sendAgentError,
   })
 );
@@ -2284,24 +2303,6 @@ app.post(
     }
   }
 );
-
-/**
- * A peer message of an agent that works in a thread carries the thread's tag line: the chat
- * routes it into that thread instead of the main chat (the UI reads the tag, not the sender).
- * The text goes into the queue with the tag line, so the route reads it after the tag.
- */
-const tagPeerMessage = async (req) => {
-  const from = req.body.from;
-  if (!from) return req.body.text;
-  try {
-    const owner = await chatOrchestrator(req.params.paneId);
-    const tag = owner ? orchestratorThreads.threadTagForSender(ownerThreads(owner), from) : null;
-    return tag ? orchestratorThreads.taggedText(req.body.text, tag) : req.body.text;
-  } catch (error) {
-    console.warn('[orchestrator] thread of a peer message:', error.message);
-    return req.body.text;
-  }
-};
 
 /** Types a message into an agent pane's terminal and submits it (quick window follow-ups) */
 app.post(

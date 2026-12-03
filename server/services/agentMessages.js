@@ -77,6 +77,22 @@ export function replySource(text) {
 }
 
 /**
+ * The text a route submits: a peer message of an agent that works in a thread carries the tag line
+ * of that thread (`tagPeerMessage`). Never a dialog answer - an explicit `source: 'answer'`, a
+ * key of the peek panel or a `!` line - which goes into the dialog exactly as given. Call it
+ * after the ending guard, so the guard reads what the sender typed.
+ *
+ * @param {object} req the request
+ * @param {((req: object) => Promise<string>)|undefined} tagPeerMessage
+ * @returns {Promise<string>}
+ */
+async function submittedText(req, tagPeerMessage) {
+  const { text, source } = req.body;
+  if (!tagPeerMessage || source === 'answer' || replySource(text) === 'answer') return text;
+  return tagPeerMessage(req);
+}
+
+/**
  * The handler of the pane message route: the message goes into the delivery queue, which holds it
  * until the agent's turn ends, so the harness reads one message per turn instead of a block of
  * text (briefings/2026-11-30-einzelzustellung.md).
@@ -89,13 +105,14 @@ export function replySource(text) {
  *   refuses the request when it would end the agent (an `/exit` or a `!` shell line)
  * @param {(req: object) => Promise<string>} [deps.tagPeerMessage] the text the route submits: a
  *   peer message of an agent that works in a thread carries the tag line of that thread, so the
- *   chat routes it there. The tag goes in before the guard and the submit: both read it
+ *   chat routes it there. The tag goes in after the guard (which reads the original) and before
+ *   the submit; a dialog answer is never tagged
  * @returns {(req: object, res: object) => Promise<void>}
  */
 export function createPaneMessageHandler({ queue, paneHasPty, guardEnding, tagPeerMessage }) {
   return async (req, res) => {
-    if (tagPeerMessage) req.body.text = await tagPeerMessage(req);
     if (guardEnding && (await guardEnding(req, res, { paneId: req.params.paneId }))) return;
+    req.body.text = await submittedText(req, tagPeerMessage);
     // 404 only when the pane has no agent terminal at all: a pane whose agent is busy keeps the
     // message in the queue until its turn ends
     if (!paneHasPty(req.params.paneId))
@@ -125,13 +142,23 @@ export function createPaneMessageHandler({ queue, paneHasPty, guardEnding, tagPe
  *   replies without the queue (agentService.replySession)
  * @param {(req: object, res: object, ctx: { ref: string }) => Promise<boolean>} [deps.guardEnding]
  *   refuses the request when it would end the agent (an `/exit` or a `!` shell line)
+ * @param {(req: object) => Promise<string>} [deps.tagPeerMessage] as for the pane route: the
+ *   queue and the resume path of `replySession` get the same tagged text
  * @param {(res: object, error: Error) => void} deps.sendError answers a failed request
  * @returns {(req: object, res: object) => Promise<void>}
  */
-export function createReplyHandler({ queue, liveJob, replySession, guardEnding, sendError }) {
+export function createReplyHandler({
+  queue,
+  liveJob,
+  replySession,
+  guardEnding,
+  tagPeerMessage,
+  sendError,
+}) {
   return async (req, res) => {
     try {
       if (guardEnding && (await guardEnding(req, res, { ref: req.params.id }))) return;
+      req.body.text = await submittedText(req, tagPeerMessage);
       const mode = req.body.mode || 'auto';
       const job = mode === 'resume' ? null : await liveJob(req.params.id);
       if (job) {
