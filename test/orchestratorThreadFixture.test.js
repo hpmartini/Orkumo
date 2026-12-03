@@ -60,23 +60,38 @@ describe('the threads of a real chat (anonymised fixture)', () => {
     expect(open(store.list('lead')).length).toBeLessThan(before);
   });
 
-  it('joins the thread of its topic when an agent is started again', () => {
+  it('joins the thread of its topic when an agent is started again, whatever it is called', () => {
     const store = storeOf();
     const [first] = store.list('lead');
-    const same = store
-      .list('lead')
-      .find((t) => t.name.project === first.name.project && t.name.task === first.name.task);
-    expect(same).toBeTruthy();
+    const before = store.list('lead').length;
+    const start = (agent, name) =>
+      store.addAgentThreads(
+        'lead',
+        [{ agents: [agent], name, topic: 'topic-x', now: Date.now() }],
+        {
+          start: true,
+        }
+      );
+    expect(start('omp-first-agent', { ...first.name })).toHaveLength(1);
+    expect(start('omp-new-agent', { project: first.name.project, task: 'Another title' })).toEqual(
+      []
+    );
+    expect(store.list('lead')).toHaveLength(before + 1);
+    const joined = store.list('lead').find((t) => t.agents.includes('omp-new-agent'));
+    expect(joined.agents).toEqual(['omp-first-agent', 'omp-new-agent']);
+  });
+
+  it('opens a thread of its own when only the display name matches an old thread', () => {
+    const store = storeOf();
+    const [first] = store.list('lead');
     const before = store.list('lead').length;
     const added = store.addAgentThreads(
       'lead',
-      [{ agents: ['omp-new-agent'], name: { ...first.name }, now: Date.now() }],
+      [{ agents: ['omp-new-agent'], name: { ...first.name }, topic: 'topic-y', now: Date.now() }],
       { start: true }
     );
-    expect(added).toEqual([]);
-    expect(store.list('lead')).toHaveLength(before);
-    const joined = store.list('lead').find((t) => t.agents.includes('omp-new-agent'));
-    expect(joined.agents).toContain('omp-new-agent');
+    expect(added).toHaveLength(1);
+    expect(store.list('lead')).toHaveLength(before + 1);
   });
 
   it('tells the request that made a thread', () => {
