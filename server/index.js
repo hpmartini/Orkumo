@@ -94,6 +94,7 @@ import { getDataPath } from './services/dataPath.js';
 import ghosttyRoutes from './services/ghosttyRoutes.js';
 import fileOpenRoutes from './services/fileOpenRoutes.js';
 import { usageRouter, getUsage } from './services/usageService.js';
+import { startGateRefusal } from './services/startGate.js';
 import {
   getAgentContexts,
   cachedProjectSessionCounts,
@@ -1709,6 +1710,8 @@ app.post('/api/agents/dispatch', agentLimiter, validate(agentDispatchSchema), as
   const now = Date.now();
   const { orchestrator: sender, ...opts } = req.body;
   const asOrchestrator = opts.profile === 'orchestrator';
+  const gated = await startGateFor(req);
+  if (gated) return res.status(gated.status).json({ error: gated.error });
   // An orchestrator started under the name (or role) of a live one is a second holder: only the UI
   // (Hape) may; workers keep any name. Marked here, so the next start sees it before the UI does.
   const start = async () => {
@@ -2533,6 +2536,15 @@ const agentCaller = (req) => {
     paneId: pane && /^[\w.:-]{1,200}$/.test(pane) ? pane : null,
   };
 };
+/**
+ * The start gate (services/startGate.js) for a start request. Only the Orkumo app itself (renderer secret) is exempt:
+ * an Origin header proves nothing to a guard whose counterpart is an agent with a shell.
+ */
+const startGateFor = (req) =>
+  startGateRefusal(
+    { ui: remoteAccess.hasRendererSecret(req) },
+    settingsService.getAgentViewSettings()
+  );
 /** Answers 403 and returns true when the caller may not end the session `ref` / the pane `paneId` runs */
 async function refuseEnding(req, res, { ref, paneId }) {
   const caller = agentCaller(req);
@@ -3631,6 +3643,8 @@ app.post(
   async (req, res) => {
     if (isRunningInDocker) return res.status(501).json({ error: 'Not available in Docker' });
     const now = Date.now();
+    const gated = await startGateFor(req);
+    if (gated) return res.status(gated.status).json({ error: gated.error });
     try {
       const cwd = agentService.assertAllowedPath(
         req.body.cwd,
@@ -3664,6 +3678,8 @@ app.post('/api/orchestrator/start', agentLimiter, sameSiteOnly, (req, res) => {
   const { harness, model, permissionMode } = settingsService.getAgentViewSettings().dispatch;
   return oneStartAtATime(async () => {
     try {
+      const gated = await startGateFor(req);
+      if (gated) return res.status(gated.status).json({ error: gated.error });
       const { dir } = ensureOrchestratorWorkspace();
       const role = req.body?.role == null ? null : orchestrator.assertRole(req.body.role, dir);
       // One live holder per role: only the UI (Hape) may start a second one
@@ -3701,6 +3717,9 @@ app.post(
   async (req, res) => {
     try {
       if (await refuseEnding(req, res, { ref: req.params.id })) return;
+      // a respawn starts the session's harness again: the same start gate as a new start
+      const gated = await startGateFor(req);
+      if (gated) return res.status(gated.status).json({ error: gated.error });
       res.json(await agentService.respawnSession(req.params.id));
     } catch (error) {
       sendAgentError(res, error);
@@ -4417,6 +4436,14 @@ const takeRevision = (req, res, next) => {
 };
 app.put('/api/settings/agent-view', takeRevision, validate(agentViewSettingsSchema), (req, res) => {
   try {
+    // the start gate guards the owner's quota: only the Orkumo app may change it (a page sending it unchanged is fine)
+    const gate = (v) => JSON.stringify(v ?? null);
+    if (
+      'startGate' in req.body &&
+      gate(req.body.startGate) !== gate(settingsService.getAgentViewSettings().startGate) &&
+      !remoteAccess.hasRendererSecret(req)
+    )
+      return res.status(403).json({ error: 'Only the Orkumo app may change startGate' });
     if (req.body.scopeCwd) {
       req.body.scopeCwd = agentService.assertAllowedPath(
         req.body.scopeCwd,
