@@ -141,17 +141,86 @@ describe('createBlockadeReporter', () => {
     expect(reporter.list()).toEqual([]);
   });
 
-  it('takes an agent report with its own text and dedups it by key', async () => {
+  it('takes an agent report with its own text behind the Orkumo head and dedups it by key', async () => {
     const { reporter, sent } = setup();
-    const text =
-      'Worker blockade: PR #12 waits for an approval since 09:00. Options: merge; close.';
+    const text = 'PR #12 waits for an approval since 09:00. Options: merge; close.';
     expect(await reporter.report({ key: 'approval:app:pr-12', text })).toMatchObject({
       duplicate: false,
     });
     expect(
       await reporter.report({ key: 'approval:app:pr-12', text: 'the same, other words' })
     ).toMatchObject({ duplicate: true });
-    expect(sent.map((s) => s.text)).toEqual([text]);
+    expect(sent.map((s) => s.text)).toEqual([`Orkumo blockade [approval:app:pr-12]: ${text}`]);
+  });
+
+  it('never types an agent report as a terminal command of the recipient', async () => {
+    const { reporter, sent } = setup();
+    await reporter.report({ key: 'k1', text: '/exit' });
+    await reporter.report({ key: 'k2', text: '!rm -rf ~' });
+    expect(sent.map((s) => s.text)).toEqual([
+      'Orkumo blockade [k1]: /exit',
+      'Orkumo blockade [k2]: !rm -rf ~',
+    ]);
+  });
+
+  it('sends again to a recipient whose queued report was dropped, once it is back', async () => {
+    const { reporter, sent, targets } = setup();
+    await reporter.report(startGateIncident(gateRefusal, { at: T0 }));
+    expect(reporter.forget('job:090adfa4-job')).toBe(true);
+    targets['090adfa4'] = null;
+    await reporter.flush();
+    expect(sent).toHaveLength(1);
+    targets['090adfa4'] = PROXY;
+    await reporter.flush();
+    await reporter.flush();
+    expect(sent).toHaveLength(2);
+  });
+
+  it('tells a recipient two refs name (id and prefix) once', async () => {
+    const { reporter, sent } = setup({ targets: { '090adfa4': PROXY, '090adfa4-job': PROXY } });
+    await reporter.report(startGateIncident(gateRefusal, { at: T0 }));
+    await reporter.flush();
+    expect(sent).toHaveLength(1);
+    expect(reporter.list()[0]).toMatchObject({ sentTo: ['090adfa4', '090adfa4-job'], pending: [] });
+  });
+
+  it('a reopened incident is sent even while the lookup of the old one still runs', async () => {
+    let release;
+    const gate = new Promise((r) => (release = r));
+    const sent = [];
+    const reporter = createBlockadeReporter({
+      file: null,
+      getConfig: () => blockadeConfig({ blockadeReports: { targets: ['090adfa4'] } }),
+      resolveTarget: async () => {
+        await gate;
+        return PROXY;
+      },
+      submit: async (target, text) => {
+        sent.push(text);
+        return { id: `m${sent.length}`, queued: true };
+      },
+      now: () => T0,
+      log: { warn: vi.fn() },
+    });
+    const first = reporter.report({ key: 'start-gate', text: 'first' });
+    reporter.resolve('start-gate');
+    const second = reporter.report({ key: 'start-gate', text: 'second' });
+    release();
+    await Promise.all([first, second]);
+    expect(sent).toEqual(['Orkumo blockade [start-gate]: second']);
+  });
+
+  it('keeps the cause and the options when an option is long', () => {
+    const text = blockadeText({
+      key: 'decision:app:d1',
+      cause: 'decision "Pick a store" of app unanswered for 5 h',
+      since: T0,
+      options: [`take the recommendation: ${'y'.repeat(400)}`, 'answer in the Status view'],
+    });
+    expect(text.length).toBeLessThanOrEqual(BLOCKADE_TEXT_MAX);
+    expect(text).toContain('unanswered for 5 h');
+    expect(text).toContain('Since 2026-12-04T10:15Z');
+    expect(text).toMatch(/answer in the Status view\.$/);
   });
 
   it('knows the queue keys of its own targets, so it never reports about them', async () => {

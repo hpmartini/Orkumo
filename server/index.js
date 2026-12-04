@@ -101,6 +101,7 @@ import { usageRouter, getUsage } from './services/usageService.js';
 import { FREE_HARNESSES, startGateRefusal } from './services/startGate.js';
 import {
   approvalIncidents,
+  BLOCKADE_SENDER,
   blockadeConfig,
   createBlockadeReporter,
   queueIncidents,
@@ -1561,9 +1562,12 @@ const deliveryQueue = createDeliveryQueue({
   // The held messages are no field of the rows the watcher compares: re-emit the cached list, so
   // the SSE rows carry the new `held` at once (a refresh would run the Claude CLI for nothing)
   onChange: () => agentService.republishSessions(),
-  // Blockade reports: dropped messages of a gone target are an incident, a delivery ends it
+  // Blockade reports: dropped messages of a gone target are an incident, a delivery ends it. A
+  // dropped report (or anything to a recipient) is no incident: the recipient gets it again later
   onGone: (signal) => {
-    if (!blockades.isTarget(signal.key)) reportBlockade(unreachableIncident(signal));
+    if (blockades.isTarget(signal.key) || signal.from === BLOCKADE_SENDER)
+      blockades.forget(signal.key);
+    else reportBlockade(unreachableIncident(signal));
   },
   onDelivered: (key) => blockades.resolve(`unreachable:${key}`),
 });
@@ -2871,14 +2875,26 @@ async function checkBlockades(now = Date.now()) {
   const config = blockadeConfig(settingsService.getAgentViewSettings());
   const shown = reportStore.list().length ? await evaluateReports(now) : [];
   if (config.targets.length === 0) return;
+  const states = shown.map(({ state }) => state);
+  // first close what is over (a delivered message, an answered entry of an orchestrator whose
+  // report Orkumo shows), so nothing stale is sent
+  const unanswered = new Set(
+    approvalIncidents(states, { approvalHours: 0, now }).map((incident) => incident.key)
+  );
+  const reporters = states.map((state) => `:${state.report?.orchestrator?.id}:`);
+  for (const key of blockades.openKeys()) {
+    const over = key.startsWith('queue:')
+      ? deliveryQueue.status(key.slice(key.lastIndexOf(':') + 1)).state !== 'held'
+      : /^(approval|decision):/.test(key) &&
+        reporters.some((r) => key.slice(key.indexOf(':')).startsWith(r)) &&
+        !unanswered.has(key);
+    if (over) blockades.resolve(key);
+  }
   await blockades.flush();
   const stalled = deliveryQueue.stalled(config.queueMinutes * 60_000);
   for (const incident of [
     ...queueIncidents(stalled, { now, isTarget: blockades.isTarget }),
-    ...approvalIncidents(
-      shown.map(({ state }) => state),
-      { approvalHours: config.approvalHours, now }
-    ),
+    ...approvalIncidents(states, { approvalHours: config.approvalHours, now }),
   ])
     await blockades.report(incident);
 }

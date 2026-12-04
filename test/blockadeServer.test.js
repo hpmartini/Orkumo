@@ -152,7 +152,9 @@ describe('blockade reports (server + CLI)', () => {
     expect(second.status).toBe(0);
     expect(second.stdout).toContain('already reported');
     expect(cli(['blockade'], env).stdout).toContain('approval:ceo:pr-9');
-    expect((await blockades()).find((i) => i.key === 'approval:ceo:pr-9').text).toBe(text);
+    expect((await blockades()).find((i) => i.key === 'approval:ceo:pr-9').text).toBe(
+      `Orkumo blockade [approval:ceo:pr-9]: ${text}`
+    );
   });
 
   it('refuses a report of more than one line or 300 characters', async () => {

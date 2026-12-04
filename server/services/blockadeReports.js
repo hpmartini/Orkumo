@@ -26,6 +26,9 @@ const HOUR = 60 * 60_000;
 /** An incident not seen (or resolved) for this long is forgotten */
 const FORGET_AFTER_MS = 7 * 24 * HOUR;
 const KEY_SHOWN_MAX = 80;
+const OPTION_MAX = 50;
+/** The `from` of the reports in the delivery queue: a report is never itself a blockade */
+export const BLOCKADE_SENDER = 'orkumo-blockade';
 
 /** The blockade settings with their defaults; `targets` empty = off */
 export function blockadeConfig(settings) {
@@ -45,17 +48,27 @@ const oneLine = (text) =>
     // eslint-disable-next-line no-control-regex -- control characters are what this removes
     .replace(/[\x00-\x1f\x7f]+/g, ' ')
     .trim();
+const headOf = (key) => `Orkumo blockade [${cut(oneLine(key), KEY_SHOWN_MAX)}]: `;
 
 /**
  * The report line: `Orkumo blockade [<key>]: <cause>. Since <time>. Options: <a>; <b>.` The cause
- * is shortened to fit, never the limit.
+ * is shortened to fit, never the limit; an option is cut to 50 characters so it cannot crowd out
+ * the cause.
  */
 export function blockadeText({ key, cause, since, options = [] }) {
-  const head = `Orkumo blockade [${cut(oneLine(key), KEY_SHOWN_MAX)}]: `;
-  const tail = `. Since ${minuteIso(since)}. Options: ${options.map(oneLine).join('; ')}.`;
+  const tail = `. Since ${minuteIso(since)}. Options: ${options.map((o) => cut(oneLine(o), OPTION_MAX)).join('; ')}.`;
+  const head = headOf(key);
   const room = BLOCKADE_TEXT_MAX - head.length - tail.length;
   const text = `${head}${cut(oneLine(cause), Math.max(room, 1))}${tail}`;
   return cut(text, BLOCKADE_TEXT_MAX);
+}
+
+/**
+ * The line of an agent's report (`orkumo blockade <key> <text>`): the same head as Orkumo's own,
+ * so the typed text never starts with a command (`/exit`, `!…`) of the recipient's terminal.
+ */
+export function reportedText(key, text) {
+  return cut(`${headOf(key)}${oneLine(text)}`, BLOCKADE_TEXT_MAX);
 }
 
 /** The start gate refused a start (startGate.js `{ code, out }`) */
@@ -95,7 +108,7 @@ const WAIT_REASON = {
  */
 export function queueIncidents(stalled, { now, isTarget = () => false }) {
   return stalled
-    .filter((s) => !isTarget(s.key))
+    .filter((s) => !isTarget(s.key) && s.oldest.from !== BLOCKADE_SENDER)
     .map((s) => {
       const since = Date.parse(s.oldest.createdAt);
       const minutes = Math.floor((now - since) / 60_000);
@@ -154,12 +167,12 @@ export function createBlockadeReporter({
   now = Date.now,
   log = console,
 }) {
-  /** key -> { key, text, since, firstAt, seenAt, resolvedAt, sentTo: { ref: { id, at } } } */
+  /** key -> { key, text, since, firstAt, seenAt, resolvedAt, sentTo: { ref: { id, at, target } } } */
   const incidents = new Map();
-  /** key -> the running send of that incident */
+  /** incident -> the running send of that occurrence */
   const sending = new Map();
-  /** queue keys of the recipients seen so far */
-  const targetKeys = new Set();
+  /** queue keys of the recipients: from the stored receipts, rebuilt by every flush */
+  let targetKeys = new Set();
 
   const persist = () => {
     if (!file) return;
@@ -182,8 +195,11 @@ export function createBlockadeReporter({
       const data = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (data?.version !== STORE_VERSION) throw new Error(`version ${data?.version}`);
       for (const [key, incident] of Object.entries(data.incidents ?? {})) {
-        if (incident && typeof incident.text === 'string')
-          incidents.set(key, { ...incident, key, sentTo: incident.sentTo ?? {} });
+        if (!incident || typeof incident.text !== 'string') continue;
+        incidents.set(key, { ...incident, key, sentTo: incident.sentTo ?? {} });
+        if (!incident.resolvedAt)
+          for (const told of Object.values(incident.sentTo ?? {}))
+            if (told?.target) targetKeys.add(told.target);
       }
     } catch (err) {
       log.warn?.(`blockade reports: store ${file} unreadable (${err.message}), starting empty`);
@@ -197,7 +213,7 @@ export function createBlockadeReporter({
     let pruned = false;
     for (const [key, incident] of incidents) {
       const last = incident.resolvedAt ?? incident.seenAt;
-      if (t - last > FORGET_AFTER_MS && !sending.has(key)) {
+      if (t - last > FORGET_AFTER_MS && !sending.has(incident)) {
         incidents.delete(key);
         pruned = true;
       }
@@ -205,10 +221,10 @@ export function createBlockadeReporter({
     if (pruned) persist();
   };
 
-  const resolveQuietly = async (ref) => {
+  const resolveQuietly = async (ref, keys = targetKeys) => {
     try {
       const target = await resolveTarget(ref);
-      if (target) targetKeys.add(targetKey(target));
+      if (target) keys.add(targetKey(target));
       return target;
     } catch (err) {
       log.warn?.(`blockade reports: cannot find recipient ${ref}: ${err.message}`);
@@ -216,24 +232,34 @@ export function createBlockadeReporter({
     }
   };
 
-  /** Sends an open incident to the recipients that do not have it yet; one send per incident */
+  /**
+   * Sends an open incident to the recipients that do not have it yet; one send per occurrence. A
+   * recipient two refs name (an id and its prefix) gets it once.
+   */
   const sendMissing = (incident) => {
-    const running = sending.get(incident.key);
+    const running = sending.get(incident);
     if (running) return running;
     const run = (async () => {
-      let changed = false;
       for (const ref of getConfig().targets) {
         if (incident.sentTo[ref] || !isOpen(incident)) continue;
         const target = await resolveQuietly(ref);
-        if (!target) continue;
+        // the lookup took a while: the incident may be over, the recipient no longer configured
+        if (!target || !isOpen(incident) || !getConfig().targets.includes(ref)) continue;
+        const key = targetKey(target);
+        const told = Object.values(incident.sentTo).find((s) => s.target === key);
+        if (told) {
+          incident.sentTo[ref] = told;
+          persist();
+          continue;
+        }
         try {
           const result = await submit(target, incident.text, {
             source: 'report',
-            from: 'orkumo-blockade',
+            from: BLOCKADE_SENDER,
           });
           if (result?.delivered || result?.queued) {
-            incident.sentTo[ref] = { id: result.id ?? null, at: now() };
-            changed = true;
+            incident.sentTo[ref] = { id: result.id ?? null, at: now(), target: key };
+            persist();
           } else {
             log.warn?.(
               `blockade reports: ${ref} refused ${incident.key}: ${result?.reason ?? '?'}`
@@ -243,9 +269,8 @@ export function createBlockadeReporter({
           log.warn?.(`blockade reports: sending ${incident.key} to ${ref} failed: ${err.message}`);
         }
       }
-      if (changed) persist();
-    })().finally(() => sending.delete(incident.key));
-    sending.set(incident.key, run);
+    })().finally(() => sending.delete(incident));
+    sending.set(incident, run);
     return run;
   };
 
@@ -283,9 +308,7 @@ export function createBlockadeReporter({
     const since = Number.isFinite(input.since) ? input.since : t;
     const incident = {
       key: input.key,
-      text: input.text
-        ? cut(oneLine(input.text), BLOCKADE_TEXT_MAX)
-        : blockadeText({ ...input, since }),
+      text: input.text ? reportedText(input.key, input.text) : blockadeText({ ...input, since }),
       since,
       firstAt: t,
       seenAt: t,
@@ -308,11 +331,37 @@ export function createBlockadeReporter({
     return true;
   };
 
-  /** The tick: forgets old incidents, learns the recipients' queue keys, sends what is pending */
+  /**
+   * The queue dropped messages to a recipient (it was gone): the open incidents it had not read
+   * yet count as unsent to it again, so the tick sends them once it is back.
+   */
+  const forget = (queueKey) => {
+    let changed = false;
+    for (const incident of incidents.values()) {
+      if (!isOpen(incident)) continue;
+      for (const [ref, told] of Object.entries(incident.sentTo)) {
+        if (told?.target !== queueKey) continue;
+        delete incident.sentTo[ref];
+        changed = true;
+      }
+    }
+    if (changed) persist();
+    return changed;
+  };
+
+  /**
+   * The tick: forgets old incidents, learns the recipients' queue keys (the configured ones it
+   * finds, and those holding an open report), sends what is pending
+   */
   const flush = async () => {
     prune();
     const { targets } = getConfig();
-    for (const ref of targets) await resolveQuietly(ref);
+    const keys = new Set();
+    for (const ref of targets) await resolveQuietly(ref, keys);
+    for (const incident of incidents.values())
+      if (isOpen(incident))
+        for (const told of Object.values(incident.sentTo)) if (told?.target) keys.add(told.target);
+    targetKeys = keys;
     for (const incident of [...incidents.values()]) {
       if (isOpen(incident) && targets.some((ref) => !incident.sentTo[ref]))
         await sendMissing(incident);
@@ -324,8 +373,10 @@ export function createBlockadeReporter({
   return {
     report,
     resolve,
+    forget,
     flush,
     list: () => [...incidents.values()].map((incident) => view(incident)),
+    openKeys: () => [...incidents.values()].filter(isOpen).map((incident) => incident.key),
     isTarget: (key) => targetKeys.has(key),
   };
 }

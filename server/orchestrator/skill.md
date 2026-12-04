@@ -137,8 +137,8 @@ orkumo blockade [<key> <text…|->] [--json]
 
 Reports a blockade to the owner's recipients (settings `agentView.blockadeReports`) once: a key
 that is open already is not sent again ("already reported"), so you, your workers and Orkumo
-never report the same incident twice. Text: one line, at most 300 characters: cause, since when,
-options. Orkumo reports these itself, with these keys: `start-gate` (start gate refused),
+never report the same incident twice. Text: one line (Orkumo puts `Orkumo blockade [<key>]: ` in
+front; at most 300 characters in all): cause, since when, options. Orkumo reports these itself, with these keys: `start-gate` (start gate refused),
 `unreachable:<pane:id|job:id|agent:id>` (target gone, no pane), `queue:<target>:<message id>`
 (a message waits for an idle agent), `approval|decision:<orchestrator>:<entry>` (unanswered
 inbox entry). Use the same key for the same incident. Without arguments: the known incidents.
