@@ -12,7 +12,7 @@ const gate = (code, line) => {
   fs.writeFileSync(file, `#!/bin/sh\necho "${line}" >&2\nexit ${code}\n`, { mode: 0o755 });
   return [file, 'quota', 'claude'];
 };
-const agent = { ui: false };
+const agent = { ui: false, harness: 'claude' };
 
 describe('startGateRefusal', () => {
   it('lets a start through when the gate exits 0', async () => {
@@ -35,13 +35,25 @@ describe('startGateRefusal', () => {
     expect(refusal?.error).toContain('exit none');
   });
 
-  it('never asks for the UI or without a configured gate', async () => {
+  it('never asks for the UI, for a start of another harness or without a configured gate', async () => {
     const run = async () => {
       throw new Error('must not run');
     };
-    expect(await startGateRefusal({ ui: true }, { startGate: ['x'] }, run)).toBeNull();
+    expect(await startGateRefusal({ ...agent, ui: true }, { startGate: ['x'] }, run)).toBeNull();
+    for (const harness of ['omp', 'codex'])
+      expect(await startGateRefusal({ ...agent, harness }, { startGate: ['x'] }, run)).toBeNull();
     expect(await startGateRefusal(agent, {}, run)).toBeNull();
     expect(await startGateRefusal(agent, { startGate: null }, run)).toBeNull();
+  });
+
+  it('asks for a start whose harness is missing or unknown (fail-closed)', async () => {
+    for (const harness of [undefined, '', 'Claude', 'claude-code']) {
+      const refusal = await startGateRefusal(
+        { ui: false, harness },
+        { startGate: gate(3, 'nein') }
+      );
+      expect(refusal?.status).toBe(429);
+    }
   });
 
   it('runGate reports the first output line', async () => {
