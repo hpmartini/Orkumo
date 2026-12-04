@@ -47,7 +47,7 @@ Orkumo hands a message to one agent at a time: while the agent runs a turn, the 
 `--answer` goes into the dialog the agent waits in; `--wait` waits for the delivery (exit 0
 delivered, 1 dropped or withdrawn, 2 timed out). A held message you sent (the id is in the
 "Queued" line) is taken back with `orkumo queue withdraw <msg-id>`, e.g. when a later message
-revokes it; once it is delivered it is too late. Background Claude Code jobs get the message as a reply;
+revokes it (only from the same user: `send` keeps the token for it); once it is delivered it is too late. Background Claude Code jobs get the message as a reply;
 agents running in an Orkumo pane get it typed into their terminal. Agents running outside Orkumo
 cannot be reached: start a new one instead.
 
