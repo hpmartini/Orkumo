@@ -24,9 +24,7 @@ const SOCKET_NAME = 'code-server.sock';
  * trusted
  */
 export function codeServerTarget({ trustLoopback, port, dataPath }) {
-  return trustLoopback
-    ? { host: LOOPBACK, port }
-    : { socketPath: join(dataPath, SOCKET_NAME) };
+  return trustLoopback ? { host: LOOPBACK, port } : { socketPath: join(dataPath, SOCKET_NAME) };
 }
 
 /** code-server command line for a target */

@@ -402,11 +402,19 @@ describe('commands', () => {
     });
   });
 
-  it('send: refuses agents outside Orkumo and empty messages', async () => {
+  it('send: refuses agents outside Orkumo, reporting the blockade, and empty messages', async () => {
     const outside = await cli(['send', 'interactive-88', 'hi']);
     expect(outside.code).toBe(1);
     expect(outside.err).toMatch(/runs outside Orkumo/);
-    expect(outside.calls).toHaveLength(1);
+    // the unreachable agent is a blockade Orkumo reports once; nothing goes to the agent itself
+    expect(outside.calls).toHaveLength(2);
+    expect(outside.calls[1]).toMatchObject({
+      method: 'POST',
+      route: '/blockades',
+      body: { key: 'unreachable:agent:interactive-88' },
+    });
+    expect(outside.calls[1].body.text).toMatch(/runs outside Orkumo/);
+    expect(outside.calls[1].body.text.length).toBeLessThanOrEqual(300);
     const empty = await cli(['send', 'job1']);
     expect(empty.code).toBe(2);
     expect(empty.err).toMatch(/message is empty/);

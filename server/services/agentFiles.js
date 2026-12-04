@@ -39,7 +39,10 @@ export function safeFileName(name) {
  * @returns {string} the extension
  */
 export function checkAgentFile(buf, name) {
-  const ext = path.extname(String(name ?? '')).slice(1).toLowerCase();
+  const ext = path
+    .extname(String(name ?? ''))
+    .slice(1)
+    .toLowerCase();
   if (!ATTACHMENT_EXTENSIONS.includes(ext))
     throw httpError('Only PDF, text and code files can be attached', 415);
   if (!Buffer.isBuffer(buf) || buf.length === 0) throw httpError('The file is empty', 400);

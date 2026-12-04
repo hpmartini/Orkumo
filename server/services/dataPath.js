@@ -103,12 +103,19 @@ export function migrateDataIfNeeded(oldDataPath, newDataPath) {
   }
 
   // Create migration marker
-  fs.writeFileSync(migrationMarker, JSON.stringify({
-    migratedAt: new Date().toISOString(),
-    migratedFiles,
-    oldPath: oldDataPath,
-    newPath: newDataPath
-  }, null, 2));
+  fs.writeFileSync(
+    migrationMarker,
+    JSON.stringify(
+      {
+        migratedAt: new Date().toISOString(),
+        migratedFiles,
+        oldPath: oldDataPath,
+        newPath: newDataPath,
+      },
+      null,
+      2
+    )
+  );
 
   return { migrated: true, files: migratedFiles };
 }
@@ -117,5 +124,5 @@ export default {
   getDataPath,
   ensureDataDirectory,
   getDataFilePath,
-  migrateDataIfNeeded
+  migrateDataIfNeeded,
 };

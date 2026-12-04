@@ -119,6 +119,8 @@ async function submittedText(req, tagPeerMessage) {
  *   the submit; a dialog answer is never tagged
  * @param {(req: object) => Promise<void>} [deps.onAccepted] called once the message is delivered
  *   or held (the thread of a chat records its first request there); never fails the request
+ * @param {(signal: { paneId: string, from: string|null }) => void} [deps.onUnreachable] an
+ *   `orkumo send` (source 'cli') found no agent in the pane: a blockade (blockadeReports.js)
  * @returns {(req: object, res: object) => Promise<void>}
  */
 export function createPaneMessageHandler({
@@ -127,14 +129,18 @@ export function createPaneMessageHandler({
   guardEnding,
   tagPeerMessage,
   onAccepted,
+  onUnreachable,
 }) {
   return async (req, res) => {
     if (guardEnding && (await guardEnding(req, res, { paneId: req.params.paneId }))) return;
     req.body.text = await submittedText(req, tagPeerMessage);
     // 404 only when the pane has no agent terminal at all: a pane whose agent is busy keeps the
     // message in the queue until its turn ends
-    if (!paneHasPty(req.params.paneId))
+    if (!paneHasPty(req.params.paneId)) {
+      if (req.body.source === 'cli')
+        onUnreachable?.({ paneId: req.params.paneId, from: req.body.from ?? null });
       return res.status(404).json({ error: 'No agent runs in this pane' });
+    }
     const result = await queue.submit({ via: 'pane', paneId: req.params.paneId }, req.body.text, {
       source: req.body.source ?? 'ui',
       from: req.body.from ?? null,

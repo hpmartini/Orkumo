@@ -24,10 +24,11 @@ export function runGate(argv) {
 }
 
 /** Harnesses that never draw on the Claude quota; any other (or a missing) harness is asked (fail-closed) */
-const FREE_HARNESSES = new Set(['omp', 'codex']);
+export const FREE_HARNESSES = new Set(['omp', 'codex']);
 
 /**
- * Why this start is refused ({ status, error }), or null when it may start.
+ * Why this start is refused ({ status, error, code, out }: the gate's exit code and first output
+ * line for the blockade report), or null when it may start.
  * @param {{ ui: boolean, harness?: string }} caller - agentCaller(req) plus the harness the start runs
  * @param {{ startGate?: string[] | null }} settings - agent view settings
  * @param {(argv: string[]) => Promise<{ code: number | null, out: string }>} run
@@ -41,5 +42,7 @@ export async function startGateRefusal(caller, settings, run = runGate) {
   return {
     status: 429,
     error: `Start refused by the start gate (${gate.join(' ')}, exit ${code ?? 'none'}): ${out || 'no reason given'}`,
+    code,
+    out,
   };
 }
