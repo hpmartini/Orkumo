@@ -3,7 +3,7 @@
 # Usage: scripts/check-fuses.sh <path to Orkumo.app | executable>
 set -euo pipefail
 app="${1:?usage: scripts/check-fuses.sh <app path>}"
-out="$(npx --yes @electron/fuses read --app "$app")"
+out="$("$(dirname "$0")/../node_modules/.bin/electron-fuses" read --app "$app")"
 echo "$out"
 fail=0
 echo "$out" | grep -E 'EnableNodeCliInspectArguments' | grep -q 'Disabled' || { echo "FAIL: EnableNodeCliInspectArguments is not disabled" >&2; fail=1; }

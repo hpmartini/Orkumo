@@ -49,4 +49,15 @@ describe('afterPack fuses', () => {
     expect(cfg.afterPack).toBe('scripts/after-pack.cjs');
     expect(typeof afterPack).toBe('function');
   });
+
+  it('the release check uses the pinned binary and every Electron release workflow runs it', () => {
+    const script = fs.readFileSync(path.join(ROOT, 'scripts/check-fuses.sh'), 'utf8');
+    expect(script).toContain('node_modules/.bin/electron-fuses');
+    expect(script).not.toContain('npx');
+    const mac = fs.readFileSync(path.join(ROOT, '.woodpecker/release-mac.yml'), 'utf8');
+    expect(mac).toContain('scripts/check-fuses.sh dist-electron/arm64/mac-arm64/Orkumo.app');
+    expect(mac).toContain('scripts/check-fuses.sh dist-electron/x64/mac/Orkumo.app');
+    const linux = fs.readFileSync(path.join(ROOT, '.woodpecker/release-linux.yml'), 'utf8');
+    expect(linux).toContain('scripts/check-fuses.sh dist-electron/linux-unpacked/orkumo');
+  });
 });
