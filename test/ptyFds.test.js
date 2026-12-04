@@ -15,7 +15,7 @@ const isMaster =
           return stat.isCharacterDevice() && ((stat.rdev >>> 24) & 0xff) === ptmx;
         };
       })()
-    : (fd) => fs.readlinkSync(`/proc/self/fd/${fd}`) === '/dev/ptmx';
+    : (fd) => ['/dev/ptmx', '/dev/pts/ptmx'].includes(fs.readlinkSync(`/proc/self/fd/${fd}`));
 const fdDir = process.platform === 'darwin' ? '/dev/fd' : '/proc/self/fd';
 
 function openMasters() {
