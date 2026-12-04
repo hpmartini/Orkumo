@@ -319,19 +319,19 @@ export async function readTurnState(file, size, mtimeMs) {
 /**
  * omp's advisor transcripts (`__advisor.jsonl`, `__advisor.<name>.jsonl`; omp:
  * advisor/transcript-names.ts) live in the artifact folder too. A review in progress is work:
- * with `advisor.syncBacklog` on, the primary waits for it after writing its `stop`. But a review
- * that ended in an `advise` call leaves the result of that call as its last record ("Delivered."),
- * written right after the parent's turn ended: read as an open turn, the session stayed working for
- * good. Such a tail counts as finished once it is older than omp's catch-up cap.
+ * with `advisor.syncBacklog` on, the primary waits for it after writing its `stop`. But omp ends a
+ * review right after an assistant turn whose only tool calls are `advise`, once the last of them
+ * succeeded (session/session-advisors.ts `afterToolCall`): no closing assistant message follows,
+ * so the transcript ends in those tool results, written just after the parent's turn ended, and
+ * read as an open turn for good.
  */
 const isAdvisorTranscript = (name) =>
   name === '__advisor.jsonl' || (name.startsWith('__advisor.') && name.endsWith('.jsonl'));
-/** omp caps a numeric `advisor.syncBacklog` wait at 30 s (advisor/settings.ts) */
-const ADVICE_GRACE_MS = 30_000;
 
-/** Whether the newest message of a transcript is the result of an `advise` call */
-async function endsInAdvice(file, size) {
-  let advice = false;
+/** Whether an advisor transcript ends in a review omp ended after its advice (see above) */
+async function adviceEndedReview(file, size) {
+  let ended = false;
+  const results = new Map(); // toolCallId -> isError, of the tool results after the last turn
   const handle = await fsp.open(file, 'r');
   try {
     await scanLinesBackward(
@@ -346,23 +346,35 @@ async function endsInAdvice(file, size) {
           return true;
         }
         if (record?.type !== 'message') return true;
-        advice = record.message?.role === 'toolResult' && record.message?.toolName === 'advise';
+        const { role, content, toolCallId, isError } = record.message ?? {};
+        if (role === 'toolResult') {
+          results.set(toolCallId, !!isError);
+          return true;
+        }
+        if (role === 'assistant' && Array.isArray(content)) {
+          const calls = content.filter((block) => block?.type === 'toolCall');
+          const last = calls.at(-1);
+          ended =
+            calls.length > 0 &&
+            calls.every((call) => call.name === 'advise') &&
+            results.get(last.id) === false;
+        }
         return false;
       }
     );
   } finally {
     await handle.close();
   }
-  return advice;
+  return ended;
 }
 
 /**
  * Whether a subagent of a session works: its transcript in the session's artifact folder ends in
  * an open turn and was written after the parent's last write (a subagent killed mid-turn leaves an
- * open tail behind, but the parent writes its outcome afterwards). An advisor review that ended
- * in advice is done after `ADVICE_GRACE_MS`.
+ * open tail behind, but the parent writes its outcome afterwards). An advisor review that omp
+ * ended after its advice is done.
  */
-async function subagentWorking(file, parentMtimeMs, now) {
+async function subagentWorking(file, parentMtimeMs) {
   const folder = file.slice(0, -'.jsonl'.length);
   const names = await fsp.readdir(folder).catch(() => []);
   for (const name of names) {
@@ -373,11 +385,7 @@ async function subagentWorking(file, parentMtimeMs, now) {
     if ((await readTurnState(sub, stat.size, stat.mtimeMs).catch(() => null)) !== 'working') {
       continue;
     }
-    if (
-      isAdvisorTranscript(name) &&
-      now - stat.mtimeMs >= ADVICE_GRACE_MS &&
-      (await endsInAdvice(sub, stat.size).catch(() => false))
-    ) {
+    if (isAdvisorTranscript(name) && (await adviceEndedReview(sub, stat.size).catch(() => false))) {
       continue;
     }
     return true;
@@ -391,7 +399,7 @@ async function isWorking(file, stat, { now, pane }) {
   const turn = await readTurnState(file, stat.size, stat.mtimeMs).catch(() => null);
   if (turn === 'working') return true;
   if (turn === null && now - stat.mtimeMs < RECENT_WRITE_MS) return true;
-  return subagentWorking(file, stat.mtimeMs, now);
+  return subagentWorking(file, stat.mtimeMs);
 }
 
 /**
