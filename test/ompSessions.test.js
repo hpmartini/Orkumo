@@ -277,8 +277,12 @@ describe('omp turn state from the session tail', () => {
       ],
       mtime
     );
-  const ids = Array.from({ length: 8 }, (_, i) => `01a1d0${i}0-bafe-7128-b415-8612c599aa56`);
+  const ids = Array.from(
+    { length: 12 },
+    (_, i) => `01a1d${String(i).padStart(2, '0')}0-bafe-7128-b415-8612c599aa56`
+  );
   const [TOOL, AFTER_STOP, EXITED, SUBAGENT, STALE_SUB, PANE, HUGE, ASKING] = ids;
+  const [ADVISED, MIXED, ADVICE_FAILED, REVIEWING] = ids.slice(8);
   const running = new Map();
 
   beforeAll(() => {
@@ -337,6 +341,50 @@ describe('omp turn state from the session tail', () => {
       ],
       tenMinAgo
     );
+    // omp ends an advisor review after a turn whose only tool calls are `advise` once the last
+    // succeeded: the transcript ends in their results, written just after the parent's turn
+    const advisorTranscript = (id, name, records) =>
+      write(path.join(root, '-w', `2026-11-09T13-53-05-245Z_${id}`, name), records, stamp);
+    const calls = (...names) =>
+      message('assistant', {
+        stopReason: 'toolUse',
+        content: names.map((name, i) => ({ type: 'toolCall', id: `c${i}`, name })),
+      });
+    const result = (i, toolName, isError = false) => ({
+      type: 'message',
+      message: { role: 'toolResult', toolCallId: `c${i}`, toolName, isError, content: 'x' },
+    });
+    const ended = [
+      message('assistant', { stopReason: 'stop' }),
+      { type: 'custom_message', customType: 'advisor', attribution: 'agent' },
+    ];
+    add(ADVISED, ended, tenMinAgo);
+    for (const name of ['__advisor.jsonl', '__advisor.review.jsonl']) {
+      advisorTranscript(ADVISED, name, [
+        message('user'),
+        calls('advise', 'advise'),
+        result(0, 'advise', true),
+        result(1, 'advise'),
+      ]);
+    }
+    // the advisor advised and read on: omp asks its model again, the review goes on
+    add(MIXED, ended, tenMinAgo);
+    advisorTranscript(MIXED, '__advisor.jsonl', [
+      message('user'),
+      calls('read', 'advise'),
+      result(0, 'read'),
+      result(1, 'advise'),
+    ]);
+    // the last advice failed: the review goes on
+    add(ADVICE_FAILED, ended, tenMinAgo);
+    advisorTranscript(ADVICE_FAILED, '__advisor.jsonl', [
+      message('user'),
+      calls('advise'),
+      result(0, 'advise', true),
+    ]);
+    // a review still running (the model call has not answered): the primary may wait for it
+    add(REVIEWING, ended, tenMinAgo);
+    advisorTranscript(REVIEWING, '__advisor.jsonl', [message('user')]);
   });
   afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -367,6 +415,10 @@ describe('omp turn state from the session tail', () => {
       [PANE]: 'working',
       [HUGE]: 'working',
       [ASKING]: 'needs-input',
+      [ADVISED]: 'idle',
+      [MIXED]: 'working',
+      [ADVICE_FAILED]: 'working',
+      [REVIEWING]: 'working',
     });
     expect(rows.find((r) => r.sessionId === ASKING)).toMatchObject({
       status: 'waiting',
@@ -377,7 +429,7 @@ describe('omp turn state from the session tail', () => {
       status: 'busy',
     });
     // a subagent's transcript is no session of its own
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(12);
   });
 });
 
