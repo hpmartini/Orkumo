@@ -156,6 +156,18 @@ export function usePaneModes(modes: ModeEntry[]) {
           />
         ) : null;
       },
+      // a question or thread the user must see: the pane closes this view through here, so the
+      // toggle in the header follows
+      closePaneView: (p: PaneArg) => set(p.paneId, null),
     };
   }, [filters, open, peerKeys]);
+}
+
+/** The pane hooks of `usePaneModes` as the agents view's host fields; all three or none */
+export function paneModeHost(p: ReturnType<typeof usePaneModes>) {
+  return {
+    renderPaneActions: p.renderPaneActions,
+    renderPaneView: p.renderPaneView,
+    closePaneView: p.closePaneView,
+  };
 }

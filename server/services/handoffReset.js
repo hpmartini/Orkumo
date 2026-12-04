@@ -224,7 +224,14 @@ export function createPaneLookup({
   };
 }
 
-const isWorking = (row) => TURN_ACTIVE.has(row.status) || TURN_ACTIVE_DISPLAY.has(row.displayState);
+/**
+ * A pane's turn runs while its `status` is busy or waiting, or it shows as working or needs-input
+ * (a dialog waits). A question in the last answer (`question.source: 'prose'`) also shows as
+ * needs-input, but its turn ended: the agent waits at its prompt like any idle one.
+ */
+const isWorking = (row) =>
+  TURN_ACTIVE.has(row.status) ||
+  (TURN_ACTIVE_DISPLAY.has(row.displayState) && row.question?.source !== 'prose');
 
 /**
  * A background job's turn runs while its `status` is busy or waiting, or a dialog waits (`waitingFor`).

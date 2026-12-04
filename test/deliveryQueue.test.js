@@ -1184,3 +1184,156 @@ describe('deliveryQueue - the store stays small', () => {
     expect(stored.history['pane:new'][0].text).toHaveLength(501);
   });
 });
+
+describe('deliveryQueue - withdraw', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** Three messages held behind a busy agent: a (alice), b (bob), c (alice) */
+  async function holdThree(options = {}) {
+    const ctx = setup({ state: fakeState({ busy: true }), ...options });
+    const a = await ctx.queue.submit(PANE, 'a', { source: 'cli', from: 'alice' });
+    const b = await ctx.queue.submit(PANE, 'b', { source: 'cli', from: 'bob' });
+    const c = await ctx.queue.submit(PANE, 'c', { source: 'cli', from: 'alice' });
+    return { ...ctx, a, b, c };
+  }
+
+  it('withdraws a held message of its sender; the others keep their order', async () => {
+    const { queue, a, b, c, onChange } = await holdThree();
+    onChange.mockClear();
+
+    expect(await queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken })).toEqual({
+      ok: true,
+      state: 'withdrawn',
+    });
+
+    expect(queue.heldFor(PANE_KEY).map((e) => [e.text, e.position])).toEqual([
+      ['b', 1],
+      ['c', 2],
+    ]);
+    expect(queue.status(b.id)).toMatchObject({ state: 'held', position: 1 });
+    expect(queue.status(c.id)).toMatchObject({ state: 'held', position: 2 });
+    expect(queue.status(a.id)).toMatchObject({ state: 'withdrawn', by: 'alice' });
+    const hist = queue.history(PANE_KEY);
+    expect(hist).toHaveLength(1);
+    expect(hist[0]).toMatchObject({ id: a.id, text: 'a', by: 'alice' });
+    expect(hist[0].withdrawnAt).toBeTruthy();
+    expect(hist[0].deliveredAt).toBeUndefined();
+    expect(onChange).toHaveBeenCalled();
+  });
+
+  it('lets the UI withdraw any held message, and a sender id given as a list', async () => {
+    const { queue, a, b } = await holdThree();
+    expect(await queue.withdraw(a.id, { by: 'ui' })).toMatchObject({ ok: true });
+    expect(
+      await queue.withdraw(b.id, { by: ['bob-session', 'bob'], token: b.withdrawToken })
+    ).toMatchObject({ ok: true });
+    expect(queue.history(PANE_KEY).map((h) => h.by)).toEqual(['ui', 'bob']);
+  });
+
+  it('refuses another sender, and a message without a sender, and keeps the record held', async () => {
+    const { queue, a, b } = await holdThree();
+    const anon = await queue.submit(PANE, 'anon', { source: 'cli' });
+
+    expect(await queue.withdraw(a.id, { by: 'bob' })).toEqual({ ok: false, state: 'forbidden' });
+    // the sender's name without the message's token, or with another one: no capability
+    expect(await queue.withdraw(a.id, { by: 'alice' })).toEqual({ ok: false, state: 'forbidden' });
+    expect(await queue.withdraw(a.id, { by: 'alice', token: 'x' })).toEqual({
+      ok: false,
+      state: 'forbidden',
+    });
+    expect(await queue.withdraw(a.id, { by: 'alice', token: b.withdrawToken })).toEqual({
+      ok: false,
+      state: 'forbidden',
+    });
+    expect(await queue.withdraw(a.id, {})).toEqual({ ok: false, state: 'forbidden' });
+    expect(await queue.withdraw(a.id, { by: [] })).toEqual({ ok: false, state: 'forbidden' });
+    expect(await queue.withdraw(anon.id, { by: null })).toEqual({ ok: false, state: 'forbidden' });
+    expect(queue.status(a.id)).toMatchObject({ state: 'held', position: 1 });
+    expect(queue.status(b.id)).toMatchObject({ state: 'held', position: 2 });
+  });
+
+  it('knows nothing of an unknown id', async () => {
+    const { queue } = setup();
+    expect(await queue.withdraw('nope', { by: 'ui' })).toEqual({ ok: false, state: 'not-found' });
+  });
+
+  it('refuses a delivered message, and one whose turn still runs (in flight)', async () => {
+    const { queue, state, delivered } = setup();
+    const first = await queue.submit(PANE, 'first', { from: 'alice' });
+    expect(first.delivered).toBe(true);
+    // the turn of `first` is running: it is the flight of the target (delivered at once, it
+    // never had a token: the sender gets no say, the owner's answer is the state)
+    expect(await queue.withdraw(first.id, { by: 'ui' })).toEqual({
+      ok: false,
+      state: 'in-flight',
+    });
+    const second = await queue.submit(PANE, 'second', { from: 'alice' });
+    state.busy = true;
+    await tick();
+    state.busy = false;
+    state.turns = 1;
+    await tick(3000);
+    await tick(3000);
+    expect(delivered.map((d) => d.text)).toEqual(['first', 'second']);
+    expect(await queue.withdraw(first.id, { by: 'ui' })).toEqual({
+      ok: false,
+      state: 'already-delivered',
+    });
+    expect(second.id).toBeTruthy();
+  });
+
+  it('refuses a withdrawn message a second time', async () => {
+    const { queue, a } = await holdThree();
+    await queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken });
+    expect((await queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken })).ok).toBe(false);
+  });
+
+  it('the next delivery skips the withdrawn message', async () => {
+    const { queue, state, delivered, a, b } = await holdThree();
+    await queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken });
+    state.busy = false;
+    await tick(3000);
+    expect(delivered.map((d) => d.text)).toEqual(['b']);
+    expect(queue.status(b.id).state).toBe('delivered');
+  });
+
+  it('a pump round and a withdraw never both take the message (same chain)', async () => {
+    const { queue, state, delivered, a } = await holdThree();
+    state.busy = false;
+    const [result] = await Promise.all([
+      queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken }),
+      tick(3000),
+    ]);
+    const wasDelivered = delivered.some((d) => d.text === 'a');
+    expect(result.ok).toBe(!wasDelivered);
+    if (!result.ok) expect(['in-flight', 'already-delivered']).toContain(result.state);
+    expect(delivered.filter((d) => d.text === 'a').length + (result.ok ? 1 : 0)).toBe(1);
+  });
+
+  it('persists the withdrawal; a restart keeps it in the history', async () => {
+    const { queue, a, file } = await holdThree();
+    await queue.withdraw(a.id, { by: 'ui' });
+    queue.stop();
+    const again = createDeliveryQueue({
+      file,
+      probe: async () => fakeState({ busy: true }),
+      deliver: async () => {},
+      now: () => Date.now(),
+      log: { warn: vi.fn() },
+    });
+    expect(again.heldFor(PANE_KEY).map((e) => e.text)).toEqual(['b', 'c']);
+    expect(again.status(a.id)).toMatchObject({ state: 'withdrawn', by: 'ui' });
+    expect(again.history(PANE_KEY)[0].withdrawnAt).toBeTruthy();
+  });
+
+  it('withdrawing the last held message leaves the history; the stale pruning removes the target', async () => {
+    const ctx = setup({ state: fakeState({ busy: true }) });
+    const { queue } = ctx;
+    const a = await queue.submit(PANE, 'only', { from: 'alice' });
+    await queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken });
+    expect(queue.held()).toEqual([]);
+    expect(queue.history(PANE_KEY)).toHaveLength(1);
+    expect(queue.status(a.id).state).toBe('withdrawn');
+  });
+});

@@ -66,11 +66,10 @@ export const AgentGlyph: React.FC<{ session?: AgentSession }> = ({ session }) =>
   const g = session ? stateGlyph(session.displayState) : null;
   return (
     <span
-      className={`w-3 text-center leading-none ${g ? g.className : 'text-gray-500'} ${g?.animate ? 'motion-safe:animate-pulse' : ''}`}
+      className={`inline-flex w-3 justify-center leading-none ${g ? g.className : 'text-gray-500'} ${g?.animate ? 'motion-safe:animate-pulse' : ''}`}
       title={g?.label ?? 'No running session'}
-      aria-hidden="true"
     >
-      {g?.glyph ?? '∙'}
+      {g ? <g.Icon size={11} aria-label={g.label} /> : '∙'}
     </span>
   );
 };

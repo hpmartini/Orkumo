@@ -98,7 +98,7 @@ beforeAll(async () => {
   ];
   fs.writeFileSync(
     path.join(home, 'claude'),
-    `#!/bin/sh\ncase " $* " in\n  *" --bg "*) echo "backgrounded · ${JOB} · fix-login" ;;\n  *) echo '${JSON.stringify(sessions)}' ;;\nesac\n`,
+    `#!/bin/sh\ncase " $* " in\n  *" --bg "*) echo "backgrounded · $(cat "${home}/next-job" 2>/dev/null || echo ${JOB}) · fix-login" ;;\n  *) echo '${JSON.stringify(sessions)}' ;;\nesac\n`,
     { mode: 0o755 }
   );
   fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ directories: [projects] }));
@@ -186,19 +186,12 @@ describe('rename (AC-1)', () => {
 });
 
 describe('orkumo start opens a thread for the new agent (AC-5)', () => {
+  const PROMPT = `Fix the login form.\n\n${'Check every field and report back. '.repeat(10)}\nDone when green.`;
+
   it('from the orchestrator: a thread named after the agent, linked to it, created before it ran', async () => {
     const before = Date.now();
     const run = cli(
-      [
-        'start',
-        '--project',
-        shop,
-        '--harness',
-        'claude',
-        '--name',
-        'fix-login',
-        'Fix the login form',
-      ],
+      ['start', '--project', shop, '--harness', 'claude', '--name', 'fix-login', PROMPT],
       ORCH
     );
     expect(run.stderr).toBe('');
@@ -210,6 +203,8 @@ describe('orkumo start opens a thread for the new agent (AC-5)', () => {
       binding: null,
       closed: false,
     });
+    // the whole request, a long multi-line prompt included - not a flattened preview
+    expect(thread.origin).toMatchObject({ text: PROMPT, from: 'agent' });
     expect(thread.createdAt).toBeGreaterThanOrEqual(before);
     expect(thread.createdAt).toBeLessThanOrEqual(Date.now());
   });
@@ -247,6 +242,57 @@ describe('orkumo start opens a thread for the new agent (AC-5)', () => {
     });
     expect(ui.status).toBe(201);
     expect((await threads()).threads).toHaveLength(count);
+  });
+});
+
+describe('R2-2: a successor continues the thread the start names', () => {
+  const nextJob = (id) => fs.writeFileSync(path.join(home, 'next-job'), id);
+  afterAll(() => fs.rmSync(path.join(home, 'next-job'), { force: true }));
+
+  it('joins that thread, not one inferred from its name or prompt', async () => {
+    const [a] = (await threads()).threads.filter((t) => t.agents.includes(JOB));
+    nextJob('job67890');
+    const run = cli(
+      [
+        'start',
+        '--project',
+        shop,
+        '--harness',
+        'claude',
+        '--name',
+        'a-different-name',
+        '--thread',
+        a.id.slice(0, 8),
+        'Continue the login work with all the handoff context',
+      ],
+      ORCH
+    );
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+    const linked = (await threads()).threads.filter((t) => t.agents.includes('job67890'));
+    expect(linked.map((t) => t.id)).toEqual([a.id]);
+  });
+
+  it('an unknown thread refuses the start before an agent runs', async () => {
+    nextJob('job99999');
+    const before = (await threads()).threads.length;
+    const run = cli(
+      [
+        'start',
+        '--project',
+        shop,
+        '--harness',
+        'claude',
+        '--thread',
+        'nosuchthread',
+        'Do the thing now',
+      ],
+      ORCH
+    );
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toMatch(/No thread/);
+    expect((await threads()).threads).toHaveLength(before);
+    expect((await threads()).threads.some((t) => t.agents.includes('job99999'))).toBe(false);
   });
 });
 
@@ -295,6 +341,13 @@ describe('backfill from the transcript (AC-7)', () => {
         t0 + 9900
       ),
     ];
+    // the worker's own transcript: its first real prompt is the request of its thread
+    const workerDir = path.join(home, '.claude', 'projects', shop.replace(/[^a-zA-Z0-9]/g, '-'));
+    fs.mkdirSync(workerDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(workerDir, `${WORKER}.jsonl`),
+      `${JSON.stringify(user('Review the cart.\n\nList every bug you find.\nThen stop.', t0 - 5000, { uuid: 'w1' }))}\n${JSON.stringify(user('A later instruction', t0 - 4000, { uuid: 'w2' }))}\n`
+    );
     const pre = (await threads()).threads;
     const dir = path.join(home, '.claude', 'projects', tmp.replace(/[^a-zA-Z0-9]/g, '-'));
     fs.mkdirSync(dir, { recursive: true });
@@ -317,6 +370,13 @@ describe('backfill from the transcript (AC-7)', () => {
     // the backlog was in the main chat: read up to the backfill, not unread from its start
     expect(byAgent(docs).readAt).toBeGreaterThanOrEqual(polled);
     expect(byAgent(WORKER)).toMatchObject({ name: { project: 'demo-shop' } });
+    // the first real prompt of the worker, whole, never a preview of it
+    expect(byAgent(WORKER).origin).toMatchObject({
+      text: 'Review the cart.\n\nList every bug you find.\nThen stop.',
+      from: 'agent',
+    });
+    // a sender without a transcript to read: no origin rather than a guess
+    expect(byAgent(docs).origin).toBe(null);
     expect(existing.filter((t) => t.agents.includes(JOB))).toHaveLength(1);
     for (const id of ['deadbeef99', 'feedface77', 'abcdef9876'])
       expect(byAgent(id), id).toBeUndefined();
@@ -331,5 +391,20 @@ describe('backfill from the transcript (AC-7)', () => {
     expect(second).toHaveLength(existing.length + 1);
     expect(second.slice(0, existing.length)).toEqual(existing);
     expect((await threads()).threads).toEqual(second);
+  });
+});
+
+describe('a thread the user creates from the composer', () => {
+  it('is stored and served with createdBy "user"', async () => {
+    const res = await fetch(`${api}/orchestrator/threads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session: ORCH, name: { project: 'Thread', task: 'Thread' } }),
+    });
+    expect(res.status).toBe(201);
+    const { thread } = await res.json();
+    expect(thread.createdBy).toBe('user');
+    const listed = (await threads()).threads;
+    expect(listed.find((t) => t.id === thread.id)?.createdBy).toBe('user');
   });
 });

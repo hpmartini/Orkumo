@@ -26,7 +26,7 @@
  */
 import fsp from 'fs/promises';
 import { paneIdOf } from '../../config/ptyEnv.js';
-import { IDLE_STOPS } from './ompSessions.js';
+import { IDLE_STOPS, readTurnState } from './ompSessions.js';
 import { isTurnActive } from './agentService.js';
 import { TRANSCRIPT_READERS } from './chatTranscripts.js';
 
@@ -122,13 +122,21 @@ const agentPtyOf = (ptys, paneId) => {
  * Does the row run a turn right now?
  * - a Claude job: `agentService.isTurnActive` decides — `tempo` is the live turn signal, `status`
  *   the fallback for a job file without it, and a finished job (`state: 'done'`) or an idle one
- *   runs no turn.
+ *   runs no turn. A job that asks for an answer (`state: 'blocked'`) waits inside its open turn:
+ *   that turn is not over, so the queue holds its messages until the answer came.
  * - a Claude terminal or app session: its `status`. A row that names its `turn` tells a running
  *   turn from a background task that outlives it (`turn: 'idle'`): the status stays `busy` then.
  * - omp: its status or its display state.
  */
 const busyOf = (row, harness) => {
-  if (row.kind === 'background') return isTurnActive(row, row.state);
+  if (row.kind === 'background') {
+    // `isTurnActive` counts the display states, where a blocked job waits for the user; the queue
+    // asks for the turn, and the turn of a blocked job is open and waits for its answer - unless
+    // the job idles at its prompt (an idle status, or a turn the transcript saw end): that reply
+    // is the very message it waits for
+    if (row.state === 'blocked') return row.turn !== 'idle' && row.status !== 'idle';
+    return isTurnActive(row, row.state);
+  }
   if (harness === 'omp') return row.status === 'busy' || row.displayState === 'working';
   if (row.turn !== undefined && row.turn !== null) {
     return row.status === 'busy' && row.turn !== 'idle';
@@ -432,20 +440,35 @@ export function createDeliveryProbe({
     return state.base + state.count;
   };
 
-  const turnsOf = async (target, row, harness) => {
+  const transcriptOf = async (row, harness) => {
     const sessionId = sessionIdOf(row);
     if (!sessionId) return null;
-    let file = null;
     try {
-      file = await locate(harness, sessionId, {
+      return await locate(harness, sessionId, {
         cwd: row?.cwd ?? null,
         jobId: row?.kind === 'background' ? row.id : null,
       });
     } catch {
-      file = null;
+      return null;
     }
+  };
+
+  const turnsOf = async (target, row, harness, file) => {
     if (!file) return null;
-    return countTurns(stateKey(target), harness, file, sessionId);
+    return countTurns(stateKey(target), harness, file, sessionIdOf(row));
+  };
+
+  /**
+   * Does the transcript of a running omp session end in an open ask form? The rows lag the file
+   * by a listing (the cache, the watcher): a message typed in that moment would land in the form
+   * and corrupt its answer. The turn state of the file is cached per size and mtime, so asking
+   * every round is cheap.
+   */
+  const askOpenIn = async (row, harness, file) => {
+    if (harness !== 'omp' || !row?.pid || !file) return false;
+    const stat = await fsp.stat(file).catch(() => null);
+    if (!stat) return false;
+    return (await readTurnState(file, stat.size, stat.mtimeMs).catch(() => null)) === 'asking';
   };
 
   /**
@@ -477,6 +500,7 @@ export function createDeliveryProbe({
       throw new Error(`the ${half} rows are missing: the state of the target cannot be read`);
     }
 
+    const file = known ? await transcriptOf(row, harness) : null;
     return {
       running: runningOf(target, row, ptys),
       // a pane without a row (pi, an unknown harness, a row not listed yet) counts as busy while
@@ -486,8 +510,8 @@ export function createDeliveryProbe({
           ? true
           : !!(pty?.outputAt && now() - pty.outputAt < PTY_QUIET_MS)
         : busyOf(row, harness),
-      dialog: known ? dialogOf(row) : false,
-      turns: known ? await turnsOf(target, row, harness) : null,
+      dialog: known ? dialogOf(row) || (await askOpenIn(row, harness, file)) : false,
+      turns: known ? await turnsOf(target, row, harness, file) : null,
     };
   };
 

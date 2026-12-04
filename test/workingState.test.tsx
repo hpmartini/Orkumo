@@ -25,6 +25,8 @@ const sessions: AgentSession[] = WORKING_CASES.map((c, i) => {
     status: c.status,
     tempo: c.tempo,
     inFlight: c.inFlight,
+    turn: c.turn ?? null,
+    question: c.question ?? null,
     pid: 1,
     pinned: false,
     order: null,
@@ -47,15 +49,18 @@ describe('working state (#194)', () => {
     expect(matchesQuickFilter('working', waiting)).toBe(false);
     expect(stateGlyph('waiting')).toMatchObject({
       animate: false,
-      label: 'Waiting on background task',
+      label: 'Waiting on tasks',
     });
   });
 
   it('AC-3 header count, quick filter, state group and overview agree on one working agent', () => {
     const header = summarizeSessions(sessions).working;
     const filter = sessions.filter((s) => matchesQuickFilter('working', s)).length;
+    // the Running group also holds the sessions waiting on tasks: only the working one counts here
     const group =
-      groupSessions(sessions, 'state').find((g) => g.key === 'working')?.sessions.length ?? 0;
+      groupSessions(sessions, 'state')
+        .find((g) => g.key === 'running')
+        ?.sessions.filter((s) => s.displayState === 'working').length ?? 0;
     const overview = summarizeAgents(sessions, {}, 0).working;
     expect({ header, filter, group, overview }).toEqual({
       header: 1,

@@ -114,3 +114,18 @@ describe('usePaneModes', () => {
     expect(other.result.current.renderPaneActions(pane('omp-1'))).toBeNull();
   });
 });
+
+describe('paneModeHost', () => {
+  it('hands the agents view the pane hooks, including the one that closes the view', async () => {
+    const { paneModeHost } = await import('../components/PaneModeActions');
+    const { result } = renderHook(() => usePaneModes([STATUS]));
+    const host = paneModeHost(result.current);
+    expect(host.closePaneView).toBe(result.current.closePaneView);
+    const a = pane('omp-1');
+    render(<>{host.renderPaneActions(a)}</>);
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Show in Status' })));
+    expect(result.current.renderPaneView(a)).not.toBeNull();
+    act(() => paneModeHost(result.current).closePaneView(a));
+    expect(result.current.renderPaneView(a)).toBeNull();
+  });
+});

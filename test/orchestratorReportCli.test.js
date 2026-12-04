@@ -244,6 +244,17 @@ describe('instruct (AC-15)', () => {
     ).toEqual([404, 'No task with this id']);
   });
 
+  it('opens the thread of the task; an instruction that was not delivered is no request yet', async () => {
+    // not delivered (the orchestrator cannot be reached): the thread has no origin until a
+    // message that reached the chat is its request
+    const task = { project: 'beispiel-shop', task: 'rabatt-codes' };
+    await instruct({ task, text: 'Go and build the codes' });
+    const { threads } = await (await fetch(`${api}/orchestrator/threads?session=sess-orch`)).json();
+    const thread = threads.find((t) => t.binding?.task === 'rabatt-codes');
+    expect(thread).toBeTruthy();
+    expect(thread.origin).toBe(null);
+  });
+
   it('409 with the reason when the orchestrator cannot be reached', async () => {
     const task = { project: 'beispiel-shop', task: 'rabatt-codes' };
     const image = { path: path.join(data, 'agent-images', 'a.png'), kind: 'image' };

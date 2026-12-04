@@ -34,7 +34,7 @@ import { ModeSwitcher } from './components/ModeSwitcher';
 import { moduleIcon } from './components/moduleIcon';
 import { OrkumoAgentsProvider } from './components/AgentsHost';
 import { InstructDialog } from './components/InstructDialog';
-import { usePaneModes } from './components/PaneModeActions';
+import { paneModeHost, usePaneModes } from './components/PaneModeActions';
 import { BackendBar } from './components/BackendBar';
 import { ModuleMode, type ModeShell } from './components/ModuleMount';
 import { isAgentTarget, setAgentTarget } from './utils/agentTarget';
@@ -208,8 +208,7 @@ function AppContent() {
         <ModeSwitcher modes={modes} onToggleRail={onToggleRail} />
       ),
       headerSlot: <AgentsRailSlot ids={railSlots} />,
-      renderPaneActions: paneModes.renderPaneActions,
-      renderPaneView: paneModes.renderPaneView,
+      ...paneModeHost(paneModes),
     }),
     [agentsHost, modes, railSlots, paneModes]
   );

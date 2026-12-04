@@ -7,6 +7,7 @@
  * whole server.
  */
 import { z } from 'zod';
+import { hasRendererSecret } from './remoteAccess.js';
 
 /**
  * Who sent a message and where it came from: the delivery queue keeps both with the message.
@@ -76,6 +77,31 @@ export function replySource(text) {
   return DIALOG_KEY.test(typed) || typed.startsWith('!') ? 'answer' : 'ui';
 }
 
+/** Tells the host a message was accepted; what the host does with it never fails the request */
+async function accepted(onAccepted, req) {
+  try {
+    await onAccepted?.(req);
+  } catch (error) {
+    console.warn('[messages] after an accepted message:', error.message);
+  }
+}
+
+/**
+ * The text a route submits: a peer message of an agent that works in a thread carries the tag line
+ * of that thread (`tagPeerMessage`). Never a dialog answer - an explicit `source: 'answer'`, a
+ * key of the peek panel or a `!` line - which goes into the dialog exactly as given. Call it
+ * after the ending guard, so the guard reads what the sender typed.
+ *
+ * @param {object} req the request
+ * @param {((req: object) => Promise<string>)|undefined} tagPeerMessage
+ * @returns {Promise<string>}
+ */
+async function submittedText(req, tagPeerMessage) {
+  const { text, source } = req.body;
+  if (!tagPeerMessage || source === 'answer' || replySource(text) === 'answer') return text;
+  return tagPeerMessage(req);
+}
+
 /**
  * The handler of the pane message route: the message goes into the delivery queue, which holds it
  * until the agent's turn ends, so the harness reads one message per turn instead of a block of
@@ -87,22 +113,34 @@ export function replySource(text) {
  *   server can type into? (ptyService.paneHasAgentPty)
  * @param {(req: object, res: object, ctx: { paneId: string }) => Promise<boolean>} [deps.guardEnding]
  *   refuses the request when it would end the agent (an `/exit` or a `!` shell line)
+ * @param {(req: object) => Promise<string>} [deps.tagPeerMessage] the text the route submits: a
+ *   peer message of an agent that works in a thread carries the tag line of that thread, so the
+ *   chat routes it there. The tag goes in after the guard (which reads the original) and before
+ *   the submit; a dialog answer is never tagged
+ * @param {(req: object) => Promise<void>} [deps.onAccepted] called once the message is delivered
+ *   or held (the thread of a chat records its first request there); never fails the request
  * @returns {(req: object, res: object) => Promise<void>}
  */
-export function createPaneMessageHandler({ queue, paneHasPty, guardEnding }) {
+export function createPaneMessageHandler({
+  queue,
+  paneHasPty,
+  guardEnding,
+  tagPeerMessage,
+  onAccepted,
+}) {
   return async (req, res) => {
     if (guardEnding && (await guardEnding(req, res, { paneId: req.params.paneId }))) return;
+    req.body.text = await submittedText(req, tagPeerMessage);
     // 404 only when the pane has no agent terminal at all: a pane whose agent is busy keeps the
     // message in the queue until its turn ends
     if (!paneHasPty(req.params.paneId))
       return res.status(404).json({ error: 'No agent runs in this pane' });
-    respondDelivery(
-      res,
-      await queue.submit({ via: 'pane', paneId: req.params.paneId }, req.body.text, {
-        source: req.body.source ?? 'ui',
-        from: req.body.from ?? null,
-      })
-    );
+    const result = await queue.submit({ via: 'pane', paneId: req.params.paneId }, req.body.text, {
+      source: req.body.source ?? 'ui',
+      from: req.body.from ?? null,
+    });
+    if (result.delivered || result.queued) await accepted(onAccepted, req);
+    respondDelivery(res, result);
   };
 }
 
@@ -121,28 +159,104 @@ export function createPaneMessageHandler({ queue, paneHasPty, guardEnding }) {
  *   replies without the queue (agentService.replySession)
  * @param {(req: object, res: object, ctx: { ref: string }) => Promise<boolean>} [deps.guardEnding]
  *   refuses the request when it would end the agent (an `/exit` or a `!` shell line)
+ * @param {(req: object) => Promise<string>} [deps.tagPeerMessage] as for the pane route: the
+ *   queue and the resume path of `replySession` get the same tagged text
+ * @param {(req: object) => Promise<void>} [deps.onAccepted] as for the pane route; also after a
+ *   reply that `replySession` took
  * @param {(res: object, error: Error) => void} deps.sendError answers a failed request
  * @returns {(req: object, res: object) => Promise<void>}
  */
-export function createReplyHandler({ queue, liveJob, replySession, guardEnding, sendError }) {
+export function createReplyHandler({
+  queue,
+  liveJob,
+  replySession,
+  guardEnding,
+  tagPeerMessage,
+  onAccepted,
+  sendError,
+}) {
   return async (req, res) => {
     try {
       if (guardEnding && (await guardEnding(req, res, { ref: req.params.id }))) return;
+      req.body.text = await submittedText(req, tagPeerMessage);
       const mode = req.body.mode || 'auto';
       const job = mode === 'resume' ? null : await liveJob(req.params.id);
       if (job) {
-        respondDelivery(
-          res,
-          await queue.submit({ via: 'reply', id: req.params.id }, req.body.text, {
-            source: req.body.source ?? replySource(req.body.text),
-            from: req.body.from ?? null,
-          })
-        );
+        const result = await queue.submit({ via: 'reply', id: req.params.id }, req.body.text, {
+          source: req.body.source ?? replySource(req.body.text),
+          from: req.body.from ?? null,
+        });
+        if (result.delivered || result.queued) await accepted(onAccepted, req);
+        respondDelivery(res, result);
         return;
       }
-      res.json(await replySession(req.params.id, req.body.text, { mode }));
+      const result = await replySession(req.params.id, req.body.text, { mode });
+      await accepted(onAccepted, req);
+      res.json(result);
     } catch (error) {
       sendError(res, error);
     }
+  };
+}
+
+/** The route that takes a held message back */
+export const WITHDRAW_PATH = '/api/agents/delivery-queue/:id';
+
+/** The header that carries the per-message withdraw token (`orkumo queue withdraw`) */
+export const WITHDRAW_TOKEN_HEADER = 'x-orkumo-withdraw-token';
+
+/**
+ * The caller of a withdraw request. The owner is only the Orkumo app itself (the renderer secret,
+ * the bar of the start gate): an Origin header, loopback or not, is forged by any local process
+ * and proves nothing. Every other caller is an agent, named by X-Orkumo-Pane, and must also
+ * present the withdraw token of the message.
+ *
+ * @param {object} req
+ * @returns {{ ui: boolean, paneId: string|null }}
+ */
+export function withdrawCaller(req) {
+  const pane = req.get('x-orkumo-pane');
+  return {
+    ui: hasRendererSecret(req),
+    paneId: pane && /^[\w.:-]{1,200}$/.test(pane) ? pane : null,
+  };
+}
+
+/**
+ * Who a withdraw request comes from, derived from the request and never read from its body: the
+ * app itself (`'ui'`), or the ids of the agent session that runs in the pane the request names
+ * (X-Orkumo-Pane). A caller that is neither gets `[]` and may withdraw nothing.
+ *
+ * @param {{ ui: boolean, paneId: string|null }} caller
+ * @param {Array<{ id: string, sessionId?: string|null, paneId?: string|null }>} sessions
+ * @returns {'ui'|string[]}
+ */
+export function withdrawerOf(caller, sessions) {
+  if (caller.ui) return 'ui';
+  if (!caller.paneId) return [];
+  const row = sessions.find((s) => s.paneId === caller.paneId);
+  return row ? [row.id, row.sessionId].filter((id) => typeof id === 'string' && id) : [];
+}
+
+/**
+ * The handler of the withdraw route: 200 withdrawn, 404 unknown id, 409 already delivered or in
+ * flight, 403 a message of someone else (or no valid token).
+ *
+ * @param {object} deps
+ * @param {object} deps.queue the delivery queue
+ * @param {(req: object) => { ui: boolean, paneId: string|null }} deps.caller the proven caller
+ * @param {() => Promise<object[]>} deps.sessions the agent rows (panes and their sessions)
+ * @returns {(req: object, res: object) => Promise<void>}
+ */
+export function createWithdrawHandler({ queue, caller, sessions }) {
+  return async (req, res) => {
+    const who = caller(req);
+    const by = withdrawerOf(who, who.ui ? [] : await sessions());
+    const token = req.get(WITHDRAW_TOKEN_HEADER);
+    const result = await queue.withdraw(req.params.id, { by, token });
+    const code = result.ok ? 200 : { 'not-found': 404, forbidden: 403 }[result.state] || 409;
+    res
+      .status(code)
+      .json(result.ok ? result : { ...result, error: `Not withdrawn: ${result.state}` });
   };
 }

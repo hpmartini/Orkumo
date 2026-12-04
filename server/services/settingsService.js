@@ -2,7 +2,7 @@ import fs from 'fs';
 import { randomUUID } from 'crypto';
 import { getDataFilePath, ensureDataDirectory } from './dataPath.js';
 import * as projectContexts from './projectContexts.js';
-import { DEFAULT_OWNER_NAME } from '../schemas/agentViewSettings.js';
+import { DEFAULT_OWNER_NAME, GROUPING_REV } from '../schemas/agentViewSettings.js';
 
 // Settings file path - stored in persistent data directory
 const SETTINGS_FILE = getDataFilePath('settings.json');
@@ -37,7 +37,11 @@ const defaultSettings = {
  * Default Claude Code agent view preferences
  */
 export const DEFAULT_AGENT_VIEW_SETTINGS = {
-  grouping: 'project', // 'project' | 'state' | 'directory' | 'none'
+  grouping: 'state', // 'state' | 'project' | 'directory' | 'none'
+  // Revision of the stored grouping; 2 = the rail groups by state (Needs you / Running /
+  // Finished). A stored 'project' from before it is migrated once, then the marker keeps a
+  // later choice of 'project' (settingsService.js, readSettings)
+  groupingRev: GROUPING_REV,
   layout: 'tabs', // 'tabs' | 'columns' | 'rows' | 'grid'
   scopeCwd: null, // Only show sessions started under this path (claude agents --cwd)
   taskCwd: null, // Start directory of new tasks (`~` = home); null: rail selection / last pick
@@ -150,6 +154,19 @@ function readSettings() {
     // Migrate: card details open only via the card chevron; drop the old setting and its #242 marker
     delete loadedSettings.agentView.cardDetails;
     delete loadedSettings.agentView.cardDetailsMigrated;
+
+    // Migrate: the rail groups by state (Needs you / Running / Finished), not by project. A
+    // stored 'project' without the marker is the old default and becomes 'state' once; the
+    // marker is then written with the next settings write and keeps a later choice of
+    // 'project'. The marker belongs to the server: a client may send it back, but it does not
+    // decide it (updateAgentViewSettings).
+    const storedRev = loadedSettings.agentView.groupingRev;
+    const groupingRev = Number.isInteger(storedRev) ? storedRev : 0;
+    if (!Number.isInteger(storedRev)) delete loadedSettings.agentView.groupingRev;
+    if (loadedSettings.agentView.grouping === 'project' && groupingRev < GROUPING_REV) {
+      loadedSettings.agentView.grouping = 'state';
+      loadedSettings.agentView.groupingRev = GROUPING_REV;
+    }
 
     return { ...defaultSettings, ...loadedSettings };
   } catch (error) {
@@ -589,6 +606,10 @@ class SettingsService {
     const next = {
       ...current,
       ...partial,
+      // The migration marker is the server's own: it says which grouping revision the stored
+      // value was written under. A client may send it back (the schema accepts it), but it
+      // must not pin it.
+      groupingRev: current.groupingRev,
       dispatch: { ...current.dispatch, ...(partial?.dispatch || {}) },
       cardFields: { ...current.cardFields, ...(partial?.cardFields || {}) },
     };

@@ -12,6 +12,8 @@ import { execFile } from 'child_process';
 import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { proseQuestion } from './proseQuestion.js';
+import { askQuestion } from './ompAsk.js';
 
 export const OMP_SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Finished sessions older than this stay in `omp -r` only */
@@ -72,6 +74,7 @@ export function parseSessionHead(head) {
     cwd: typeof session.cwd === 'string' ? session.cwd : '',
     startedAt: Date.parse(session.timestamp) || null,
     title: title || firstPrompt || null,
+    prompt: firstPrompt || null,
     prompted,
   };
 }
@@ -286,8 +289,11 @@ async function scanLinesBackward(handle, size, { chunk, max }, visit) {
 // The turn state changes only with the file: cache per path, size and mtime
 const turns = new Map();
 
-/** 'working' | 'idle' | null (the tail does not tell) from the newest record that says something */
-export async function readTurnState(file, size, mtimeMs) {
+/**
+ * 'working' | 'idle' | null (the tail does not tell) from the newest record that says something;
+ * `signal` classifies one record (omp's `turnSignal`, Claude Code's `claudeTurnSignal`)
+ */
+export async function readTurnState(file, size, mtimeMs, signalOf = turnSignal) {
   const cached = turns.get(file);
   if (cached && cached.size === size && cached.mtimeMs === mtimeMs) return cached.state;
   let state = null;
@@ -300,7 +306,7 @@ export async function readTurnState(file, size, mtimeMs) {
       (line) => {
         let signal;
         try {
-          signal = turnSignal(JSON.parse(line));
+          signal = signalOf(JSON.parse(line));
         } catch {
           return true;
         }
@@ -314,6 +320,120 @@ export async function readTurnState(file, size, mtimeMs) {
   }
   turns.set(file, { size, mtimeMs, state });
   return state;
+}
+
+/**
+ * What one omp record says about the final answer of a turn, for `readProseQuestion`: `null` when it
+ * says nothing about it (title, usage and reminder records, `session_exit`: the process ending after
+ * the answer), `{ id, content }` for an assistant message that ended its turn with `stop`, `false`
+ * for anything else (a user message, a tool call or its result, an answer that was cut off or
+ * failed): the turn has no final answer.
+ */
+function ompFinalAnswer(record) {
+  if (record?.type === 'message' && record.message?.role === 'assistant') {
+    return record.message.stopReason === 'stop'
+      ? { id: record.id ?? null, content: record.message.content }
+      : false;
+  }
+  const signal = turnSignal(record);
+  return signal === null || signal === 'idle' ? null : false;
+}
+
+/** Files kept in the question cache: the listed sessions (MAX_LISTED) plus Claude's transcripts */
+const PROSE_QUESTION_CACHE_MAX = 400;
+// The question changes only with the file: cache per path, size and mtime; oldest read first
+const proseQuestions = new Map();
+
+/**
+ * The question the final answer of a transcript ends with (`proseQuestion`), null when the newest
+ * turn has no final answer or its text asks nothing. Reads the file from its end, only as far as
+ * that answer reaches, and not again until its size or mtime changes. `answerOf` classifies one
+ * record, newest first (omp's `ompFinalAnswer`, Claude Code's in agentService.js): `null` for what
+ * says nothing about the answer, `{ id, content }` for a record of the assistant message that ended
+ * the turn (one message can span records, one per content block, which share the `id`), `false`
+ * for anything else.
+ */
+export async function readProseQuestion(file, size, mtimeMs, answerOf = ompFinalAnswer) {
+  const cached = proseQuestions.get(file);
+  if (cached && cached.size === size && cached.mtimeMs === mtimeMs) return cached.question;
+  const texts = [];
+  let id = null;
+  const handle = await fsp.open(file, 'r');
+  try {
+    await scanLinesBackward(
+      handle,
+      size,
+      { chunk: TURN_SCAN_CHUNK, max: TURN_SCAN_MAX },
+      (line) => {
+        let record;
+        try {
+          record = JSON.parse(line);
+        } catch {
+          return true;
+        }
+        const part = answerOf(record);
+        if (part === null) return true;
+        if (part === false) return false;
+        // the records before this message belong to an earlier one
+        if (texts.length && (part.id == null || part.id !== id)) return false;
+        id = part.id;
+        texts.push(textOf(part.content));
+        return true;
+      }
+    );
+  } finally {
+    await handle.close();
+  }
+  const question = texts.length ? proseQuestion(texts.reverse().join('\n')) : null;
+  proseQuestions.delete(file);
+  proseQuestions.set(file, { size, mtimeMs, question });
+  if (proseQuestions.size > PROSE_QUESTION_CACHE_MAX) {
+    proseQuestions.delete(proseQuestions.keys().next().value);
+  }
+  return question;
+}
+
+/**
+ * The question the open ask of a session asks: the ask tool call holds the whole form as html, the
+ * tool result closes it. Null when the newest ask was answered already or there is none.
+ */
+async function readOpenAskQuestion(file, size) {
+  const answered = new Set();
+  let html = null;
+  const handle = await fsp.open(file, 'r');
+  try {
+    await scanLinesBackward(
+      handle,
+      size,
+      { chunk: TURN_SCAN_CHUNK, max: TURN_SCAN_MAX },
+      (line) => {
+        let record;
+        try {
+          record = JSON.parse(line);
+        } catch {
+          return true;
+        }
+        const message = record?.message;
+        if (record?.type !== 'message' || !message) return true;
+        if (message.role === 'toolResult') {
+          if (message.toolCallId) answered.add(message.toolCallId);
+          return true;
+        }
+        if (message.role !== 'assistant') return true;
+        for (const part of message.content ?? []) {
+          if (part?.type !== 'toolCall' || part.name !== 'ask') continue;
+          // the ask was answered when its result came after the call
+          if (answered.has(part.id)) return false;
+          html = part.arguments?.html ?? null;
+          return false;
+        }
+        return true;
+      }
+    );
+  } finally {
+    await handle.close();
+  }
+  return html ? askQuestion(html) : null;
 }
 
 /**
@@ -393,13 +513,19 @@ async function subagentWorking(file, parentMtimeMs) {
   return false;
 }
 
-/** Whether a running session works right now (see the module comment) */
+/**
+ * Whether a running session works right now (see the module comment): true, 'waiting' (its turn
+ * ended, an async subagent still runs) or false
+ */
 async function isWorking(file, stat, { now, pane }) {
-  if (pane?.active) return true;
+  // the transcript tells the turn first: a TUI that redraws prints after its turn ended. The pane's
+  // output and recent writes only count when the transcript cannot establish the state
   const turn = await readTurnState(file, stat.size, stat.mtimeMs).catch(() => null);
   if (turn === 'working') return true;
-  if (turn === null && now - stat.mtimeMs < RECENT_WRITE_MS) return true;
-  return subagentWorking(file, stat.mtimeMs);
+  if (turn === null && (pane?.active || now - stat.mtimeMs < RECENT_WRITE_MS)) return true;
+  const sub = await subagentWorking(file, stat.mtimeMs);
+  if (sub && turn === 'idle') return 'waiting';
+  return sub;
 }
 
 /**
@@ -450,16 +576,36 @@ export async function listOmpSessions({
         !!pid &&
         (await readTurnState(file, stat.size, stat.mtimeMs).catch(() => null)) === 'asking';
       const working = pid && !asking ? await isWorking(file, stat, { now, pane }) : false;
+      // the open ask holds the question it asks
+      const ask = asking ? await readOpenAskQuestion(file, stat.size).catch(() => null) : null;
+      // its last answer ends on a question: the user is asked, unless a turn runs or a dialog waits
+      const prose =
+        asking || working === true
+          ? null
+          : await readProseQuestion(file, stat.size, stat.mtimeMs).catch(() => null);
       rows.push(
-        toRow(head, { pid, updatedAt: stat.mtimeMs, paneId: pane?.paneId, working, asking })
+        withProse(
+          toRow(head, { pid, updatedAt: stat.mtimeMs, paneId: pane?.paneId, working, asking, ask }),
+          prose
+        )
       );
     }
   }
   return rows.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_LISTED);
 }
 
-function toRow(head, { pid, updatedAt, paneId, working, asking = false }) {
-  const busy = Boolean(pid && working);
+/**
+ * `row` of a session whose last answer asks `prose`: it waits for the user. A dialog question
+ * (the open ask) wins over the prose question.
+ */
+const withProse = (row, prose) =>
+  prose && !row.question
+    ? { ...row, displayState: 'needs-input', question: { text: prose, source: 'prose' } }
+    : row;
+
+function toRow(head, { pid, updatedAt, paneId, working, asking = false, ask = null }) {
+  const waiting = Boolean(pid && working === 'waiting');
+  const busy = Boolean(pid && working) && !waiting;
   return {
     id: `omp-${head.id}`,
     sessionId: head.id,
@@ -471,15 +617,26 @@ function toRow(head, { pid, updatedAt, paneId, working, asking = false }) {
     startedAt: head.startedAt || updatedAt,
     updatedAt,
     name: head.title || `omp ${head.id.slice(0, 8)}`,
+    prompt: head.prompt ?? null,
     pid,
     status: pid ? (asking ? 'waiting' : busy ? 'busy' : 'idle') : null,
     state: pid ? null : 'done',
     waitingFor: asking ? 'ask' : null,
+    // the question the open ask asks: its first one, read from the form of the tool call
+    question: asking ? { text: ask || 'ask', source: 'dialog' } : null,
     detail: pid ? (paneId ? 'running in Orkumo' : `running in a terminal (PID ${pid})`) : null,
     pinned: false,
     order: null,
     links: [],
-    displayState: pid ? (asking ? 'needs-input' : busy ? 'working' : 'idle') : 'completed',
+    displayState: pid
+      ? asking
+        ? 'needs-input'
+        : busy
+          ? 'working'
+          : waiting
+            ? 'waiting'
+            : 'idle'
+      : 'completed',
   };
 }
 
@@ -546,6 +703,7 @@ export async function removeOmpSession(
   await fsp.unlink(file);
   heads.delete(file);
   turns.delete(file);
+  proseQuestions.delete(file);
   await fsp.rm(file.slice(0, -'.jsonl'.length), { recursive: true, force: true });
   const base = path.basename(file);
   const siblings = await fsp.readdir(path.dirname(file)).catch(() => []);

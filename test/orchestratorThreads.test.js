@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { threadOwnerKey } from '../server/services/orchestratorService.js';
 import {
   createThreadStore,
+  agentThreadName,
   cleanName,
   taskThread,
   threadView,
@@ -14,10 +15,18 @@ import {
   threadText,
   returnMisplacedThreads,
   routeEntries,
+  routedEntries,
   createSenderScanner,
   createEntryScanner,
   threadName,
   isAutoNamed,
+  unansweredThreads,
+  requestOfSend,
+  createUnansweredCounter,
+  DRAFT_GRACE_MS,
+  originEntryKey,
+  createFirstPrompt,
+  threadForAnswer,
 } from '../server/services/orchestratorThreads.js';
 import example from '../server/orchestrator/report.example.json';
 
@@ -576,6 +585,467 @@ describe('entries routed as the UI routes them (CLI thread list/messages)', () =
   });
 });
 
+describe('entries without visible text', () => {
+  const assistant = (id, content) =>
+    JSON.stringify({
+      type: 'assistant',
+      uuid: id,
+      timestamp: new Date(T0).toISOString(),
+      message: { role: 'assistant', id, content },
+    });
+
+  it('a turn of tool calls alone has no entry', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = path.join(tmp(), 'tools.jsonl');
+    fs.writeFileSync(
+      file,
+      `${assistant('m1', [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }])}\n`
+    );
+    const items = await createEntryScanner()(file, TRANSCRIPT_READERS.claude);
+    expect(items.filter((i) => i.kind === 'answer')).toEqual([]);
+  });
+
+  it('a turn with text has its entry', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = path.join(tmp(), 'text.jsonl');
+    fs.writeFileSync(file, `${assistant('m1', [{ type: 'text', text: 'Report sent.' }])}\n`);
+    const items = await createEntryScanner()(file, TRANSCRIPT_READERS.claude);
+    expect(items.filter((i) => i.kind === 'answer').map((i) => i.text)).toEqual(['Report sent.']);
+  });
+
+  it('the text of a turn that follows tool calls is one entry with the key of the turn', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = path.join(tmp(), 'mixed.jsonl');
+    fs.writeFileSync(
+      file,
+      `${assistant('m1', [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }])}\n${assistant('m2', [{ type: 'text', text: 'Report sent.' }])}\n`
+    );
+    const items = await createEntryScanner()(file, TRANSCRIPT_READERS.claude);
+    expect(items.filter((i) => i.kind === 'answer')).toMatchObject([
+      { key: 'm1', text: 'Report sent.' },
+    ]);
+  });
+
+  it('an empty entry is not served', () => {
+    const served = routedEntries(
+      [
+        { kind: 'answer', key: 'm1', text: '', first: '', ts: 11 },
+        { kind: 'answer', key: 'm2', text: 'Report sent.', first: 'Report sent.', ts: 12 },
+      ],
+      [],
+      {}
+    );
+    expect(served.map((e) => e.key)).toEqual(['m2']);
+  });
+});
+
+describe('R2-7: which tags the entries strip', () => {
+  const t1 = {
+    id: 't1',
+    tag: '[Thread: Shop · Login]',
+    agents: [],
+    closed: false,
+    createdAt: 0,
+    commands: [],
+  };
+  const answer = (key, text) => ({ kind: 'answer', key, text, first: text.trimStart(), ts: 1 });
+  const served = (text, threads = [t1]) =>
+    routedEntries([answer('m1', text)], threads, {}).map((e) => e.key);
+
+  it('an answer that is only a tag no thread has is text, as the UI shows it', () => {
+    expect(served('[Thread: Elsewhere · Topic]')).toEqual(['m1']);
+    expect(served('[Thread: Elsewhere · Topic]\nDone.')).toEqual(['m1']);
+  });
+
+  it('an answer that is only the tag of a thread (closed ones too) has no entry', () => {
+    expect(served('[Thread: Shop · Login]')).toEqual([]);
+    expect(served('[Thread: Shop · Login]\n[Thread: Shop · Login]\n')).toEqual([]);
+    expect(served('[Thread: Shop · Login]', [{ ...t1, closed: true }])).toEqual([]);
+  });
+
+  it('a tag inside a code fence is text; a tag line between text lines is not', () => {
+    expect(served('```\n[Thread: Shop · Login]\n```')).toEqual(['m1']);
+    expect(served('[Thread: Shop · Login]\nDone.\n[Thread: Shop · Login]')).toEqual(['m1']);
+  });
+});
+
+describe('the threads without an answer', () => {
+  const entries = [
+    { key: 'u1', kind: 'user', text: 'do it', ts: 1, thread: 't1' },
+    { key: 'a1', kind: 'answer', text: 'done', ts: 2, thread: 't1' },
+    { key: 'u2', kind: 'user', text: 'and this', ts: 3, thread: 't1' },
+    { key: 'u3', kind: 'user', text: 'hello', ts: 4, thread: 't2' },
+    { key: 'a2', kind: 'answer', text: 'hi', ts: 5, thread: 't2' },
+  ];
+  const threads = [
+    { id: 't1', closed: false },
+    { id: 't2', closed: false },
+  ];
+
+  it('counts the threads whose newest own message has no answer', () => {
+    expect(unansweredThreads(entries, threads)).toBe(1);
+  });
+
+  it('counts no closed thread', () => {
+    expect(
+      unansweredThreads(entries, [
+        { id: 't1', closed: true },
+        { id: 't2', closed: false },
+      ])
+    ).toBe(0);
+  });
+
+  it('counts a message of another agent no own message', () => {
+    const peer = [
+      {
+        key: 'u1',
+        kind: 'user',
+        text: '[from agent w1 "worker" via orkumo send]\n\nhi',
+        ts: 1,
+        thread: 't1',
+      },
+    ];
+    expect(unansweredThreads(peer, threads)).toBe(0);
+  });
+});
+
+describe('the name of a server-made thread', () => {
+  it('is the title of the agent, not its first prompt', () => {
+    expect(
+      agentThreadName(
+        { name: 'Fix the login', prompt: 'Fix the login button of the header' },
+        'Shop'
+      )
+    ).toEqual({ project: 'Shop', task: 'Fix the login' });
+  });
+
+  it('is nothing when the agent is named after its first prompt', () => {
+    expect(
+      agentThreadName({ name: 'Fix the login button', prompt: 'Fix the login button' }, 'Shop')
+    ).toBe(null);
+  });
+
+  it('is the title of the task the thread is bound to', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'x' },
+      binding: { project: 'p1', task: 't1' },
+      parentKey: null,
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+    };
+    const report = {
+      projects: [{ id: 'p1', name: 'Shop', tasks: [{ id: 't1', title: 'Login' }] }],
+    };
+    expect(
+      threadName(thread, {
+        agentName: () => null,
+        report,
+        projects: [],
+        text: '',
+        fallback: { project: 'Orchestrator', task: 'New topic' },
+      })
+    ).toEqual({ project: 'Shop', task: 'Login' });
+  });
+
+  it('never renames a thread the owner renamed', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'My name' },
+      binding: null,
+      parentKey: null,
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+      renamed: true,
+    };
+    expect(isAutoNamed(thread)).toBe(false);
+  });
+});
+
+describe('the origin of a thread', () => {
+  it('is the request that created it', () => {
+    const s = createThreadStore(tmp());
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Login' },
+      origin: { text: 'Fix the login', at: T0, agentId: null, from: 'user' },
+      now: T0,
+    });
+    expect(s.list('lead')[0].origin).toEqual({
+      text: 'Fix the login',
+      at: T0,
+      agentId: null,
+      from: 'user',
+    });
+  });
+
+  it('is set once and never replaced', () => {
+    const s = createThreadStore(tmp());
+    const thread = s.create('lead', { name: { project: 'Shop', task: 'Login' }, now: T0 });
+    s.update('lead', thread.id, {
+      origin: { text: 'first', at: T0, agentId: null, from: 'user' },
+    });
+    s.update('lead', thread.id, {
+      origin: { text: 'second', at: T0, agentId: null, from: 'user' },
+    });
+    expect(s.list('lead')[0].origin.text).toBe('first');
+  });
+
+  it('is served with the thread list', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'Login' },
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+      origin: { text: 'Fix the login', at: T0, agentId: 'w1', from: 'agent' },
+    };
+    expect(threadView(thread, null)).toMatchObject({
+      origin: { text: 'Fix the login', at: T0, agentId: 'w1', from: 'agent' },
+    });
+  });
+
+  it('is null for a thread without one', () => {
+    const thread = {
+      id: 't1',
+      tag: '[Thread: Shop · Login]',
+      name: { project: 'Shop', task: 'Login' },
+      agents: [],
+      createdAt: T0,
+      readAt: T0,
+      closed: false,
+      commands: [],
+    };
+    expect(threadView(thread, null).origin).toBe(null);
+  });
+});
+
+describe('a successor of an agent in a thread', () => {
+  const first = (s) =>
+    s.addAgentThreads(
+      'lead',
+      [
+        {
+          agents: ['job1'],
+          name: { project: 'Shop', task: 'Fix the login form and' },
+          topic: 'topic-login',
+          now: T0,
+        },
+      ],
+      { start: true }
+    );
+
+  it('joins the thread of its topic although the thread was renamed since', () => {
+    const s = createThreadStore(tmp());
+    const [thread] = first(s);
+    // polling titles the thread after the agent
+    s.autoRename('lead', new Map([[thread.id, { project: 'Shop', task: 'Login form repair' }]]));
+    expect(
+      s.addAgentThreads(
+        'lead',
+        [
+          {
+            agents: ['job2'],
+            name: { project: 'Shop', task: 'Fix the login form and' },
+            topic: 'topic-login',
+            now: T0,
+          },
+        ],
+        { start: true }
+      )
+    ).toEqual([]);
+    expect(s.list('lead')).toHaveLength(1);
+    expect(s.list('lead')[0].agents).toEqual(['job1', 'job2']);
+  });
+
+  it('opens a thread of its own for another topic that shares the display name', () => {
+    const s = createThreadStore(tmp());
+    first(s);
+    expect(
+      s.addAgentThreads(
+        'lead',
+        [
+          {
+            agents: ['job2'],
+            name: { project: 'Shop', task: 'Fix the login form and' },
+            topic: 'topic-cart',
+            now: T0,
+          },
+        ],
+        { start: true }
+      )
+    ).toHaveLength(1);
+    expect(s.list('lead')).toHaveLength(2);
+  });
+
+  it('R2-2: joins the thread the start names, whatever its name, prompt and topic', () => {
+    const s = createThreadStore(tmp());
+    const [thread] = first(s);
+    const other = s.create('lead', { name: { project: 'Shop', task: 'Cart' }, now: T0 });
+    expect(
+      s.addAgentThreads(
+        'lead',
+        [
+          {
+            agents: ['job2'],
+            name: { project: 'Shop', task: 'A brief with more handoff context' },
+            topic: 'topic-other-words',
+            threadId: thread.id,
+            now: T0,
+          },
+        ],
+        { start: true }
+      )
+    ).toEqual([]);
+    expect(s.list('lead')).toHaveLength(2);
+    expect(s.list('lead').find((t) => t.id === thread.id).agents).toEqual(['job1', 'job2']);
+    expect(s.list('lead').find((t) => t.id === other.id).agents).toEqual([]);
+  });
+
+  it('R2-2: two starts of one name with different threads stay in their threads', () => {
+    const s = createThreadStore(tmp());
+    const a = s.create('lead', { name: { project: 'Shop', task: 'A' }, now: T0 });
+    const b = s.create('lead', { name: { project: 'Shop', task: 'B' }, now: T0 });
+    const start = (agent, threadId) =>
+      s.addAgentThreads(
+        'lead',
+        [
+          {
+            agents: [agent],
+            name: { project: 'Shop', task: 'fix' },
+            topic: 'same',
+            threadId,
+            now: T0,
+          },
+        ],
+        { start: true }
+      );
+    start('job1', a.id);
+    start('job2', b.id);
+    const by = (id) => s.list('lead').find((t) => t.id === id).agents;
+    expect([by(a.id), by(b.id)]).toEqual([['job1'], ['job2']]);
+  });
+
+  it('R2-2: a closed thread the start names opens again', () => {
+    const s = createThreadStore(tmp());
+    const [thread] = first(s);
+    s.update('lead', thread.id, { closed: true });
+    s.addAgentThreads(
+      'lead',
+      [
+        {
+          agents: ['job2'],
+          name: { project: 'Shop', task: 'x' },
+          threadId: thread.id,
+          now: T0 + 5,
+        },
+      ],
+      { start: true }
+    );
+    expect(s.list('lead')[0]).toMatchObject({ closed: false, reopenedAt: T0 + 5 });
+  });
+
+  it('lets go of a bound thread a poll linked the successor to', () => {
+    const s = createThreadStore(tmp());
+    first(s);
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Status task' },
+      binding: { project: 'shop', task: 'login' },
+      agents: ['job2'],
+      now: T0,
+    });
+    s.addAgentThreads(
+      'lead',
+      [
+        {
+          agents: ['job2'],
+          name: { project: 'Shop', task: 'x' },
+          topic: 'topic-login',
+          now: T0,
+        },
+      ],
+      { start: true }
+    );
+    const holders = s.list('lead').filter((t) => t.agents.includes('job2'));
+    expect(holders.map((t) => t.topic)).toEqual(['topic-login']);
+  });
+});
+
+describe('threads with nothing in them', () => {
+  const store = () => createThreadStore(tmp());
+  const empty = (s) =>
+    s.create('lead', { name: { project: 'Shop', task: 'Empty' }, now: T0, autoName: true });
+
+  it('a thread made by the server with nothing in it is closed', () => {
+    const s = store();
+    empty(s);
+    s.closeEmpty('lead');
+    expect(s.list('lead').map((t) => t.closed)).toEqual([true]);
+  });
+
+  it('a thread the owner made stays open', () => {
+    const s = store();
+    s.create('lead', { name: { project: 'Shop', task: 'Mine' }, now: T0 });
+    s.closeEmpty('lead');
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
+  });
+
+  it('a thread with an agent or with an entry in it stays open', () => {
+    const s = store();
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Worker' },
+      agents: ['w1'],
+      now: T0,
+      autoName: true,
+    });
+    const withEntry = empty(s);
+    s.closeEmpty('lead', [withEntry.id]);
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false, false]);
+  });
+
+  it('R2-6: a draft the user created stays open however long it waits', () => {
+    const s = store();
+    s.create('lead', {
+      name: { project: 'Shop', task: 'Draft' },
+      now: T0,
+      autoName: true,
+      createdBy: 'user',
+    });
+    s.closeEmpty('lead', [], T0 + 2 * DRAFT_GRACE_MS);
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
+  });
+
+  it('R2-6: a thread the owner opened again stays open after the grace period', () => {
+    const s = store();
+    const made = empty(s);
+    s.closeEmpty('lead', [], T0 + 2 * DRAFT_GRACE_MS);
+    expect(s.list('lead').map((t) => t.closed)).toEqual([true]);
+    s.update('lead', made.id, { closed: false, now: T0 + 3 * DRAFT_GRACE_MS });
+    s.closeEmpty('lead', [], T0 + 5 * DRAFT_GRACE_MS);
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
+  });
+
+  it('shows the thread in the closed list', () => {
+    const s = store();
+    empty(s);
+    s.closeEmpty('lead');
+    expect(s.list('lead').map((t) => t.closed)).toEqual([true]);
+    // a plain close: the owner opens the thread again
+    s.update('lead', s.list('lead')[0].id, { closed: false });
+    expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
+  });
+});
+
 describe('undo of a tidy-up action', () => {
   it('keeps a command mark sent from the thread after the action', () => {
     const store = createThreadStore(tmp());
@@ -589,5 +1059,276 @@ describe('undo of a tidy-up action', () => {
       closed: false,
       commands: [{ at: 42, command: '/status-report' }],
     });
+  });
+});
+
+describe('the request a first send puts into a thread', () => {
+  const thread = (extra = {}) => ({
+    id: 't1',
+    tag: '[Thread: Shop · Login]',
+    agents: [],
+    closed: false,
+    origin: null,
+    ...extra,
+  });
+
+  it('is the text behind the tag line, whole and multi-line', () => {
+    const text = '[Thread: Shop · Login]\nFix the login.\n\nAlso the logout.';
+    expect(requestOfSend([thread()], text)).toEqual({
+      thread: expect.objectContaining({ id: 't1' }),
+      text: 'Fix the login.\n\nAlso the logout.',
+    });
+  });
+
+  it('is nothing for a thread that has its request already, an untagged text or a bare tag', () => {
+    expect(requestOfSend([thread({ origin: { text: 'x' } })], '[Thread: Shop · Login]\nMore')).toBe(
+      null
+    );
+    expect(requestOfSend([thread()], 'Fix the login.')).toBe(null);
+    expect(requestOfSend([thread()], '[Thread: Shop · Login]')).toBe(null);
+  });
+
+  it('is nothing when two threads wear the tag', () => {
+    expect(requestOfSend([thread(), thread({ id: 't2' })], '[Thread: Shop · Login]\nGo')).toBe(
+      null
+    );
+  });
+});
+
+describe('R2-3: the message that carries the origin', () => {
+  const tag = '[Thread: Shop · Login]';
+  const thread = (text, extra = {}) => ({
+    id: 't1',
+    tag,
+    createdAt: T0,
+    origin: { text, at: T0 + 5, agentId: null, from: 'user' },
+    ...extra,
+  });
+  const user = (key, text, ts = T0 + 10) => ({ kind: 'user', key, text, ts });
+
+  it('is the first message under the tag with the request behind it, key without page prefix', () => {
+    const items = [
+      user('u0', `${tag}\nSomething else`),
+      user('h50:u1', `${tag}\nFix the login.\n\nAlso   the logout.`),
+      user('u2', `${tag}\nFix the login.\n\nAlso the logout.`),
+    ];
+    expect(originEntryKey(thread('Fix the login.\n\nAlso the logout.'), items)).toBe('u1');
+  });
+
+  it('is null for an origin of an agent, before the message is typed, or for a peer message', () => {
+    const peer = user('u1', `[from agent w1 "w" via orkumo send]\n${tag}\nFix it`);
+    expect(originEntryKey(thread('Fix it'), [peer])).toBe(null);
+    expect(originEntryKey(thread('Fix it'), [])).toBe(null);
+    const agent = { ...thread('Fix it'), origin: { text: 'Fix it', from: 'agent' } };
+    expect(originEntryKey(agent, [user('u1', `${tag}\nFix it`)])).toBe(null);
+  });
+
+  it('ignores a message from before the thread existed', () => {
+    expect(originEntryKey(thread('Fix it'), [user('u1', `${tag}\nFix it`, T0 - 1)])).toBe(null);
+  });
+
+  it('matches a request longer than the scanner keeps by its start', () => {
+    const long = 'word '.repeat(2000);
+    const cut = `${tag}\n${long}`.slice(0, 4000);
+    expect(originEntryKey(thread(long), [user('u1', cut)])).toBe('u1');
+  });
+});
+
+describe('R2-1: the thread an answer to a status entry goes to', () => {
+  const t = (id, extra = {}) => ({
+    id,
+    tag: `[Thread: Shop · ${id}]`,
+    agents: [],
+    closed: false,
+    ...extra,
+  });
+  const binding = { project: 'shop', task: 'login' };
+
+  it('the thread bound to the task wins over a worker thread', () => {
+    const bound = t('bound', { binding });
+    expect(threadForAnswer([t('w', { agents: ['job1'] }), bound], binding, ['job1'])).toBe(bound);
+  });
+
+  it('else the one open unbound thread that links a referenced worker, in either id form', () => {
+    const w = t('w', { agents: ['omp-0b0b0b0b-0000-4000-8000-0000000000a1'] });
+    expect(threadForAnswer([t('x'), w], binding, ['0b0b0b0b-0000-4000-8000-0000000000a1'])).toBe(w);
+  });
+
+  it('no thread when none or several qualify, a closed or other-task thread never does', () => {
+    const w = (id, extra) => t(id, { agents: ['job1'], ...extra });
+    expect(threadForAnswer([w('a'), w('b')], binding, ['job1'])).toBe(null);
+    expect(threadForAnswer([w('a', { closed: true })], binding, ['job1'])).toBe(null);
+    expect(
+      threadForAnswer([w('a', { binding: { project: 'x', task: 'y' } })], binding, ['job1'])
+    ).toBe(null);
+    expect(threadForAnswer([w('a')], binding, [])).toBe(null);
+  });
+
+  it('the tagged answer and the reply that follows it land in the thread', () => {
+    const w = t('w', { agents: ['job1'], createdAt: 0 });
+    const items = [
+      { kind: 'user', key: 'u1', text: `${w.tag}\n[Status answer] yes`, ts: 5 },
+      { kind: 'answer', key: 'm1', text: 'Understood.', first: 'Understood.', ts: 6 },
+    ];
+    expect(routeEntries(items, [w])).toEqual(['w', 'w']);
+  });
+});
+
+describe('R2-8: the first prompt of a worker', () => {
+  const write = (name, records) => {
+    const file = path.join(tmp(), name);
+    fs.writeFileSync(file, records.map((r) => `${JSON.stringify(r)}\n`).join(''));
+    return file;
+  };
+  const long = `Plan the release.\n\n${'Check every package carefully. '.repeat(20)}\nThen report.`;
+
+  it('Claude: the first user prompt of the transcript, whole', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = write('c.jsonl', [
+      {
+        type: 'user',
+        uuid: 'a',
+        timestamp: new Date(T0).toISOString(),
+        message: { role: 'user', content: long },
+      },
+      {
+        type: 'user',
+        uuid: 'b',
+        timestamp: new Date(T0 + 1).toISOString(),
+        message: { role: 'user', content: 'later' },
+      },
+    ]);
+    expect(await createFirstPrompt()(file, TRANSCRIPT_READERS.claude)).toBe(long);
+  });
+
+  it('omp: the first user message of the session file, not the one-line preview', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = write('o.jsonl', [
+      {
+        type: 'session',
+        id: '0c0c0c0c-0000-4000-8000-000000000003',
+        cwd: '/w',
+        timestamp: new Date(T0).toISOString(),
+      },
+      {
+        type: 'message',
+        id: 'm1',
+        timestamp: new Date(T0).toISOString(),
+        message: { role: 'user', content: [{ type: 'text', text: long }] },
+      },
+    ]);
+    expect(await createFirstPrompt()(file, TRANSCRIPT_READERS.omp)).toBe(long);
+  });
+
+  it('null when nothing in the file is a user prompt, or the file is unreadable', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = write('n.jsonl', [{ type: 'summary', summary: 'x' }]);
+    const first = createFirstPrompt();
+    expect(await first(file, TRANSCRIPT_READERS.claude)).toBe(null);
+    expect(await first(path.join(tmp(), 'missing.jsonl'), TRANSCRIPT_READERS.claude)).toBe(null);
+  });
+
+  it('is read again when the file changes, not before', async () => {
+    const { TRANSCRIPT_READERS } = await import('../server/services/chatTranscripts.js');
+    const file = write('s.jsonl', [{ type: 'summary', summary: 'x' }]);
+    const first = createFirstPrompt();
+    expect(await first(file, TRANSCRIPT_READERS.claude)).toBe(null);
+    fs.appendFileSync(
+      file,
+      `${JSON.stringify({ type: 'user', uuid: 'a', timestamp: new Date(T0).toISOString(), message: { role: 'user', content: 'Now there is one' } })}\n`
+    );
+    expect(await first(file, TRANSCRIPT_READERS.claude)).toBe('Now there is one');
+  });
+});
+
+describe('the count of unanswered threads follows its inputs', () => {
+  const thread = (id, extra = {}) => ({
+    id,
+    tag: `[Thread: Shop · ${id}]`,
+    agents: [],
+    createdAt: T0,
+    closed: false,
+    commands: [],
+    ...extra,
+  });
+  const ask = (id, key) => ({
+    kind: 'user',
+    key,
+    text: `[Thread: Shop · ${id}]\nPlease check`,
+    ts: T0 + 1,
+  });
+  const none = { entries: {}, merged: {} };
+
+  it('changes when a thread closes or opens, though the chat did not grow', () => {
+    const count = createUnansweredCounter();
+    const items = [ask('a', 'u1'), ask('b', 'u2')];
+    const [a, b] = [thread('a'), thread('b')];
+    expect(count('lead', items, [a, b], none)).toBe(2);
+    expect(count('lead', items, [a, { ...b, closed: true }], none)).toBe(1);
+    expect(count('lead', items, [a, b], none)).toBe(2);
+  });
+
+  it('R2-5: changes when an answer already listed gains visible text', () => {
+    const count = createUnansweredCounter();
+    const a = thread('a');
+    // the scanner lists the answer once it has text; the tag alone is routing, not an answer
+    const answer = { kind: 'answer', key: 'm1', text: a.tag, first: a.tag, ts: T0 + 2 };
+    const items = [ask('a', 'u1'), answer];
+    expect(count('lead', items, [a], none)).toBe(1);
+    // the next block of the same message (same key, same length of the chat)
+    answer.text = `${a.tag}\n\nChecked: all green.`;
+    expect(count('lead', items, [a], none)).toBe(0);
+  });
+
+  it('changes when an entry moves or a thread merges, though the chat did not grow', () => {
+    const count = createUnansweredCounter();
+    const items = [ask('a', 'u1'), ask('b', 'u2')];
+    const threads = [thread('a'), thread('b')];
+    expect(count('lead', items, threads, none)).toBe(2);
+    expect(count('lead', items, threads, { entries: { u2: 'a' }, merged: {} })).toBe(1);
+    expect(count('lead', items, threads, { entries: {}, merged: { b: 'a' } })).toBe(1);
+  });
+
+  it('keeps the counts of two orchestrators apart', () => {
+    const count = createUnansweredCounter();
+    const items = [ask('a', 'u1')];
+    expect(count('one', items, [thread('a')], none)).toBe(1);
+    expect(count('two', items, [thread('a', { closed: true })], none)).toBe(0);
+    expect(count('one', items, [thread('a')], none)).toBe(1);
+  });
+});
+
+describe('an answer that holds only the routing tag', () => {
+  const TAG = '[Thread: Shop · Login]';
+  const threads = [{ id: 't1', tag: TAG, agents: [], createdAt: T0, closed: false, commands: [] }];
+  const ask = { kind: 'user', key: 'u1', text: `${TAG}\nPlease check`, ts: T0 + 1 };
+  const answer = (key, text) => ({
+    kind: 'answer',
+    key,
+    text,
+    first: text.trimStart(),
+    ts: T0 + 2,
+  });
+  const none = { entries: {}, merged: {} };
+
+  it('is no answer: not an entry, and the thread stays unanswered', () => {
+    const items = [ask, answer('a1', `${TAG}\n`)];
+    const entries = routedEntries(items, threads, none);
+    expect(entries.map((e) => e.key)).toEqual(['u1']);
+    expect(unansweredThreads(entries, threads)).toBe(1);
+  });
+
+  it('still routes the answers that follow it into the thread', () => {
+    const items = [ask, answer('a1', `${TAG}\n`), answer('a2', 'Checked, all green.')];
+    expect(routeEntries(items, threads, none)).toEqual(['t1', 't1', 't1']);
+    const entries = routedEntries(items, threads, none);
+    expect(entries.map((e) => e.key)).toEqual(['u1', 'a2']);
+    expect(unansweredThreads(entries, threads)).toBe(0);
+  });
+
+  it('an answer with text behind its tag is an answer', () => {
+    const entries = routedEntries([ask, answer('a1', `${TAG}\nDone.`)], threads, none);
+    expect(entries.map((e) => e.key)).toEqual(['u1', 'a1']);
+    expect(unansweredThreads(entries, threads)).toBe(0);
   });
 });

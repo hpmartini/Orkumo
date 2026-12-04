@@ -66,7 +66,8 @@ export function taskThread(report, target) {
   };
 }
 
-const sameBinding = (a, b) =>
+/** Do both bindings name the same status task (an entry without a task binds to itself) */
+export const sameBinding = (a, b) =>
   !!a &&
   !!b &&
   a.project === b.project &&
@@ -87,7 +88,8 @@ export function threadView(thread, report) {
   const entry = report?.inbox.find(
     (e) => (b?.entry && e.id === b.entry) || (task && e.taskId === task.id)
   );
-  if (!task && !entry) return { ...thread, repo: project?.repo ?? null, summary: null };
+  if (!task && !entry)
+    return { ...thread, origin: thread.origin ?? null, repo: project?.repo ?? null, summary: null };
   const description = entry?.description
     ?.split('\n')
     .find((l) => l.trim() && !l.startsWith('#'))
@@ -99,7 +101,7 @@ export function threadView(thread, report) {
   const summary = [task?.note || task?.title || entry?.title, description, refs.join(' ')]
     .filter(Boolean)
     .join(' · ');
-  return { ...thread, repo: project?.repo ?? null, summary };
+  return { ...thread, origin: thread.origin ?? null, repo: project?.repo ?? null, summary };
 }
 
 /** Sessions working in the project's repo (by their git remote), never the orchestrator itself */
@@ -188,7 +190,10 @@ export function createThreadStore(dir) {
     return result;
   };
 
-  const newThread = (threads, { name, binding, parentKey, agents, now, readAt, autoName }) => {
+  const newThread = (
+    threads,
+    { name, binding, parentKey, agents, now, readAt, autoName, origin, topic, createdBy }
+  ) => {
     const clean = { project: cleanName(name.project), task: cleanName(name.task) || 'Thread' };
     const taken = new Set(threads.flatMap((t) => [t.tag, tagOf(t.name)]));
     let unique = clean;
@@ -205,9 +210,24 @@ export function createThreadStore(dir) {
       readAt,
       closed: false,
       commands: [],
+      origin: origin ?? null,
+      ...(topic ? { topic } : {}),
       ...(autoName ? { autoName: true } : {}),
+      ...(createdBy ? { createdBy } : {}),
     };
   };
+
+  /**
+   * A tidy-up action of the orchestrator: `fn(doc)` changes threads and overrides (throws to
+   * refuse, nothing stored); the state before goes on the undo stack under `label`
+   */
+  const tidy = (orchestratorId, label, fn) =>
+    change(orchestratorId, (doc) => {
+      const before = { label, threads: clone(doc.threads), overrides: clone(doc.overrides) };
+      fn(doc);
+      doc.undo = [...doc.undo, before].slice(-UNDO_MAX);
+      return doc;
+    });
 
   return {
     list: (id) => load(id).threads,
@@ -246,7 +266,7 @@ export function createThreadStore(dir) {
     },
     /**
      * A thread for `binding` (the existing one, opened again, its links grown) or a new one; a
-     * name taken already gets a number. `autoName`: named by the server, renamed on later loads
+     * name taken already gets a number. `autoName`: named by the server, renamed on later loads; `createdBy: 'user'`: made from the UI
      */
     create(
       orchestratorId,
@@ -258,11 +278,14 @@ export function createThreadStore(dir) {
         now = Date.now(),
         readAt = now,
         autoName = false,
+        origin = null,
+        createdBy = null,
       }
     ) {
       return change(orchestratorId, (doc) => {
         const existing = binding && doc.threads.find((t) => sameBinding(t.binding, binding));
         if (existing) {
+          if (existing.closed) existing.reopenedAt = now;
           existing.closed = false;
           existing.agents = [...new Set([...existing.agents, ...agents])];
           return existing;
@@ -275,6 +298,8 @@ export function createThreadStore(dir) {
           now,
           readAt,
           autoName,
+          origin,
+          createdBy,
         });
         doc.threads.push(thread);
         return thread;
@@ -290,11 +315,16 @@ export function createThreadStore(dir) {
     update(
       orchestratorId,
       threadId,
-      { closed, readAt, agents, name, command, cancelCommand, now = Date.now() }
+      { closed, readAt, agents, name, command, cancelCommand, origin, originKey, now = Date.now() }
     ) {
       return change(orchestratorId, (doc) => {
         const thread = doc.threads.find((t) => t.id === threadId);
         if (!thread) throw httpError(404, 'No thread with this id');
+        // the origin is the request that created the thread: it is set once
+        if (origin && !thread.origin) thread.origin = origin;
+        // the routing key of the chat message that carries it, once the transcript has it
+        if (originKey && thread.origin && !thread.origin.entryKey)
+          thread.origin.entryKey = originKey;
         if (name) {
           const clean = { project: cleanName(name.project), task: cleanName(name.task) };
           if (!clean.task) throw httpError(400, 'A thread name needs a task');
@@ -302,6 +332,7 @@ export function createThreadStore(dir) {
           thread.renamed = true;
           delete thread.autoName;
         }
+        if (closed === false && thread.closed) thread.reopenedAt = now;
         if (typeof closed === 'boolean') thread.closed = closed;
         if (typeof readAt === 'number') thread.readAt = Math.max(thread.readAt, readAt);
         if (agents?.length) thread.agents = [...new Set([...thread.agents, ...agents])];
@@ -327,7 +358,7 @@ export function createThreadStore(dir) {
      * One unbound thread per agent no thread links yet (closed ones count): what `orkumo start`
      * and the transcript backfill open. `start`: only an unbound thread counts, and bound threads
      * a poll linked the new agent to meanwhile let go of it (its own thread wins)
-     * @param {{ agents: string[], name: { project: string, task: string }, now: number, readAt?: number }[]} wanted
+     * @param {{ agents: string[], name: { project: string, task: string }, now: number, readAt?: number, origin?: object, topic?: string }[]} wanted
      */
     addAgentThreads(orchestratorId, wanted, { start = false } = {}) {
       return change(orchestratorId, (doc) => {
@@ -336,12 +367,35 @@ export function createThreadStore(dir) {
           const linking = doc.threads.filter((t) =>
             t.agents.some((a) => linksAgent(a, init.agents))
           );
-          if (linking.some((t) => !start || !t.binding)) continue;
+          // a start that names its thread (`orkumo start --thread`) continues exactly that one,
+          // whatever the agent is called or asked; only without it the topic is inferred
+          const named = start && init.threadId && doc.threads.find((t) => t.id === init.threadId);
+          if (!named && linking.some((t) => !start || !t.binding)) continue;
+          // a successor continues the topic: it joins the thread of that topic (a restart, a
+          // handoff) instead of opening a second one. The topic is the id the start carried, never
+          // the display name: that one changes when the agent titles itself
+          const topic =
+            named ||
+            (start && init.topic && doc.threads.find((t) => !t.closed && t.topic === init.topic));
+          if (topic) {
+            for (const t of linking) {
+              if (t !== topic) t.agents = t.agents.filter((a) => !linksAgent(a, init.agents));
+            }
+            topic.agents = [...new Set([...topic.agents, ...init.agents])];
+            if (topic.closed) {
+              topic.closed = false;
+              topic.reopenedAt = init.now;
+            }
+            if (!topic.origin && init.origin) topic.origin = init.origin;
+            continue;
+          }
           for (const t of linking) t.agents = t.agents.filter((a) => !linksAgent(a, init.agents));
           const thread = newThread(doc.threads, {
             ...init,
             binding: null,
             parentKey: null,
+            origin: init.origin ?? null,
+            topic: init.topic,
             readAt: init.readAt ?? init.now,
             // follows the agent's name: an omp session is named after its prompt until it titles itself
             autoName: true,
@@ -356,13 +410,19 @@ export function createThreadStore(dir) {
      * A tidy-up action of the orchestrator: `fn(doc)` changes threads and overrides (throws to
      * refuse, nothing stored); the state before goes on the undo stack under `label`
      */
-    tidy(orchestratorId, label, fn) {
-      return change(orchestratorId, (doc) => {
-        const before = { label, threads: clone(doc.threads), overrides: clone(doc.overrides) };
-        fn(doc);
-        doc.undo = [...doc.undo, before].slice(-UNDO_MAX);
-        return doc;
+    tidy,
+    /**
+     * Close the threads with nothing in them (made by the server, no agent, no origin text and
+     * no entry routed to them). A plain close, like the naming of a thread: the thread shows in
+     * the closed list and the owner opens it again
+     */
+    closeEmpty(orchestratorId, content = [], now = Date.now()) {
+      const doomed = emptyThreads(load(orchestratorId).threads, content, now);
+      if (!doomed.length) return [];
+      change(orchestratorId, (doc) => {
+        for (const t of doc.threads) if (doomed.some((d) => d.id === t.id)) t.closed = true;
       });
+      return doomed;
     },
     /**
      * Takes back the last tidy-up action: threads and overrides as they were, except what the user
@@ -437,8 +497,20 @@ export const tidyActions = {
 
 /** A sender id of a message header (often shortened) names this linked agent; as the UI routes */
 const MIN_ID = 8;
-const linksAgent = (linked, ids) =>
-  ids.some((id) => linked === id || (id.length >= MIN_ID && linked.startsWith(id)));
+/**
+ * The id of an agent without its harness prefix: `omp-<uuid>` and `<uuid>` name the same agent,
+ * so a lookup that compares one form against the other finds nothing
+ */
+const agentKey = (id) => String(id ?? '').replace(/^omp-/, '');
+
+/** Do both ids name the same agent (either form; a shortened sender matches a prefix)? */
+const sameAgent = (linked, sender) => {
+  const key = agentKey(sender);
+  const other = agentKey(linked);
+  return other === key || (sender.length >= MIN_ID && other.startsWith(key));
+};
+
+const linksAgent = (linked, ids) => ids.some((id) => sameAgent(linked, id));
 
 /** First line `orkumo send` puts before a message; the German form of older transcripts too */
 const SENDER_RE = /^\[(?:from agent|von Agent) (\S+)(?: "([^"]*)"| „([^“]*)“)? via orkumo send\]/;
@@ -555,7 +627,6 @@ export function createEntryScanner() {
         if (state.last === 'assistant' && state.open) item = state.open;
         else {
           item = { kind: 'answer', key: id, text: '', first: '', ts: event.ts };
-          state.items.push(item);
           state.open = item;
         }
         state.byMessage.set(id, item);
@@ -565,6 +636,11 @@ export function createEntryScanner() {
         if (!item.first && t.trim()) item.first = t.trimStart().slice(0, TEXT_MAX);
         if (item.text.length < TEXT_MAX)
           item.text = (item.text ? `${item.text}\n\n${t}` : t).slice(0, TEXT_MAX);
+      }
+      // an entry needs visible text: a turn of tool calls alone has none (no empty bubble)
+      if (item.text.trim() && !state.listed.has(item)) {
+        state.listed.add(item);
+        state.items.push(item);
       }
     } else if (event.type === 'result') {
       if (state.last !== 'assistant') state.items.push({ kind: 'result', key: `r${state.count}` });
@@ -594,7 +670,15 @@ export function createEntryScanner() {
     const { size } = await fsp.stat(file);
     let state = files.get(file);
     if (!state || size < state.offset)
-      state = { offset: 0, items: [], byMessage: new Map(), open: null, last: null, count: 0 };
+      state = {
+        offset: 0,
+        items: [],
+        byMessage: new Map(),
+        listed: new Set(),
+        open: null,
+        last: null,
+        count: 0,
+      };
     files.set(file, state);
     if (size === state.offset) return state.items;
     const handle = await fsp.open(file, 'r');
@@ -625,9 +709,6 @@ export function createEntryScanner() {
 /** Routing key of a chat item key: without the history page prefixes `h<before>:` */
 export const entryKey = (key) => String(key ?? '').replace(/^(?:h\d+:)+/, '');
 
-const sameAgent = (linked, sender) =>
-  sender.length >= MIN_ID && (linked === sender || linked.startsWith(sender));
-
 /** Thread of one item by tag or linked agent, null for the main chat (agents-ui `threadOf`) */
 function threadOf(item, threads) {
   const byTag = (text) => {
@@ -649,6 +730,145 @@ function threadOf(item, threads) {
       t.agents.some((a) => sameAgent(a, sender))
   );
   return linked.length === 1 ? linked[0].id : null;
+}
+
+/**
+ * The tag line of the thread a sender's message belongs to: the one thread that links the sender
+ * (both id forms name the same agent). null when no thread links it, and null when several do —
+ * an ambiguous sender stays in the main chat, as the UI routes it nowhere.
+ */
+export function threadTagForSender(threads, senderId) {
+  if (!senderId) return null;
+  const hits = threads.filter(
+    (t) => !t.closed && (t.agents ?? []).some((a) => sameAgent(a, senderId))
+  );
+  return hits.length === 1 ? (hits[0].tag ?? null) : null;
+}
+
+/**
+ * The thread an answer to a status entry belongs to: the one bound to its task (or to the entry
+ * itself), else the one open unbound thread that links one of the workers the entry or its task
+ * names (a worker `orkumo start` launched has a thread of its own). null when none or several
+ * qualify: an ambiguous answer stays in the main chat, as the UI routes it nowhere
+ * @param {string[]} agents agent ids the entry and its task reference
+ */
+export function threadForAnswer(threads, binding, agents) {
+  const bound = threads.find((t) => sameBinding(t.binding, binding));
+  if (bound) return bound;
+  const hits = threads.filter(
+    (t) => !t.closed && !t.binding && (t.agents ?? []).some((a) => linksAgent(a, agents))
+  );
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/**
+ * The text with the thread's tag line: behind the sender header (the message stays the agent's
+ * message) or in front of it (a message the user typed)
+ */
+export function taggedText(text, tag) {
+  const body = String(text ?? '');
+  if (!tag) return body;
+  const sent = AGENT_MESSAGE_RE.exec(body);
+  if (!sent) return `${tag}\n${body}`;
+  return `${sent[0].trimEnd()}\n${tag}\n${body.slice(sent[0].length)}`;
+}
+
+const HEAD_BYTES = 1024 * 1024;
+
+/**
+ * The first real user prompt of a worker's transcript (`reader`: its entry of TRANSCRIPT_READERS,
+ * which leaves out wrappers, command output and tool results), whole. Read from the head of the
+ * file once per (size, mtime). null when the file has none or cannot be read
+ */
+export function createFirstPrompt() {
+  const memo = new Map();
+  return async function firstPrompt(file, reader) {
+    let stat;
+    try {
+      stat = await fsp.stat(file);
+    } catch {
+      return null;
+    }
+    const hit = memo.get(file);
+    if (hit && hit.size === stat.size && hit.mtimeMs === stat.mtimeMs) return hit.text;
+    let text = null;
+    try {
+      const handle = await fsp.open(file, 'r');
+      try {
+        const buffer = Buffer.alloc(Math.min(stat.size, HEAD_BYTES));
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+        const head = buffer.subarray(0, bytesRead).toString('utf8');
+        // whole lines only: the cut one at the end of a big file is not a record
+        const lines = (bytesRead < stat.size ? head.slice(0, head.lastIndexOf('\n')) : head)
+          .split('\n')
+          .filter(Boolean);
+        for (const event of reader.historyEvents(lines, Infinity)) {
+          const typed = event.type === 'devorbit_user' ? String(event.text ?? '') : '';
+          if (typed.trim() && !AGENT_MESSAGE_RE.test(typed)) {
+            text = typed;
+            break;
+          }
+        }
+      } finally {
+        await handle.close();
+      }
+    } catch {
+      text = null;
+    }
+    memo.set(file, { size: stat.size, mtimeMs: stat.mtimeMs, text });
+    return text;
+  };
+}
+
+/**
+ * The request a message the owner typed makes of a thread: the one thread whose tag leads the
+ * text, when that thread has no request yet, and the text behind the tag. null otherwise
+ */
+export function requestOfSend(threads, text) {
+  const body = String(text ?? '').trimStart();
+  const hits = threads.filter((t) => t.tag && body.startsWith(t.tag));
+  if (hits.length !== 1 || hits[0].origin) return null;
+  const request = body.slice(hits[0].tag.length).trim();
+  return request ? { thread: hits[0], text: request } : null;
+}
+
+/**
+ * The request a message the owner typed makes (a first send into a free thread, a Status
+ * instruction): the text behind the tag, kept as the thread's origin
+ */
+export const userOrigin = (text, at = Date.now()) => ({
+  text,
+  at,
+  agentId: null,
+  from: 'user',
+});
+
+const flat = (text) =>
+  String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Routing key of the chat message that carries the origin of a thread: the first message the
+ * owner typed under its tag whose text behind the tag is the request. The client draws the origin
+ * in place of that message instead of beside it. null for an origin of an agent (its request is
+ * not in this chat) and while the message is not in the transcript yet (still queued)
+ */
+export function originEntryKey(thread, items) {
+  const origin = thread.origin;
+  if (origin?.from !== 'user' || !thread.tag || !origin.text) return null;
+  const want = flat(origin.text);
+  for (const item of items) {
+    if (item.kind !== 'user' || AGENT_MESSAGE_RE.test(item.text)) continue;
+    if (item.ts !== undefined && item.ts < (thread.createdAt ?? 0)) continue;
+    const body = item.text.trimStart();
+    if (!body.startsWith(thread.tag)) continue;
+    const got = flat(body.slice(thread.tag.length));
+    // the scanner keeps TEXT_MAX characters of a message: a longer request matches by its start
+    if (got === want || (item.text.length >= TEXT_MAX && want.startsWith(got)))
+      return entryKey(item.key);
+  }
+  return null;
 }
 
 /** A logged command is the marked one, with or without the plugin prefix (agents-ui `sameCommand`) */
@@ -715,22 +935,62 @@ export function routeEntries(items, threads, overrides) {
   });
 }
 
+const FENCE_RE = /^\s*(`{3,}|~{3,})/;
+
+/**
+ * The text the UI shows of a message (agents-ui `stripTag`): without the tags of `tags` (every
+ * thread of the chat, closed and merged ones too) as a leading one and as lines that are only
+ * one, and nothing inside a code fence. Text that looks like a tag but names no thread stays
+ */
+export function stripTags(text, tags) {
+  if (!tags.size) return text;
+  const start = text.trimStart();
+  const lead = [...tags].find((tag) => start.startsWith(tag));
+  const body = lead ? start.slice(lead.length).replace(/^[ \t]*\n?/, '') : text;
+  let fence = null;
+  const kept = [];
+  for (const line of body.split('\n')) {
+    const mark = FENCE_RE.exec(line)?.[1];
+    if (mark && !fence) fence = mark;
+    else if (
+      mark &&
+      fence &&
+      mark[0] === fence[0] &&
+      mark.length >= fence.length &&
+      !line.trim().slice(mark.length)
+    )
+      fence = null;
+    else if (!fence && tags.has(line.trim())) continue;
+    kept.push(line);
+  }
+  return kept.join('\n');
+}
+
+/**
+ * Does an answer show something to read? The tag line of a known thread that routes it is no
+ * text: the UI strips it and hides a bubble with nothing left. The marker stays in the item (it
+ * still routes the answers that follow); only the count and the entries leave such an answer out
+ */
+const hasVisibleText = (text, tags) => !!stripTags(String(text ?? ''), tags).trim();
+
 /** Entries (user messages and answers) with their thread: what the tidy-up CLI reads */
 export const routedEntries = (items, threads, overrides) => {
   const routed = routeEntries(items, threads, overrides);
-  return items.flatMap((item, i) =>
-    item.kind === 'user' || item.kind === 'answer'
-      ? [
-          {
-            key: item.key,
-            kind: item.kind,
-            text: item.text,
-            ts: item.ts ?? null,
-            thread: routed[i],
-          },
-        ]
-      : []
-  );
+  const tags = new Set(threads.map((t) => t.tag).filter(Boolean));
+  return items.flatMap((item, i) => {
+    if (item.kind !== 'user' && item.kind !== 'answer') return [];
+    // an answer without visible text is no answer (an empty bubble)
+    if (item.kind === 'answer' && !hasVisibleText(item.text, tags)) return [];
+    return [
+      {
+        key: item.key,
+        kind: item.kind,
+        text: item.text,
+        ts: item.ts ?? null,
+        thread: routed[i],
+      },
+    ];
+  });
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -741,6 +1001,32 @@ export const routedEntries = (items, threads, overrides) => {
 const LEGACY_NAME_RE = /^Answer \d{1,2}:\d{2}$/;
 export const isAutoNamed = (thread) =>
   !thread.renamed && (thread.autoName === true || LEGACY_NAME_RE.test(thread.name.project));
+
+/** How long a thread new to the chat may wait for its first message */
+export const DRAFT_GRACE_MS = 60 * 60 * 1000;
+
+/**
+ * A thread with nothing in it: made by the server, no agent, no origin text, no entry routed to
+ * it, opened on no answer and still open. Never one the user made (the create endpoint: it waits
+ * in the tab strip until used) or opened again (`reopenedAt`): those are the owner's to close. A
+ * thread new to the chat is not abandoned yet either: it gets `DRAFT_GRACE_MS`
+ */
+const isEmptyThread = (thread, content, now) =>
+  isAutoNamed(thread) &&
+  !thread.closed &&
+  thread.createdBy !== 'user' &&
+  !thread.reopenedAt &&
+  now - (thread.createdAt ?? 0) >= DRAFT_GRACE_MS &&
+  !thread.parentKey &&
+  !(thread.agents ?? []).length &&
+  !thread.origin?.text &&
+  !content.has(thread.id);
+
+/** The threads with nothing in them: the ones to close */
+export const emptyThreads = (threads, content = [], now = Date.now()) => {
+  const ids = content instanceof Set ? content : new Set(content);
+  return threads.filter((t) => isEmptyThread(t, ids, now));
+};
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -760,6 +1046,62 @@ export function mentionedProject(text, projects) {
         best = { at: m.index, len: alias.length, name: project.name };
     }
   return best?.name ?? null;
+}
+
+/**
+ * The name of a thread of an agent: the title of its session, not its first prompt (an omp
+ * session is named after its prompt until it titles itself). null when it has no title yet
+ */
+export function agentThreadName(session, project) {
+  const name = String(session?.name ?? '').trim();
+  if (!name || (session?.prompt && session.prompt === name)) return null;
+  return { project: cleanName(project ?? ''), task: cleanName(name) || 'Agent' };
+}
+
+/**
+ * The open threads whose newest own message has no answer after it: the orchestrator asked and
+ * nobody answered. The entries of the chat, routed as the UI routes them
+ */
+export function unansweredThreads(entries, threads) {
+  const open = new Set(threads.filter((t) => !t.closed).map((t) => t.id));
+  const asked = new Map();
+  const answered = new Map();
+  entries.forEach((entry, i) => {
+    const id = entry.thread;
+    if (!id || !open.has(id)) return;
+    if (entry.kind === 'answer') answered.set(id, i);
+    // a message of another agent is no own message
+    else if (entry.kind === 'user' && !AGENT_MESSAGE_RE.test(entry.text ?? '')) asked.set(id, i);
+  });
+  let count = 0;
+  for (const [id, at] of asked) if (at > (answered.get(id) ?? -1)) count++;
+  return count;
+}
+
+/**
+ * `unansweredThreads` per orchestrator, kept while its inputs stay the same: the chat (its length
+ * and newest entry, the length of the newest answer), the threads (links, tags, open state, command marks) and the tidy-up layer.
+ * A close, a reopen, a move or a merge changes the count without a new entry, so the entry count
+ * alone would keep the old one
+ */
+export function createUnansweredCounter() {
+  const cache = new Map();
+  return (ownerId, items, threads, overrides) => {
+    // the newest answer grows in place (one block after the other under one key): its length too
+    const last = items.findLast((i) => i.kind === 'answer');
+    const key = JSON.stringify([
+      items.length,
+      items.at(-1)?.key ?? null,
+      last?.text?.length ?? 0,
+      threads.map((t) => [t.id, t.tag, t.closed, t.agents, t.createdAt, t.commands]),
+      overrides,
+    ]);
+    const hit = cache.get(ownerId);
+    if (hit?.key === key) return hit.count;
+    const count = unansweredThreads(routedEntries(items, threads, overrides), threads);
+    cache.set(ownerId, { key, count });
+    return count;
+  };
 }
 
 /**

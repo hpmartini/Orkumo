@@ -488,6 +488,36 @@ describe('commands', () => {
     expect(err).toMatch(/--name is ignored/);
   });
 
+  it('R2-2: start --thread carries the thread a successor continues to both start routes', async () => {
+    const claude = await cli(
+      ['start', '--project', 'app', '--thread', 'abcd1234', 'Fix', 'the', 'login'],
+      { 'POST /agents/dispatch': () => [201, { id: 'new1' }] }
+    );
+    expect(claude.code).toBe(0);
+    expect(claude.calls[1].body).toMatchObject({ prompt: 'Fix the login', thread: 'abcd1234' });
+    const omp = await cli(
+      [
+        'start',
+        '--project',
+        '/p/api',
+        '--harness',
+        'omp',
+        '--thread',
+        'abcd1234',
+        'Write',
+        'tests',
+      ],
+      { 'POST /orchestrator/panes': () => [201, { paneId: 'work-9', sessionId: 'u9' }] }
+    );
+    expect(omp.code).toBe(0);
+    expect(omp.calls[1].body).toMatchObject({ prompt: 'Write tests', thread: 'abcd1234' });
+    // without the flag nothing is sent: the server infers the topic
+    const plain = await cli(['start', '--project', 'app', 'Fix the login'], {
+      'POST /agents/dispatch': () => [201, { id: 'new1' }],
+    });
+    expect(plain.calls[1].body).not.toHaveProperty('thread');
+  });
+
   it('start: follows the default harness and rejects ones without a pane or bad prompts', async () => {
     const routes = {
       'GET /orchestrator/projects': () => [200, { projects: PROJECTS, defaultHarness: 'omp' }],
@@ -1050,6 +1080,158 @@ describe('delivery queue (orkumo send / orkumo queue)', () => {
     expect(out).toContain('#2  2m ago  from job1  Please rebase');
     expect(out).toContain('History:');
     expect(out).toContain('delivered  2026-11-13T11:00:05.000Z  job1 (fix login)  done');
+  });
+
+  describe('withdraw token', () => {
+    let tokens;
+    beforeEach(() => {
+      tokens = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-wt-'));
+    });
+    afterEach(() => fs.rmSync(tokens, { recursive: true, force: true }));
+    const withDir = (extra = {}) => ({ ...extra, deps: { withdrawDir: tokens } });
+
+    it('send: keeps the token of a queued message in a 0600 file, prints nothing of it', async () => {
+      const { code, out } = await cli(
+        ['send', 'job1', 'hello'],
+        {
+          'POST /agents/job1/reply': () => [
+            200,
+            {
+              id: 'm-7',
+              delivered: false,
+              queued: true,
+              position: 1,
+              withdrawToken: 'tok-secret-1',
+            },
+          ],
+        },
+        withDir()
+      );
+      expect(code).toBe(0);
+      expect(out).not.toContain('tok-secret-1');
+      const file = path.join(tokens, 'm-7');
+      expect(fs.readFileSync(file, 'utf8')).toBe('tok-secret-1');
+      expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+      expect(fs.statSync(tokens).mode & 0o777).toBe(0o700);
+    });
+
+    it('send --json: the token is not in the output', async () => {
+      const { out } = await cli(
+        ['send', '--json', 'job1', 'hello'],
+        {
+          'POST /agents/job1/reply': () => [
+            200,
+            {
+              id: 'm-8',
+              delivered: false,
+              queued: true,
+              position: 1,
+              withdrawToken: 'tok-secret-2',
+            },
+          ],
+        },
+        withDir()
+      );
+      expect(out).not.toContain('tok-secret-2');
+      expect(fs.existsSync(path.join(tokens, 'm-8'))).toBe(true);
+    });
+
+    it('send: a delivered message keeps no token', async () => {
+      await cli(
+        ['send', 'job1', 'hello'],
+        { 'POST /agents/job1/reply': () => [200, { id: 'm-9', delivered: true, queued: false }] },
+        withDir()
+      );
+      expect(fs.readdirSync(tokens)).toEqual([]);
+    });
+
+    it('queue withdraw: sends a DELETE with the kept token in a header, prints Withdrawn, drops the file', async () => {
+      fs.writeFileSync(path.join(tokens, 'm-7'), 'tok-secret-1');
+      const { code, out, calls } = await cli(
+        ['queue', 'withdraw', 'm-7'],
+        { 'DELETE /agents/delivery-queue/m-7': () => [200, { ok: true, state: 'withdrawn' }] },
+        withDir()
+      );
+      expect(code).toBe(0);
+      expect(out).toBe('Withdrawn m-7');
+      const call = calls.find((c) => c.method === 'DELETE');
+      expect(call.route).toBe('/agents/delivery-queue/m-7');
+      expect(call.body).toBeUndefined();
+      expect(call.headers['X-Orkumo-Withdraw-Token']).toBe('tok-secret-1');
+      expect(fs.existsSync(path.join(tokens, 'm-7'))).toBe(false);
+    });
+
+    it('queue withdraw: without a kept token it exits 1 and sends nothing', async () => {
+      const { code, err, calls } = await cli(['queue', 'withdraw', 'm-7'], {}, withDir());
+      expect(code).toBe(1);
+      expect(err).toMatch(/no withdraw token/);
+      expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    });
+
+    it('queue withdraw: an id that is no file name finds no token', async () => {
+      fs.writeFileSync(path.join(path.dirname(tokens), 'evil-token'), 'x');
+      const { code, calls } = await cli(['queue', 'withdraw', '../evil-token'], {}, withDir());
+      expect(code).toBe(1);
+      expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+      fs.rmSync(path.join(path.dirname(tokens), 'evil-token'), { force: true });
+    });
+
+    it('queue withdraw: names the reason and exits 1 for 404, 409 and 403', async () => {
+      for (const [status, text] of [
+        [404, /unknown message id/],
+        [409, /already delivered or in flight/],
+        [403, /refused/],
+      ]) {
+        fs.writeFileSync(path.join(tokens, 'm-7'), 'tok');
+        const { code, err } = await cli(
+          ['queue', 'withdraw', 'm-7'],
+          { 'DELETE /agents/delivery-queue/m-7': () => [status, { ok: false, error: 'no' }] },
+          withDir()
+        );
+        expect(code).toBe(1);
+        expect(err).toMatch(text);
+      }
+    });
+  });
+
+  it('queue withdraw: needs exactly one id', async () => {
+    const { code, err } = await cli(['queue', 'withdraw']);
+    expect(code).toBe(2);
+    expect(err).toMatch(/one message id/);
+  });
+
+  it('send --wait: a withdrawn message ends the wait with exit 1', async () => {
+    const { code, err } = await cli(
+      ['send', '--wait', 'job1', 'later'],
+      {
+        'POST /agents/job1/reply': () => [200, queued()],
+        'GET /agents/delivery-queue/m-1': () => [200, { state: 'withdrawn', by: 'ui' }],
+      },
+      { deps: { waitInterval: 1, clock: () => 0 } }
+    );
+    expect(code).toBe(1);
+    expect(err).toMatch(/Withdrawn for .*m-1/);
+  });
+
+  it('queue: lists a withdrawn message in the history as withdrawn', async () => {
+    const { out } = await cli(['queue'], {
+      'GET /agents/delivery-queue': () => [
+        200,
+        {
+          targets: [],
+          history: [
+            {
+              id: 'm-1',
+              key: 'job:job1',
+              text: 'taken back',
+              createdAt: '2026-12-03T10:00:00Z',
+              withdrawnAt: '2026-12-03T10:01:00Z',
+            },
+          ],
+        },
+      ],
+    });
+    expect(out).toMatch(/withdrawn {2}2026-12-03T10:01:00Z/);
   });
 
   it('queue: an empty queue says so', async () => {

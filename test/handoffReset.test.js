@@ -932,6 +932,11 @@ describe('createPaneLookup', () => {
     expect(await lookup(PANE)).toMatchObject({ harness: 'omp', sessionId: NEW, working: false });
     rows[1].displayState = 'needs-input';
     expect((await lookup(PANE)).working).toBe(true);
+    // a question in the last answer is an ended turn (the agent waits at its prompt, no dialog is open)
+    rows[1].question = { text: 'Soll ich weitermachen?', source: 'prose' };
+    expect((await lookup(PANE)).working).toBe(false);
+    rows[1].question = { text: 'ask', source: 'dialog' };
+    expect((await lookup(PANE)).working).toBe(true);
   });
 
   it('paneEnv: true for its own id, false when the env is readable without it, else unknown', async () => {

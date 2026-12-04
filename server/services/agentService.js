@@ -30,7 +30,10 @@ import {
   removeOmpSession,
   ompSessionsDir,
   OMP_SESSION_ID_RE,
+  readTurnState,
+  readProseQuestion,
 } from './ompSessions.js';
+import { QUESTION_MAX_CHARS } from './proseQuestion.js';
 import { getAllPtySessions, ptyEvents, PTY_ACTIVE_MS } from './ptyService.js';
 import { settingsService } from './settingsService.js';
 import { paneIdOf } from '../../config/ptyEnv.js';
@@ -485,12 +488,100 @@ export function parseDaemonStatus(output) {
 }
 
 /**
+ * What one Claude Code transcript record says about the turn: 'working' (it runs), 'idle' (it
+ * ended) or null (bookkeeping, queue entries, monitor events, built-in commands). A turn starts
+ * with any user record (prompt, hand-back, task notification, tool result) and ends with the stop
+ * hooks (`stop_hook_summary`, short turns write no `turn_duration`) or a final assistant message.
+ */
+export function claudeTurnSignal(record) {
+  if (!record || record.isSidechain) return null;
+  if (record.type === 'system')
+    return record.subtype === 'turn_duration' || record.subtype === 'stop_hook_summary'
+      ? 'idle'
+      : null;
+  if (record.type === 'assistant') {
+    const stop = record.message?.stop_reason;
+    return !stop || stop === 'tool_use' ? 'working' : 'idle';
+  }
+  if (record.type !== 'user' || record.isCompactSummary) return null;
+  const content = record.message?.content;
+  const text = (
+    typeof content === 'string'
+      ? content
+      : Array.isArray(content)
+        ? content.map((b) => (b?.type === 'text' ? b.text : '')).join('\n')
+        : ''
+  ).trimStart();
+  if (text.startsWith('[Request interrupted by user')) return 'idle';
+  if (!text.startsWith('<')) return 'working';
+  if (/^<(task-notification|agent-message)\b/.test(text)) return 'working';
+  // a skill or a command with text runs a turn; `/model`, its stdout and `!` shells do not
+  if (text.startsWith('<command-message>') || /<command-args>(?!\s*<\/command-args>)/.test(text))
+    return 'working';
+  // harness bookkeeping around a built-in command or a `!` shell runs outside a turn; any other
+  // text is the user's own prompt, whatever markup it opens with
+  return /^<(?:local-command-(?:caveat|stdout|stderr)|bash-(?:input|stdout|stderr)|command-name)\b/.test(
+    text
+  )
+    ? null
+    : 'working';
+}
+
+/**
+ * What one Claude Code record says about the final answer of a turn (`readProseQuestion`): `null` for
+ * records that say nothing about it (bookkeeping, hooks, the stop hooks and duration that close a
+ * turn), `{ id, content }` for a record of the assistant message that ended the turn with `end_turn`
+ * (one message spans several records, they share its `id`), `false` for anything else (a prompt, a
+ * tool call or its result, an interrupt, an answer cut off): the turn has no final answer.
+ */
+export function claudeFinalAnswer(record) {
+  if (!record || record.isSidechain) return null;
+  if (record.type === 'assistant') {
+    const message = record.message;
+    return message?.stop_reason === 'end_turn'
+      ? { id: message.id ?? null, content: message.content }
+      : false;
+  }
+  const signal = claudeTurnSignal(record);
+  return signal === null || (signal === 'idle' && record.type === 'system') ? null : false;
+}
+
+/**
+ * The transcript a job writes now: the path its job file recorded when it still exists, else the
+ * project transcript of one of its sessions (newest id first); null when none is there. Turn and
+ * question detection read the same file
+ */
+async function activeTranscript(recorded, cwd, sessionIds) {
+  const candidates = [recorded, ...sessionIds.map((id) => claudeTranscript(cwd, id))];
+  for (const file of candidates) if (file && (await fsp.stat(file).catch(() => null))) return file;
+  return null;
+}
+
+/** 'working' | 'idle' | null from the end of a Claude transcript (null: unknown or unreadable) */
+async function claudeTurn(file) {
+  if (!file) return null;
+  const stat = await fsp.stat(file).catch(() => null);
+  if (!stat) return null;
+  return readTurnState(file, stat.size, stat.mtimeMs, claudeTurnSignal).catch(() => null);
+}
+
+/** The question the final answer of a Claude transcript ends with; null when it asks none or is unreadable */
+async function claudeProseQuestion(file) {
+  const stat = file ? await fsp.stat(file).catch(() => null) : null;
+  if (!stat) return null;
+  return readProseQuestion(file, stat.size, stat.mtimeMs, claudeFinalAnswer).catch(() => null);
+}
+
+/**
  * Whether a session the CLI reports as `working` really runs a turn right now.
- * The job file's `done` (e.g. after `/goal clear`) beats a stale CLI `working`; `tempo` is the
- * live turn signal, `status` the fallback for job files without it.
+ * The job file's `done` (e.g. after `/goal clear`) beats a stale CLI `working`; a job asking
+ * (`blocked`) waits for an answer even while a tool call that asked is open. `tempo`/`status` also stay active while
+ * the session's own background tasks run after its turn ended, so an ended turn in the
+ * transcript (`session.turn`) vetoes them; they stay the liveness signal otherwise.
  */
 export function isTurnActive(session, jobState) {
-  if (jobState === 'done' || session.status === 'idle') return false;
+  if (jobState === 'done' || jobState === 'blocked' || session.status === 'idle') return false;
+  if (session.turn === 'idle') return false;
   return session.tempo ? session.tempo === 'active' : session.status === 'busy';
 }
 
@@ -501,16 +592,34 @@ export function isTurnActive(session, jobState) {
  */
 function interactiveDisplayState(session, paneActive = false) {
   if (session.status === 'waiting' || session.waitingFor) return 'needs-input';
-  return session.status === 'busy' || paneActive ? 'working' : 'interactive';
+  // the transcript tells the turn first: an ended one is no work, however the pane prints (the TUI
+  // redraws). Pane output only counts while the transcript cannot tell
+  const turnKnown = session.turn === 'idle' || session.turn === 'working';
+  return (session.status === 'busy' && session.turn !== 'idle') || (paneActive && !turnKnown)
+    ? 'working'
+    : 'interactive';
 }
 
+/** States a question in the last answer takes over from: the turn ended, nothing runs, fails or loops */
+const PROSE_TAKES_OVER = new Set(['idle', 'completed', 'waiting', 'interactive']);
+
+/** `state`, or needs-input when the row's last answer ended on a question (`question.source: 'prose'`) */
+const askedState = (session, state) =>
+  session?.question?.source === 'prose' && PROSE_TAKES_OVER.has(state) ? 'needs-input' : state;
+
 /**
- * Derive the display state used by the agent view from a session record.
+ * Derive the display state used by the agent view from a session record. A question the last answer
+ * ended on makes a row whose turn ended wait for the user; `working`, `failed`, `stopped` and `loop`
+ * keep their state.
  * @param {object} session
  * @param {string|null} [jobState] `state` from the job's state.json, when it differs from the CLI
  * @returns {'working'|'waiting'|'needs-input'|'idle'|'completed'|'failed'|'stopped'|'loop'|'interactive'}
  */
 export function deriveDisplayState(session, jobState = null) {
+  return askedState(session, sessionDisplayState(session, jobState));
+}
+
+function sessionDisplayState(session, jobState) {
   if (!session) return 'idle';
   if (session.kind === 'interactive') return interactiveDisplayState(session);
   // A Claude app session: the local process knows busy/idle, claude.ai whether it waits for an answer
@@ -525,6 +634,7 @@ export function deriveDisplayState(session, jobState = null) {
     case 'working':
       // The CLI keeps `working` while a /goal is active, even with no turn running (#194)
       if (isTurnActive(session, jobState)) return 'working';
+      if (jobState === 'blocked') return 'needs-input';
       return session.inFlight?.tasks > 0 ? 'waiting' : 'idle';
     case 'blocked':
       return 'needs-input';
@@ -534,7 +644,9 @@ export function deriveDisplayState(session, jobState = null) {
       return 'stopped';
     case 'done':
       // a reply to a finished job runs in its still-living process
-      if (session.status === 'busy' && session.pid) return 'working';
+      if (session.status === 'busy' && session.pid && session.turn !== 'idle') return 'working';
+      // its own background shells / agents outlive the finished turn
+      if (session.status === 'busy' && session.pid && session.inFlight?.tasks > 0) return 'waiting';
       return session.status === 'idle' || session.pid ? 'idle' : 'completed';
     default:
       return session.status === 'busy' ? 'working' : 'idle';
@@ -812,6 +924,46 @@ async function transcriptTitle(cwd, sessionId) {
   return title;
 }
 
+/** Transcript of a Claude session by its working directory and id; null when either is unknown */
+const claudeTranscript = (cwd, sessionId) =>
+  cwd && sessionId ? path.join(PROJECTS_DIR, projectSlug(cwd), `${sessionId}.jsonl`) : null;
+
+/**
+ * What a row that waits asks: its job (`blocked`, `source: 'job'`) or an open dialog (`waitingFor`,
+ * `'dialog'`). `texts` are the candidates for the text, the first one with content wins; null when
+ * the row does not wait or none of them says anything.
+ */
+function waitingQuestion(session, texts) {
+  if (session.displayState !== 'needs-input') return null;
+  const text = texts
+    .map((candidate) =>
+      typeof candidate === 'string' ? candidate.replace(/\s+/g, ' ').trim() : ''
+    )
+    .find(Boolean);
+  if (!text) return null;
+  return {
+    text: text.length > QUESTION_MAX_CHARS ? `${text.slice(0, QUESTION_MAX_CHARS - 1)}…` : text,
+    source: session.kind === 'background' ? 'job' : 'dialog',
+  };
+}
+
+/**
+ * Sets `question` on a row listed by the CLI: what its job or dialog asks, else the question its last
+ * answer ended on, read from the transcript tail (cached, `readProseQuestion`). That question makes a
+ * row whose turn ended wait for the user (`askedState`).
+ * @param {object} session row, its display state already derived
+ * @param {{ texts?: unknown[], file?: string|null }} [options] `texts`: candidates for the text of
+ *   what the job or dialog asks; `file`: the session's transcript
+ */
+async function addQuestion(session, { texts = [], file = null } = {}) {
+  session.question = waitingQuestion(session, texts);
+  if (session.question || !PROSE_TAKES_OVER.has(session.displayState)) return;
+  const prose = await claudeProseQuestion(file);
+  if (!prose) return;
+  session.question = { text: prose, source: 'prose' };
+  session.displayState = askedState(session, session.displayState);
+}
+
 /**
  * A session started in the Claude app (iOS, Android, web) and running here via Remote Control:
  * claude.ai's title, origin and turn status instead of the CLI's `claude-<xx>` name. null for
@@ -845,6 +997,10 @@ async function toAppSession(entry) {
     },
   };
   session.displayState = deriveDisplayState(session);
+  await addQuestion(session, {
+    texts: [session.waitingFor, info?.statusDetail],
+    file: claudeTranscript(cwd, sessionId),
+  });
   return session;
 }
 
@@ -882,7 +1038,7 @@ export function withPane(session, panes) {
   return {
     ...session,
     paneId: pane?.paneId || null,
-    displayState: interactiveDisplayState(session, pane?.active),
+    displayState: askedState(session, interactiveDisplayState(session, pane?.active)),
   };
 }
 
@@ -933,8 +1089,9 @@ async function listClaudeSessions(options, panes) {
       if (entry.kind !== 'background' || !entry.id) {
         const appSession = await toAppSession(entry);
         if (appSession) return withPane(appSession, panes);
+        const transcript = claudeTranscript(entry.cwd, entry.sessionId);
         // A terminal started in an Orkumo pane: its row names the pane, so the pane finds its session
-        return withPane(
+        const row = withPane(
           {
             id: `interactive-${entry.pid || entry.sessionId || Math.random().toString(36).slice(2)}`,
             sessionId: entry.sessionId || null,
@@ -947,6 +1104,8 @@ async function listClaudeSessions(options, panes) {
             paneId: null,
             state: null,
             waitingFor: entry.waitingFor || null,
+            // busy also covers background tasks after the turn: the transcript tells
+            turn: await claudeTurn(transcript),
             detail: entry.status === 'busy' ? 'working in a terminal' : 'interactive session',
             pinned: false,
             order: null,
@@ -955,6 +1114,8 @@ async function listClaudeSessions(options, panes) {
           },
           panes
         );
+        await addQuestion(row, { texts: [row.waitingFor], file: transcript });
+        return row;
       }
       const state = (await readJobState(entry.id)) || {};
       const order = await readOrder(entry.id);
@@ -997,13 +1158,24 @@ async function listClaudeSessions(options, panes) {
         loop: state.routine ? { routine: state.routine } : null,
         respawnFlags: Array.isArray(state.respawnFlags) ? state.respawnFlags : [],
         worktree: state.worktree || state.worktreePath || null,
-        transcriptPath: state.linkScanPath || null,
+        transcriptPath: await activeTranscript(
+          state.linkScanPath,
+          entry.cwd || state.cwd,
+          transcripts
+        ),
         cliVersion: state.cliVersion || null,
         pinned: pins.has(entry.id),
         order,
         links: extractPrLinks(state.children),
       };
+      // only a session the CLI calls busy needs the transcript to tell turn from background tasks
+      if (session.status === 'busy' || session.tempo === 'active')
+        session.turn = await claudeTurn(session.transcriptPath);
       session.displayState = deriveDisplayState(session, state.state || null);
+      await addQuestion(session, {
+        texts: [state.needsAsk?.text, state.needs, session.waitingFor, session.detail],
+        file: session.transcriptPath,
+      });
       return session;
     })
   );
@@ -1894,8 +2066,31 @@ let scheduler = null;
 let ompScheduler = null;
 let watches = null;
 
-function snapshotKey(session) {
-  return `${session.state}|${session.displayState}|${session.status}|${session.detail}|${session.name}|${session.pinned}|${session.order}|${session.links.length}|${session.waitingFor}`;
+/** What of a row changes the list a client sees: the watcher pushes the sessions when one key differs */
+export function snapshotKey(session) {
+  const { question, held } = session;
+  return `${session.state}|${session.displayState}|${session.status}|${session.detail}|${session.name}|${session.pinned}|${session.order}|${session.links.length}|${session.waitingFor}|${question?.source}|${question?.text}|${held?.length ?? 0}|${session.unansweredThreads ?? 0}`;
+}
+
+/**
+ * The host tells the rows how many threads of an orchestrator wait for an answer (the host knows
+ * its threads); `fn(row, rows)` gets the rows of the refresh in progress - the host must not list
+ * them again - and answers null for every other row
+ */
+let unansweredProvider = null;
+export function setUnansweredThreads(fn) {
+  unansweredProvider = fn;
+}
+
+/** The rows with the count of their unanswered threads (the orchestrator rows only) */
+async function withUnanswered(sessions) {
+  if (!unansweredProvider) return sessions;
+  const out = [];
+  for (const session of sessions) {
+    const count = await unansweredProvider(session, sessions).catch(() => null);
+    out.push(count === null ? session : { ...session, unansweredThreads: count });
+  }
+  return out;
 }
 
 async function refreshSessions() {
@@ -1919,7 +2114,7 @@ async function refreshSessions() {
       respawn: respawnSession,
     }).catch((err) => console.warn('[Agents] main agent keep-alive failed:', err.message));
   }
-  publishSessions(sessions);
+  publishSessions(await withUnanswered(sessions));
 }
 
 async function refreshOmpSessions() {
@@ -1927,7 +2122,7 @@ async function refreshOmpSessions() {
   const omp = await listScopedOmpSessions({}, panes);
   // before the first full refresh there is no Claude part to list next to it; that one lists omp
   if (!ompScheduler || !latestClaude) return;
-  publishSessions([...latestClaude.map((s) => withPane(s, panes)), ...omp]);
+  publishSessions(await withUnanswered([...latestClaude.map((s) => withPane(s, panes)), ...omp]));
 }
 
 /** Emits `sessions` when the list changed and the notifications of background state changes */

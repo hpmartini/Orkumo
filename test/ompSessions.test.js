@@ -70,6 +70,7 @@ describe('parseSessionHead', () => {
       cwd: '/w',
       startedAt: Date.parse('2026-11-09T13:53:05.245Z'),
       title: 'UPDATE: Build',
+      prompt: 'hallo',
       prompted: true,
     });
     expect(parseSessionHead(sessionFile(RUNNING, '/w', { prompt: 'Antworte\n nur' })).title).toBe(
@@ -222,6 +223,39 @@ describe('omp turn state from the session tail', () => {
     type: 'message',
     message: { role, content: [{ type: 'text', text: 'x' }], ...extra },
   });
+  /** The form omp's ask tool takes (omp 19.3.0), as the tool call holds it */
+  const askCall = {
+    type: 'toolCall',
+    id: 'toolu_01LSNyQg39UhVgNmrjL5z6D9',
+    name: 'ask',
+    arguments: {
+      i: 'Asking five questions',
+      html: `<form>
+  <fieldset>
+    <legend>Welche Farbe?</legend>
+    <label><input type="radio" name="farbe" value="Rot"> Rot</label>
+    <label><input type="radio" name="farbe" value="Blau"> Blau</label>
+  </fieldset>
+  <fieldset>
+    <legend>Wohin?</legend>
+    <label><input type="radio" name="ziel" value="Staging"> Staging</label>
+    <label><input type="radio" name="ziel" value="Prod"> Prod</label>
+  </fieldset>
+  <fieldset>
+    <legend>Welche Tools?</legend>
+    <label><input type="checkbox" name="tools" value="Git"> Git</label>
+    <label><input type="checkbox" name="tools" value="Bun"> Bun</label>
+    <label><input type="checkbox" name="tools" value="Node"> Node</label>
+  </fieldset>
+  <fieldset>
+    <legend>Wie lange?</legend>
+    <label><input type="radio" name="dauer" value="7 Tage"> 7 Tage</label>
+    <label><input type="radio" name="dauer" value="30 Tage"> 30 Tage</label>
+  </fieldset>
+  <label>Notiz? <input type="text" name="notiz" placeholder="optional"></label>
+</form>`,
+    },
+  };
   const custom = (customType) => ({ type: 'custom', customType, data: {} });
   const notice = (customType, attribution = 'agent') => ({
     type: 'custom_message',
@@ -278,11 +312,11 @@ describe('omp turn state from the session tail', () => {
       mtime
     );
   const ids = Array.from(
-    { length: 12 },
+    { length: 13 },
     (_, i) => `01a1d${String(i).padStart(2, '0')}0-bafe-7128-b415-8612c599aa56`
   );
-  const [TOOL, AFTER_STOP, EXITED, SUBAGENT, STALE_SUB, PANE, HUGE, ASKING] = ids;
-  const [ADVISED, MIXED, ADVICE_FAILED, REVIEWING] = ids.slice(8);
+  const [TOOL, AFTER_STOP, EXITED, SUBAGENT, STALE_SUB, PANE, HUGE, ASKING, PANE_UNKNOWN] = ids;
+  const [ADVISED, MIXED, ADVICE_FAILED, REVIEWING] = ids.slice(9);
   const running = new Map();
 
   beforeAll(() => {
@@ -322,7 +356,10 @@ describe('omp turn state from the session tail', () => {
       [message('user')],
       tenMinAgo
     );
+    // the turn ended while the pane still prints (the TUI redraws): the transcript wins
     add(PANE, [message('assistant', { stopReason: 'stop' })], tenMinAgo);
+    // the tail says nothing about the turn: the pane's output is all there is
+    add(PANE_UNKNOWN, [message('assistant')], tenMinAgo);
     // a tool result far larger than one read chunk ends the file
     add(
       HUGE,
@@ -336,7 +373,7 @@ describe('omp turn state from the session tail', () => {
     add(
       ASKING,
       [
-        message('assistant', { stopReason: 'toolUse' }),
+        message('assistant', { stopReason: 'toolUse', content: [askCall] }),
         { type: 'custom', customType: 'tool_execution_start', data: { toolName: 'ask' } },
       ],
       tenMinAgo
@@ -397,39 +434,52 @@ describe('omp turn state from the session tail', () => {
     expect(await readTurnState(done, stat.size, stat.mtimeMs)).toBe('idle');
   });
 
-  it('marks running sessions working by turn, subagent or pane output', async () => {
+  it('marks running sessions working by turn or pane output, waiting on a subagent after the turn', async () => {
     const pid = (id) => running.get([...running.keys()].find((f) => f.includes(id)));
     const rows = await listOmpSessions({
       sessionsDir: root,
       now: stamp + 1000,
       running,
-      panes: new Map([[pid(PANE), { paneId: 'pane-1', active: true }]]),
+      panes: new Map([
+        [pid(PANE), { paneId: 'pane-1', active: true }],
+        [pid(PANE_UNKNOWN), { paneId: 'pane-2', active: true }],
+        [pid(SUBAGENT), { paneId: 'pane-3', active: true }],
+      ]),
     });
     const state = Object.fromEntries(rows.map((r) => [r.sessionId, r.displayState]));
     expect(state).toEqual({
       [TOOL]: 'working',
       [AFTER_STOP]: 'idle',
       [EXITED]: 'idle',
-      [SUBAGENT]: 'working',
+      // the parent's turn ended: its async subagent runs in the background, no turn of its own
+      [SUBAGENT]: 'waiting',
       [STALE_SUB]: 'idle',
-      [PANE]: 'working',
+      [PANE]: 'idle',
+      [PANE_UNKNOWN]: 'working',
       [HUGE]: 'working',
       [ASKING]: 'needs-input',
       [ADVISED]: 'idle',
-      [MIXED]: 'working',
-      [ADVICE_FAILED]: 'working',
-      [REVIEWING]: 'working',
+      [MIXED]: 'waiting',
+      [ADVICE_FAILED]: 'waiting',
+      [REVIEWING]: 'waiting',
     });
     expect(rows.find((r) => r.sessionId === ASKING)).toMatchObject({
       status: 'waiting',
       waitingFor: 'ask',
+      // the question the open form asks first
+      question: { text: 'Welche Farbe?', source: 'dialog' },
     });
+    expect(rows.find((r) => r.sessionId === SUBAGENT)).toMatchObject({ status: 'idle' });
     expect(rows.find((r) => r.sessionId === PANE)).toMatchObject({
       paneId: 'pane-1',
+      status: 'idle',
+    });
+    expect(rows.find((r) => r.sessionId === PANE_UNKNOWN)).toMatchObject({
+      paneId: 'pane-2',
       status: 'busy',
     });
     // a subagent's transcript is no session of its own
-    expect(rows).toHaveLength(12);
+    expect(rows).toHaveLength(13);
   });
 });
 
