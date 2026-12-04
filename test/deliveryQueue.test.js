@@ -1337,3 +1337,67 @@ describe('deliveryQueue - withdraw', () => {
     expect(queue.status(a.id).state).toBe('withdrawn');
   });
 });
+
+describe('deliveryQueue - blockade signals', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('lists a message that waits longer than the threshold while its target runs no turn', async () => {
+    // the first message starts a turn that never shows (no busy, no counter): the second waits
+    const { queue } = setup({ queue: { startGraceMs: 1e9 } });
+    await queue.submit(PANE, 'first');
+    const second = await queue.submit(PANE, 'second', { from: 'omp-worker' });
+    expect(second.queued).toBe(true);
+    await tick(1000);
+    expect(queue.stalled(60_000)).toEqual([]);
+    await tick(61_000);
+    expect(queue.stalled(60_000)).toEqual([
+      {
+        key: PANE_KEY,
+        target: PANE,
+        count: 1,
+        state: 'idle',
+        oldest: expect.objectContaining({ id: second.id, from: 'omp-worker' }),
+      },
+    ]);
+  });
+
+  it('names a dialog as the reason, and leaves a busy target out', async () => {
+    const { queue, state } = setup({ state: fakeState({ dialog: true }) });
+    await queue.submit(PANE, 'wait');
+    await tick(61_000);
+    expect(queue.stalled(60_000)).toMatchObject([{ key: PANE_KEY, state: 'dialog' }]);
+    state.dialog = false;
+    state.busy = true;
+    await tick(1000);
+    expect(queue.stalled(60_000)).toEqual([]);
+  });
+
+  it('tells who was gone and since when when it drops the messages of a target', async () => {
+    const onGone = vi.fn();
+    const { queue } = setup({
+      state: fakeState({ running: false }),
+      queue: { goneMs: 5000, onGone },
+    });
+    const start = Date.now();
+    await queue.submit(PANE, 'a', { from: 'omp-worker' });
+    await queue.submit(PANE, 'b');
+    await tick(6000);
+    expect(onGone).toHaveBeenCalledTimes(1);
+    expect(onGone).toHaveBeenCalledWith({
+      key: PANE_KEY,
+      target: PANE,
+      count: 2,
+      reason: 'agent not running',
+      since: start,
+      from: 'omp-worker',
+    });
+  });
+
+  it('tells when a target got a message', async () => {
+    const onDelivered = vi.fn();
+    const { queue } = setup({ queue: { onDelivered } });
+    await queue.submit(PANE, 'hello');
+    expect(onDelivered).toHaveBeenCalledWith(PANE_KEY);
+  });
+});

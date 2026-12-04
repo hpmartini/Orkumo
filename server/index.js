@@ -98,7 +98,16 @@ import { getDataPath } from './services/dataPath.js';
 import ghosttyRoutes from './services/ghosttyRoutes.js';
 import fileOpenRoutes from './services/fileOpenRoutes.js';
 import { usageRouter, getUsage } from './services/usageService.js';
-import { startGateRefusal } from './services/startGate.js';
+import { FREE_HARNESSES, startGateRefusal } from './services/startGate.js';
+import {
+  approvalIncidents,
+  BLOCKADE_SENDER,
+  blockadeConfig,
+  createBlockadeReporter,
+  queueIncidents,
+  startGateIncident,
+  unreachableIncident,
+} from './services/blockadeReports.js';
 import {
   getAgentContexts,
   cachedProjectSessionCounts,
@@ -1553,7 +1562,48 @@ const deliveryQueue = createDeliveryQueue({
   // The held messages are no field of the rows the watcher compares: re-emit the cached list, so
   // the SSE rows carry the new `held` at once (a refresh would run the Claude CLI for nothing)
   onChange: () => agentService.republishSessions(),
+  // Blockade reports: dropped messages of a gone target are an incident, a delivery ends it. A
+  // dropped report (or anything to a recipient) is no incident: the tick sends a lost report again
+  onGone: (signal) => {
+    if (!blockades.isTarget(signal.key) && signal.from !== BLOCKADE_SENDER)
+      reportBlockade(unreachableIncident(signal));
+  },
+  onDelivered: (key) => blockades.resolve(`unreachable:${key}`),
 });
+
+/**
+ * The queue target of a blockade recipient (an agent id or a unique prefix, as `orkumo send`
+ * takes it): a background job with a live process, else the agent pane it runs in; null while it
+ * cannot be reached (the report waits for it).
+ */
+async function blockadeTarget(ref) {
+  const rows = await agentService.currentSessions();
+  const exact = rows.filter((r) => r.id === ref || r.sessionId === ref);
+  const hits = exact.length
+    ? exact
+    : rows.filter((r) => r.id.startsWith(ref) || (r.sessionId || '').startsWith(ref));
+  if (hits.length !== 1) return null;
+  const [row] = hits;
+  if (row.kind === 'background' && row.pid) return { via: 'reply', id: row.id };
+  if (row.paneId && paneHasAgentPty(row.paneId)) return { via: 'pane', paneId: row.paneId };
+  return null;
+}
+
+// Blockade reports (services/blockadeReports.js): once per incident to agentView.blockadeReports
+const blockades = createBlockadeReporter({
+  file: path.join(getDataPath(), 'blockades.json'),
+  getConfig: () => blockadeConfig(settingsService.getAgentViewSettings()),
+  resolveTarget: blockadeTarget,
+  submit: (target, text, options) => deliveryQueue.submit(target, text, options),
+  isLost: (id) => ['dropped', 'withdrawn'].includes(deliveryQueue.status(id).state),
+});
+
+/** Reports a blockade without holding up the caller; a failure is only logged */
+function reportBlockade(incident) {
+  blockades
+    .report(incident)
+    .catch((error) => console.warn('[blockades] report failed:', error.message));
+}
 
 /** The row of a background job with a live process: its messages go through the delivery queue */
 async function liveJobRow(id) {
@@ -2345,6 +2395,14 @@ app.post(
   createPaneMessageHandler({
     queue: deliveryQueue,
     paneHasPty: paneHasAgentPty,
+    // `orkumo send` to a pane without an agent: the target is gone
+    onUnreachable: ({ paneId, from }) => {
+      const key = `pane:${paneId}`;
+      if (blockades.isTarget(key)) return;
+      reportBlockade(
+        unreachableIncident({ key, reason: 'no agent runs in this pane', from, since: Date.now() })
+      );
+    },
     // `/exit` or a `!` shell line ends the agent like a stop does
     guardEnding: async (req, res, { paneId }) =>
       orchestrator.endsOrRunsShell(req.body.text) && (await refuseEnding(req, res, { paneId })),
@@ -2590,13 +2648,23 @@ app.delete(
 /**
  * The start gate (services/startGate.js) for a start request of `harness`: it measures the Claude quota, so only
  * Claude starts are asked. Only the Orkumo app itself (renderer secret) is exempt: an Origin header proves
- * nothing to a guard whose counterpart is an agent with a shell.
+ * nothing to a guard whose counterpart is an agent with a shell. A refusal is a blockade (`start-gate`); an
+ * agent's start the gate let through ends it.
  */
-const startGateFor = (req, harness) =>
-  startGateRefusal(
-    { ui: remoteAccess.hasRendererSecret(req), harness },
-    settingsService.getAgentViewSettings()
-  );
+async function startGateFor(req, harness) {
+  const settings = settingsService.getAgentViewSettings();
+  const caller = { ui: remoteAccess.hasRendererSecret(req), harness };
+  const refusal = await startGateRefusal(caller, settings);
+  if (refusal) {
+    const pane = agentCaller(req).paneId;
+    const requester = req.body?.orchestrator || (pane ? `pane ${pane}` : null);
+    reportBlockade(startGateIncident(refusal, { at: Date.now(), requester }));
+  } else if (!caller.ui && !FREE_HARNESSES.has(harness) && settings.startGate?.length) {
+    // the gate let an agent's start through: a closed gate is over
+    blockades.resolve('start-gate');
+  }
+  return refusal;
+}
 /** Answers 403 and returns true when the caller may not end the session `ref` / the pane `paneId` runs */
 async function refuseEnding(req, res, { ref, paneId }) {
   const caller = agentCaller(req);
@@ -2796,8 +2864,71 @@ async function captureReportContext(state, sessions, agents, now) {
 }
 // Events are observed while the Status view is closed too: the 30 minutes start at the event
 setInterval(() => {
-  if (reportStore.list().length) evaluateReports().catch(() => {});
+  checkBlockades().catch((error) => console.warn('[blockades] check failed:', error.message));
 }, 60_000).unref();
+
+/**
+ * The 60 s tick: evaluates the status reports, and with blockade recipients set sends what is
+ * pending and reports messages that wait for an idle agent and unanswered approvals / decisions.
+ */
+async function checkBlockades(now = Date.now()) {
+  const config = blockadeConfig(settingsService.getAgentViewSettings());
+  const shown = reportStore.list().length ? await evaluateReports(now) : [];
+  if (config.targets.length === 0) return;
+  const states = shown.map(({ state }) => state);
+  // first close what is over (a delivered message, an answered entry of an orchestrator whose
+  // report Orkumo shows), so nothing stale is sent
+  const unanswered = new Set(
+    approvalIncidents(states, { approvalHours: 0, now }).map((incident) => incident.key)
+  );
+  const reporters = states.map((state) => `:${state.report?.orchestrator?.id}:`);
+  for (const key of blockades.openKeys()) {
+    const over = key.startsWith('queue:')
+      ? deliveryQueue.status(key.slice(key.lastIndexOf(':') + 1)).state !== 'held'
+      : /^(approval|decision):/.test(key) &&
+        reporters.some((r) => key.slice(key.indexOf(':')).startsWith(r)) &&
+        !unanswered.has(key);
+    if (over) blockades.resolve(key);
+  }
+  await blockades.flush();
+  const stalled = deliveryQueue.stalled(config.queueMinutes * 60_000);
+  for (const incident of [
+    ...queueIncidents(stalled, { now, isTarget: blockades.isTarget }),
+    ...approvalIncidents(states, { approvalHours: config.approvalHours, now }),
+  ])
+    await blockades.report(incident);
+}
+
+const blockadeKeySchema = z.string().regex(/^[\w.:-]{1,300}$/);
+/** GET /api/blockades - the incidents Orkumo knows (open and resolved) and the settings */
+app.get('/api/blockades', (req, res) => {
+  res.json({
+    config: blockadeConfig(settingsService.getAgentViewSettings()),
+    incidents: blockades.list(),
+  });
+});
+/**
+ * POST /api/blockades {key, text} - an agent reports a blockade (`orkumo blockade`): sent once
+ * per open key, so the agents and Orkumo itself never report the same incident twice
+ */
+app.post(
+  '/api/blockades',
+  agentLimiter,
+  sameSiteOnly,
+  validate(
+    z.object({
+      key: blockadeKeySchema,
+      text: typedTextSchema(300).refine((t) => !t.includes('\n'), 'One line only'),
+    })
+  ),
+  async (req, res) => {
+    try {
+      res.json(await blockades.report({ key: req.body.key, text: req.body.text }));
+    } catch (error) {
+      sendAgentError(res, error);
+    }
+  }
+);
 
 /** Latest report per orchestrator with its answers and stale flag, plus the recent change log */
 app.get('/api/orchestrator/reports', async (req, res) => {
@@ -4547,14 +4678,16 @@ const takeRevision = (req, res, next) => {
 };
 app.put('/api/settings/agent-view', takeRevision, validate(agentViewSettingsSchema), (req, res) => {
   try {
-    // the start gate guards the owner's quota: only the Orkumo app may change it (a page sending it unchanged is fine)
-    const gate = (v) => JSON.stringify(v ?? null);
-    if (
-      'startGate' in req.body &&
-      gate(req.body.startGate) !== gate(settingsService.getAgentViewSettings().startGate) &&
-      !remoteAccess.hasRendererSecret(req)
-    )
-      return res.status(403).json({ error: 'Only the Orkumo app may change startGate' });
+    // the start gate guards the owner's quota and the blockade recipients get the owner's alerts:
+    // only the Orkumo app may change them (a page sending them unchanged is fine)
+    const same = (key) =>
+      JSON.stringify(req.body[key] ?? null) ===
+      JSON.stringify(settingsService.getAgentViewSettings()[key] ?? null);
+    const guarded = ['startGate', 'blockadeReports'].find(
+      (key) => key in req.body && !same(key) && !remoteAccess.hasRendererSecret(req)
+    );
+    if (guarded)
+      return res.status(403).json({ error: `Only the Orkumo app may change ${guarded}` });
     if (req.body.scopeCwd) {
       req.body.scopeCwd = agentService.assertAllowedPath(
         req.body.scopeCwd,

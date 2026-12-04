@@ -194,7 +194,9 @@ async function readHead(file, bytes) {
 
 async function jsonlFiles(dir) {
   try {
-    return (await fsp.readdir(dir)).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(dir, f));
+    return (await fsp.readdir(dir))
+      .filter((f) => f.endsWith('.jsonl'))
+      .map((f) => path.join(dir, f));
   } catch {
     return [];
   }
@@ -238,7 +240,10 @@ export function createOrkumoChatScanner({
       const listed = await jsonlFiles(folder);
       if (!sessionDirs.has(folder) && listed.length) {
         const head = await readHead(listed[0], 4096).catch(() => '');
-        const session = head.split('\n').map(parse).find((r) => r?.type === 'session');
+        const session = head
+          .split('\n')
+          .map(parse)
+          .find((r) => r?.type === 'session');
         // a folder whose first file shows no session record yet is asked again next time
         if (session) sessionDirs.set(folder, inChats(str(session.cwd)));
       }
