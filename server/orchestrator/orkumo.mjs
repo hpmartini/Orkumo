@@ -34,8 +34,8 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
                                           delivery (--timeout <s>, default 600); the flags
                                           come before the message
   orkumo queue [id] [--json]              held messages of the agents and their delivery history
-  orkumo queue withdraw <msg-id>          take back a message of yours that is still held
-                                          (needs the token your "send" kept)
+  orkumo queue withdraw <msg-id>          not available to agents for now: a held message is
+                                          taken back from the Orkumo UI only
   orkumo start --project <path|name> [--harness claude|omp] [--name n] [--thread <id>] [--orchestrator] <prompt…|->
                                           start a new agent in a project; --orchestrator: with
                                           Remote Control (Claude app), workers run without;
@@ -295,46 +295,6 @@ function messagePreview(text, max = 80) {
     .filter(Boolean);
   const first = lines.find((line) => !/^\[[^\]]*via orkumo send[^\]]*\]$/.test(line)) ?? '';
   return first.length > max ? `${first.slice(0, max - 1)}…` : first;
-}
-
-const WITHDRAW_TOKEN_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
-
-/**
- * Where the CLI keeps the withdraw tokens of the messages it sent: one file per message id (mode
- * 0600) in a directory of the calling user (mode 0700) under the OS temp dir. The server hands the
- * token out once, in the answer to the send; only the sender holds it, and `queue withdraw` needs it.
- */
-export const defaultWithdrawDir = () =>
-  path.join(os.tmpdir(), `orkumo-withdraw-${process.getuid?.() ?? 'user'}`);
-
-const tokenFile = (dir, id) => (/^[\w.-]{1,200}$/.test(id) ? path.join(dir, id) : null);
-
-/** Keeps `token` for message `id`; best effort (a message that cannot be withdrawn later still sent). Drops files older than a week. */
-export function saveWithdrawToken(dir, id, token, now = Date.now()) {
-  const file = tokenFile(dir, id);
-  if (!file || typeof token !== 'string' || !token) return;
-  try {
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    for (const name of fs.readdirSync(dir)) {
-      const old = path.join(dir, name);
-      if (now - fs.statSync(old).mtimeMs > WITHDRAW_TOKEN_MAX_AGE_MS)
-        fs.rmSync(old, { force: true });
-    }
-    fs.writeFileSync(file, token, { mode: 0o600 });
-  } catch {
-    // no token file: `queue withdraw` will say it has none
-  }
-}
-
-/** The token kept for message `id`, or null */
-export function loadWithdrawToken(dir, id) {
-  const file = tokenFile(dir, id);
-  if (!file) return null;
-  try {
-    return fs.readFileSync(file, 'utf8').trim() || null;
-  } catch {
-    return null;
-  }
 }
 
 /** The session the CLI runs in (see senderLine); '' outside an agent */
@@ -766,11 +726,30 @@ export function handoffResetPane(flag, env = {}) {
 }
 
 /**
+ * Older versions kept withdraw tokens in `<tmpdir>/orkumo-withdraw-<uid>/`. The server ignores them
+ * now; remove the directory (best effort, only a real directory of this user, never a symlink).
+ */
+const legacyDirsHandled = new Set();
+function removeLegacyWithdrawDir(tmp) {
+  if (legacyDirsHandled.has(tmp)) return; // once per process
+  legacyDirsHandled.add(tmp);
+  try {
+    const uid = process.getuid?.();
+    if (uid === undefined) return;
+    const dir = path.join(tmp, `orkumo-withdraw-${uid}`);
+    const st = fs.lstatSync(dir);
+    if (st.isDirectory() && st.uid === uid) fs.rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // nothing there, or not ours: leave it
+  }
+}
+
+/**
  * Runs one CLI invocation.
  * @param {string[]} argv
  * @param {{ fetch?: Function, env?: object, out?: (s: string) => void, err?: (s: string) => void,
  *   readStdin?: () => Promise<string>, cwd?: string, now?: number, scriptDir?: string,
- *   withdrawDir?: string }} deps
+ }} deps
  * @returns {Promise<number>} exit code
  */
 export async function run(argv, deps = {}) {
@@ -847,6 +826,7 @@ export async function run(argv, deps = {}) {
         if (!Number.isFinite(timeoutS) || timeoutS <= 0) {
           throw usage('--timeout takes a number of seconds.');
         }
+        removeLegacyWithdrawDir(deps.tmpdir ?? os.tmpdir());
         const { agent, agents } = await agentByRef(api, args[0], true);
         const text = await textArg(args.slice(1), readStdin, 'message');
         const route = sendRoute(agent);
@@ -857,17 +837,13 @@ export async function run(argv, deps = {}) {
         }
         const env = deps.env ?? process.env;
         const sender = senderId(env);
-        const { withdrawToken, ...result } =
+        const result =
           (await api('POST', route, {
             text: `${senderLine(agents, env)}\n\n${text}`,
             // 'answer' goes into the dialog the agent waits in, 'cli' is a plain message
             source: flags.answer ? 'answer' : 'cli',
             ...(sender ? { from: sender } : {}),
           })) ?? {};
-        // The token to take this message back stays with the sender; it is never printed
-        if (result.queued && result.id) {
-          saveWithdrawToken(deps.withdrawDir ?? defaultWithdrawDir(), result.id, withdrawToken);
-        }
         const label = `${agent.id} (${agent.name || agent.harness})`;
         const id = result?.id ? ` (${result.id})` : '';
         // The server answers 502 for a message the queue dropped at once; a 200 that says the
@@ -943,34 +919,12 @@ export async function run(argv, deps = {}) {
       case 'queue': {
         if (args[0] === 'withdraw') {
           if (args.length !== 2) throw usage('queue withdraw takes one message id.');
-          try {
-            const dir = deps.withdrawDir ?? defaultWithdrawDir();
-            const token = loadWithdrawToken(dir, args[1]);
-            if (!token) {
-              throw new CliError(
-                `Not withdrawn ${args[1]}: no withdraw token for it (only the "orkumo send" that queued it, as the same user, can take it back).`,
-                1
-              );
-            }
-            const result = await api(
-              'DELETE',
-              `/agents/delivery-queue/${enc(args[1])}`,
-              undefined,
-              { 'X-Orkumo-Withdraw-Token': token }
-            );
-            fs.rmSync(tokenFile(dir, args[1]), { force: true });
-            if (flags.json) return json(result);
-            out(`Withdrawn ${args[1]}`);
-            return 0;
-          } catch (error) {
-            const reasons = {
-              404: 'unknown message id (no longer tracked)',
-              403: 'refused (only the sender that holds the message token may withdraw it)',
-              409: 'already delivered or in flight, too late to withdraw',
-            };
-            if (!reasons[error.status]) throw error;
-            throw new CliError(`Not withdrawn ${args[1]}: ${reasons[error.status]}.`, 1);
-          }
+          // Agent self-withdraw is off until the server can attest who calls (a token an agent
+          // keeps is readable by every agent of the same user): only the Orkumo UI withdraws
+          throw new CliError(
+            'Withdrawing is only possible from the Orkumo UI for now (agents cannot be told apart safely).',
+            1
+          );
         }
         if (args.length > 1) throw usage('queue takes one agent id.');
         let target = null;

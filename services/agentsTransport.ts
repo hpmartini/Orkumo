@@ -5,7 +5,7 @@
  */
 import type { AgentsTransport, OpenFileOptions } from '@hpmartini/agents-ui';
 import { ATTACHMENT_EXTENSIONS } from '../config/limits.js';
-import { API_BASE_URL, getWsUrl } from '../utils/apiConfig';
+import { API_BASE_URL, getWsUrl, isOwnerClient } from '../utils/apiConfig';
 import {
   agentWsUrl,
   getAgentTarget,
@@ -94,6 +94,8 @@ export const orkumoTransport: AgentsTransport = {
     sendToPane: api.sendToPane,
     stopPane: api.stopPane,
     withdrawHeld: api.withdrawHeld,
+    // the server lets only the app itself withdraw: no button where the owner cannot be proven
+    canWithdrawHeld: isOwnerClient,
     startHandoffReset: api.startHandoffReset,
     fetchHandoffReset: api.fetchHandoffReset,
     cancelHandoffReset: api.cancelHandoffReset,
