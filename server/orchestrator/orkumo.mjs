@@ -861,12 +861,12 @@ export async function run(argv, deps = {}) {
           // the target cannot be reached: a blockade Orkumo reports once (an older server lacks
           // the route, that must not hide the error below)
           const since = `${new Date(deps.clock?.() ?? Date.now()).toISOString().slice(0, 16)}Z`;
-          const sender = (senderId(deps.env ?? process.env) || 'unknown sender').slice(0, 60);
-          const id = agent.id.slice(0, 60);
-          // Orkumo puts `Orkumo blockade [<key>]: ` in front
+          const sender = (senderId(deps.env ?? process.env) || 'unknown sender').slice(0, 40);
+          // Orkumo puts `Orkumo blockade [<key>]: ` (up to 101 characters) in front: the agent id
+          // is in the key, the text stays within the 300 with it
           await api('POST', '/blockades', {
             key: `unreachable:agent:${agent.id}`.slice(0, 300),
-            text: `message from ${sender} not delivered: ${id} runs outside Orkumo (no pane, no job). Since ${since}. Options: start a new agent (orkumo start); message it where it runs.`,
+            text: `message from ${sender} not delivered: agent runs outside Orkumo. Since ${since}. Options: start a new agent (orkumo start); message it where it runs.`,
           }).catch(() => {});
           throw new CliError(
             `${agent.id} runs outside Orkumo (no pane, no background job) and cannot be reached. Start a new agent with "orkumo start".`

@@ -158,12 +158,14 @@ export function approvalIncidents(states, { approvalHours, now }) {
  * @param {() => { targets: string[] }} deps.getConfig blockadeConfig of the current settings
  * @param {(ref: string) => Promise<object|null>} deps.resolveTarget the queue target of a recipient
  * @param {(target: object, text: string, options: object) => Promise<object>} deps.submit deliveryQueue.submit
+ * @param {(id: string) => boolean} [deps.isLost] did the queue drop or withdraw the message `id`?
  */
 export function createBlockadeReporter({
   file,
   getConfig,
   resolveTarget,
   submit,
+  isLost = () => false,
   now = Date.now,
   log = console,
 }) {
@@ -332,21 +334,21 @@ export function createBlockadeReporter({
   };
 
   /**
-   * The queue dropped messages to a recipient (it was gone): the open incidents it had not read
-   * yet count as unsent to it again, so the tick sends them once it is back.
+   * The queue lost a report (dropped or withdrawn, `isLost(id)`): that recipient counts as untold
+   * again, so the send below repeats exactly that report once it is back. Delivered and held
+   * reports keep their receipt.
    */
-  const forget = (queueKey) => {
+  const releaseLost = () => {
     let changed = false;
     for (const incident of incidents.values()) {
       if (!isOpen(incident)) continue;
       for (const [ref, told] of Object.entries(incident.sentTo)) {
-        if (told?.target !== queueKey) continue;
+        if (!told?.id || !isLost(told.id)) continue;
         delete incident.sentTo[ref];
         changed = true;
       }
     }
     if (changed) persist();
-    return changed;
   };
 
   /**
@@ -355,6 +357,7 @@ export function createBlockadeReporter({
    */
   const flush = async () => {
     prune();
+    releaseLost();
     const { targets } = getConfig();
     const keys = new Set();
     for (const ref of targets) await resolveQuietly(ref, keys);
@@ -373,7 +376,6 @@ export function createBlockadeReporter({
   return {
     report,
     resolve,
-    forget,
     flush,
     list: () => [...incidents.values()].map((incident) => view(incident)),
     openKeys: () => [...incidents.values()].filter(isOpen).map((incident) => incident.key),

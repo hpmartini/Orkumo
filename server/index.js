@@ -1563,11 +1563,10 @@ const deliveryQueue = createDeliveryQueue({
   // the SSE rows carry the new `held` at once (a refresh would run the Claude CLI for nothing)
   onChange: () => agentService.republishSessions(),
   // Blockade reports: dropped messages of a gone target are an incident, a delivery ends it. A
-  // dropped report (or anything to a recipient) is no incident: the recipient gets it again later
+  // dropped report (or anything to a recipient) is no incident: the tick sends a lost report again
   onGone: (signal) => {
-    if (blockades.isTarget(signal.key) || signal.from === BLOCKADE_SENDER)
-      blockades.forget(signal.key);
-    else reportBlockade(unreachableIncident(signal));
+    if (!blockades.isTarget(signal.key) && signal.from !== BLOCKADE_SENDER)
+      reportBlockade(unreachableIncident(signal));
   },
   onDelivered: (key) => blockades.resolve(`unreachable:${key}`),
 });
@@ -1596,6 +1595,7 @@ const blockades = createBlockadeReporter({
   getConfig: () => blockadeConfig(settingsService.getAgentViewSettings()),
   resolveTarget: blockadeTarget,
   submit: (target, text, options) => deliveryQueue.submit(target, text, options),
+  isLost: (id) => ['dropped', 'withdrawn'].includes(deliveryQueue.status(id).state),
 });
 
 /** Reports a blockade without holding up the caller; a failure is only logged */

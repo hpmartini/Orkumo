@@ -18,7 +18,13 @@ const T0 = Date.parse('2026-12-04T10:15:00Z');
 const PROXY = { via: 'reply', id: '090adfa4-job' };
 
 /** A reporter over a temp store; `targets` maps a configured ref to its queue target (null: not found) */
-function setup({ targets = { '090adfa4': PROXY }, file, clock = { now: T0 }, submit } = {}) {
+function setup({
+  targets = { '090adfa4': PROXY },
+  file,
+  clock = { now: T0 },
+  submit,
+  lost = new Set(),
+} = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blockades-'));
   const sent = [];
   const reporter = createBlockadeReporter({
@@ -31,6 +37,7 @@ function setup({ targets = { '090adfa4': PROXY }, file, clock = { now: T0 }, sub
         sent.push({ target, text, options });
         return { id: `m${sent.length}`, delivered: false, queued: true, position: 1 };
       }),
+    isLost: (id) => lost.has(id),
     now: () => clock.now,
     log: { warn: vi.fn() },
   });
@@ -163,17 +170,24 @@ describe('createBlockadeReporter', () => {
     ]);
   });
 
-  it('sends again to a recipient whose queued report was dropped, once it is back', async () => {
-    const { reporter, sent, targets } = setup();
+  it('repeats only the report the queue lost, once its recipient is back', async () => {
+    const lost = new Set();
+    const { reporter, sent, targets } = setup({ lost });
     await reporter.report(startGateIncident(gateRefusal, { at: T0 }));
-    expect(reporter.forget('job:090adfa4-job')).toBe(true);
+    await reporter.report({ key: 'queue:pane:p1:x1', text: 'B waits' });
+    // m1 (start-gate) was delivered, m2 dropped (the recipient was gone for a while)
+    lost.add('m2');
     targets['090adfa4'] = null;
     await reporter.flush();
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(2);
     targets['090adfa4'] = PROXY;
     await reporter.flush();
     await reporter.flush();
-    expect(sent).toHaveLength(2);
+    expect(sent.map((s) => s.text)).toEqual([
+      expect.stringContaining('[start-gate]'),
+      'Orkumo blockade [queue:pane:p1:x1]: B waits',
+      'Orkumo blockade [queue:pane:p1:x1]: B waits',
+    ]);
   });
 
   it('tells a recipient two refs name (id and prefix) once', async () => {
