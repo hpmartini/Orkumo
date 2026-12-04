@@ -66,6 +66,8 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
                                           --session: the session of the caller (it must be the
                                           session running in that pane)
   orkumo projects [--json]                projects Orkumo knows
+  orkumo pty prune [--dry-run] [--json]   close PTY masters Orkumo's server holds for no terminal
+                                          (no child process on them); --dry-run: only list them
   orkumo report <file|->                  send your status report (JSON, schema: report.schema.json)
 
   "-" reads the message or prompt from stdin.
@@ -89,6 +91,7 @@ const COMMANDS = {
   stop: {},
   'handoff-reset': { pane: false, auto: true, json: true, session: false },
   projects: { json: true },
+  pty: { 'dry-run': true, json: true },
   report: {},
   thread: { json: true, agent: false, status: false },
   guard: {},
@@ -1045,6 +1048,22 @@ export async function run(argv, deps = {}) {
         });
         if (flags.json) return json(result);
         out(`Started omp-${result.sessionId} in Orkumo pane ${result.paneId} (${cwd}).`);
+        return 0;
+      }
+      case 'pty': {
+        if (args[0] !== 'prune' || args.length !== 1) throw usage('pty takes "prune".');
+        const dryRun = Boolean(flags['dry-run']);
+        const result = await api('POST', '/terminal/pty-prune', { dryRun });
+        if (flags.json) return json(result);
+        if (!result.supported) {
+          out('Nothing to prune: only macOS servers are checked (the leak is macOS-only).');
+          return 0;
+        }
+        const head = `${result.masters} PTY master(s) open, ${result.live} with a live terminal, ${result.orphans.length} orphaned`;
+        if (result.error) err(`Note: ${result.error}`);
+        const list = result.orphans.map((o) => `  fd ${o.fd} (${o.slave})`).join('\n');
+        if (dryRun) out(`${head}; dry run, nothing closed.${list ? `\n${list}` : ''}`);
+        else out(`${head}; closed ${result.closed.length}.`);
         return 0;
       }
       case 'report': {

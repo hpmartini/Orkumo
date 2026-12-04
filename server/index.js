@@ -40,6 +40,7 @@ import {
   detectClaudeCLI,
   getAllPtySessions,
 } from './services/ptyService.js';
+import { prunePtyMasters } from './services/ptyFds.js';
 import { startQuickAgent } from './services/quickAgent.js';
 import { listOmpSessions } from './services/ompSessions.js';
 import { createDeliveryQueue, TargetNotConnectedError } from './services/deliveryQueue.js';
@@ -2140,6 +2141,25 @@ app.post('/api/agents/servers/:pid/stop', agentLimiter, sameSiteOnly, async (req
     sendAgentError(res, error);
   }
 });
+
+/**
+ * POST /api/terminal/pty-prune - closes PTY masters of this server that no terminal uses and whose
+ * slave no process holds (services/ptyFds.js). `dryRun` (default true) only lists them; only
+ * `dryRun: false` closes. `orkumo pty prune [--dry-run]`.
+ */
+app.post(
+  '/api/terminal/pty-prune',
+  agentLimiter,
+  sameSiteOnly,
+  validate(z.object({ dryRun: z.boolean().optional() })),
+  async (req, res) => {
+    try {
+      res.json(await prunePtyMasters({ dryRun: req.body.dryRun !== false }));
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+);
 
 app.get('/api/agents/subagents', async (req, res) => {
   try {
