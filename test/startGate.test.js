@@ -46,6 +46,16 @@ describe('startGateRefusal', () => {
     expect(await startGateRefusal(agent, { startGate: null }, run)).toBeNull();
   });
 
+  it('asks for a start whose harness is missing or unknown (fail-closed)', async () => {
+    for (const harness of [undefined, '', 'Claude', 'claude-code']) {
+      const refusal = await startGateRefusal(
+        { ui: false, harness },
+        { startGate: gate(3, 'nein') }
+      );
+      expect(refusal?.status).toBe(429);
+    }
+  });
+
   it('runGate reports the first output line', async () => {
     expect(await runGate(gate(3, 'zeile eins'))).toEqual({ code: 3, out: 'zeile eins' });
   });

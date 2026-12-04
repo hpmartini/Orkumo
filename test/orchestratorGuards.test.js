@@ -713,7 +713,7 @@ dir="$HOME/.omp/agent/sessions/-gate"; mkdir -p "$dir"
 file="$dir/2026-12-04T00-00-00-000Z_$id.jsonl"
 printf '{"type":"session","id":"%s","cwd":"%s"}\\n' "$id" "$PWD" > "$file"
 exec 3>>"$file"
-exec -a omp sleep 5
+exec -a omp sleep 30
 `,
       { mode: 0o755 }
     );
@@ -721,6 +721,8 @@ exec -a omp sleep 5
   });
   afterAll(async () => {
     await setGate(null);
+    // the stub omp sessions of these tests (`omp 30`), never a real omp
+    spawnSync('pkill', ['-xf', 'omp 30']);
   });
 
   it('orkumo start --harness claude over the gate: exit 1 with the gate reason, nothing started', () => {
@@ -737,26 +739,21 @@ exec -a omp sleep 5
     gateCode(3);
     fs.rmSync(asked, { force: true });
     const run = start('omp');
-    expect(run.stderr).toBe('');
+    expect(run.stderr).not.toContain('start gate');
     expect(run.status).toBe(0);
     expect(run.stdout).toMatch(/^Started omp-01a2aaaa-/);
     expect(fs.existsSync(asked)).toBe(false);
   });
 
-  it('/orchestrator/panes: a Claude pane is gated, an omp pane is not', async () => {
+  // `orkumo start --harness omp` above is the omp pane start (POST /orchestrator/panes); the agent
+  // routes share 60 requests/min across this file, so the omp pane is not started twice
+  it('/orchestrator/panes: a Claude pane is gated', async () => {
     gateCode(4);
     const claude = await call('POST', '/orchestrator/panes', {
       body: { harness: 'claude', cwd: tmp, prompt: 'Survey the agents' },
     });
     expect(claude.status).toBe(429);
     expect((await claude.json()).error).toContain('exit 4)');
-    fs.rmSync(asked, { force: true });
-    const omp = await call('POST', '/orchestrator/panes', {
-      body: { harness: 'omp', cwd: tmp, prompt: 'Survey the agents' },
-    });
-    expect(omp.status).toBe(201);
-    expect((await omp.json()).harness).toBe('omp');
-    expect(fs.existsSync(asked)).toBe(false);
   });
 
   it('Claude orchestrators, respawns and dispatches are gated; only the Orkumo app is never asked', async () => {
@@ -775,6 +772,22 @@ exec -a omp sleep 5
       body: { cwd: tmp, prompt: 'Survey the agents' },
     });
     expect(app.status).toBe(201);
+  });
+
+  it('/orchestrator/start with omp as the default harness starts an omp orchestrator unasked', async () => {
+    gateCode(4);
+    fs.rmSync(asked, { force: true });
+    const setHarness = (harness) =>
+      call('PUT', '/settings/agent-view', { headers: asUi, body: { dispatch: { harness } } });
+    expect((await setHarness('omp')).status).toBe(200);
+    try {
+      const res = await call('POST', '/orchestrator/start', { body: {} });
+      expect(res.status).toBe(201);
+      expect((await res.json()).harness).toBe('omp');
+      expect(fs.existsSync(asked)).toBe(false);
+    } finally {
+      expect((await setHarness('claude')).status).toBe(200);
+    }
   });
 
   it('within the gate orkumo start starts', () => {

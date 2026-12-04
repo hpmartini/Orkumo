@@ -23,15 +23,18 @@ export function runGate(argv) {
   return promise;
 }
 
+/** Harnesses that never draw on the Claude quota; any other (or a missing) harness is asked (fail-closed) */
+const FREE_HARNESSES = new Set(['omp', 'codex']);
+
 /**
  * Why this start is refused ({ status, error }), or null when it may start.
- * @param {{ ui: boolean, harness: string }} caller - agentCaller(req) plus the harness the start runs
+ * @param {{ ui: boolean, harness?: string }} caller - agentCaller(req) plus the harness the start runs
  * @param {{ startGate?: string[] | null }} settings - agent view settings
  * @param {(argv: string[]) => Promise<{ code: number | null, out: string }>} run
  */
 export async function startGateRefusal(caller, settings, run = runGate) {
   const gate = settings?.startGate;
-  if (caller.ui || caller.harness !== 'claude' || !Array.isArray(gate) || gate.length === 0)
+  if (caller.ui || FREE_HARNESSES.has(caller.harness) || !Array.isArray(gate) || gate.length === 0)
     return null;
   const { code, out } = await run(gate);
   if (code === 0) return null;
