@@ -172,6 +172,20 @@ export default [
     },
   },
   {
+    // Every PTY of the server goes through spawnPty (services/ptyFds.js): pty prune knows only
+    // those masters as live. ptyHolder.js runs as a process of its own.
+    files: ['server/**/*.js'],
+    ignores: ['server/services/ptyFds.js', 'server/services/ptyHolder.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'node-pty', message: 'Spawn PTYs with spawnPty (services/ptyFds.js).' }],
+        },
+      ],
+    },
+  },
+  {
     ignores: [
       'node_modules/**',
       'dist/**',
