@@ -1719,7 +1719,8 @@ app.post('/api/agents/dispatch', agentLimiter, validate(agentDispatchSchema), as
   const now = Date.now();
   const { orchestrator: sender, thread: threadRef, ...opts } = req.body;
   const asOrchestrator = opts.profile === 'orchestrator';
-  const gated = await startGateFor(req);
+  // POST /api/agents/dispatch starts `claude --bg`
+  const gated = await startGateFor(req, 'claude');
   if (gated) return res.status(gated.status).json({ error: gated.error });
   // An orchestrator started under the name (or role) of a live one is a second holder: only the UI
   // (Hape) may; workers keep any name. Marked here, so the next start sees it before the UI does.
@@ -2587,12 +2588,13 @@ app.delete(
 );
 
 /**
- * The start gate (services/startGate.js) for a start request. Only the Orkumo app itself (renderer secret) is exempt:
- * an Origin header proves nothing to a guard whose counterpart is an agent with a shell.
+ * The start gate (services/startGate.js) for a start request of `harness`: it measures the Claude quota, so only
+ * Claude starts are asked. Only the Orkumo app itself (renderer secret) is exempt: an Origin header proves
+ * nothing to a guard whose counterpart is an agent with a shell.
  */
-const startGateFor = (req) =>
+const startGateFor = (req, harness) =>
   startGateRefusal(
-    { ui: remoteAccess.hasRendererSecret(req) },
+    { ui: remoteAccess.hasRendererSecret(req), harness },
     settingsService.getAgentViewSettings()
   );
 /** Answers 403 and returns true when the caller may not end the session `ref` / the pane `paneId` runs */
@@ -3743,7 +3745,7 @@ app.post(
   async (req, res) => {
     if (isRunningInDocker) return res.status(501).json({ error: 'Not available in Docker' });
     const now = Date.now();
-    const gated = await startGateFor(req);
+    const gated = await startGateFor(req, req.body.harness);
     if (gated) return res.status(gated.status).json({ error: gated.error });
     try {
       const cwd = agentService.assertAllowedPath(
@@ -3779,10 +3781,15 @@ app.post(
 /** "New orchestrator": the default harness (Claude Code when it has no pane) in the workspace; `role` names a roles/<role>.md */
 app.post('/api/orchestrator/start', agentLimiter, sameSiteOnly, (req, res) => {
   if (isRunningInDocker) return res.status(501).json({ error: 'Not available in Docker' });
-  const { harness, model, permissionMode } = settingsService.getAgentViewSettings().dispatch;
+  const {
+    harness: wanted,
+    model,
+    permissionMode,
+  } = settingsService.getAgentViewSettings().dispatch;
+  const harness = orchestrator.PANE_HARNESSES.includes(wanted) ? wanted : 'claude';
   return oneStartAtATime(async () => {
     try {
-      const gated = await startGateFor(req);
+      const gated = await startGateFor(req, harness);
       if (gated) return res.status(gated.status).json({ error: gated.error });
       const { dir } = ensureOrchestratorWorkspace();
       const role = req.body?.role == null ? null : orchestrator.assertRole(req.body.role, dir);
@@ -3791,7 +3798,7 @@ app.post('/api/orchestrator/start', agentLimiter, sameSiteOnly, (req, res) => {
       if (refusal) return res.status(refusal.status).json({ error: refusal.error });
       const started = await orchestrator.startAgentPane(
         {
-          harness: orchestrator.PANE_HARNESSES.includes(harness) ? harness : 'claude',
+          harness,
           cwd: dir,
           prompt: role
             ? orchestrator.roleStartPrompt(role)
@@ -3821,8 +3828,8 @@ app.post(
   async (req, res) => {
     try {
       if (await refuseEnding(req, res, { ref: req.params.id })) return;
-      // a respawn starts the session's harness again: the same start gate as a new start
-      const gated = await startGateFor(req);
+      // a respawn starts the session's harness again (`claude respawn`): the same start gate as a new start
+      const gated = await startGateFor(req, 'claude');
       if (gated) return res.status(gated.status).json({ error: gated.error });
       res.json(await agentService.respawnSession(req.params.id));
     } catch (error) {

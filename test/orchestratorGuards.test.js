@@ -680,12 +680,14 @@ describe('stopping an orchestrator (server + CLI)', () => {
 });
 
 describe('start gate (server + CLI)', () => {
-  // The gate stands in for `mw quota claude`: exit code from $HOME/gate-code (3 = over plan)
+  // The gate stands in for `mw quota claude`: exit code from $HOME/gate-code (3 = over plan); every
+  // run leaves $HOME/gate-asked, so a start the gate is not about shows it was never asked
   const gateCode = (code) => fs.writeFileSync(path.join(home, 'gate-code'), String(code));
+  const asked = path.join(home, 'gate-asked');
   const setGate = (startGate, headers = asUi) =>
     call('PUT', '/settings/agent-view', { headers, body: { startGate } });
-  const start = () =>
-    cli(['start', '--project', tmp, '--harness', 'claude', 'Survey the agents'], {
+  const start = (harness = 'claude') =>
+    cli(['start', '--project', tmp, '--harness', harness, 'Survey the agents'], {
       ORKUMO_AGENT_ID: 'chiefjob',
     });
 
@@ -693,7 +695,26 @@ describe('start gate (server + CLI)', () => {
     const gate = path.join(home, 'gate');
     fs.writeFileSync(
       gate,
-      '#!/bin/sh\ncode=$(cat "$HOME/gate-code")\n[ "$code" = 0 ] || echo "Claude-Start verweigert: 39 % in 18 % der Zeit (2.17x, Grenze 1x)" >&2\nexit $code\n',
+      '#!/bin/sh\ntouch "$HOME/gate-asked"\ncode=$(cat "$HOME/gate-code")\n[ "$code" = 0 ] || echo "Claude-Start verweigert: 39 % in 18 % der Zeit (2.17x, Grenze 1x)" >&2\nexit $code\n',
+      { mode: 0o755 }
+    );
+    // Stub omp (resolveHarnessBinary looks in ~/.local/bin first, never a real omp): a start
+    // (`… -- <prompt>`) writes a session and holds it open as a process named omp, the way the
+    // server finds the session of a pane; any other call (config probes) answers nothing
+    const bin = path.join(home, '.local', 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(
+      path.join(bin, 'omp'),
+      `#!/bin/bash
+case " $* " in *" -- "*) ;; *) exit 0 ;; esac
+n=$(( $(cat "$HOME/omp-n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$HOME/omp-n"
+id=$(printf '01a2aaaa-bbbb-7ccc-8ddd-%012d' "$n")
+dir="$HOME/.omp/agent/sessions/-gate"; mkdir -p "$dir"
+file="$dir/2026-12-04T00-00-00-000Z_$id.jsonl"
+printf '{"type":"session","id":"%s","cwd":"%s"}\\n' "$id" "$PWD" > "$file"
+exec 3>>"$file"
+exec -a omp sleep 5
+`,
       { mode: 0o755 }
     );
     expect((await setGate([gate, 'quota', 'claude'])).status).toBe(200);
@@ -702,9 +723,9 @@ describe('start gate (server + CLI)', () => {
     await setGate(null);
   });
 
-  it('orkumo start over the gate: exit 1 with the gate reason, nothing started', () => {
+  it('orkumo start --harness claude over the gate: exit 1 with the gate reason, nothing started', () => {
     gateCode(3);
-    const run = start();
+    const run = start('claude');
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('Start refused by the start gate');
     expect(run.stderr).toContain(
@@ -712,12 +733,35 @@ describe('start gate (server + CLI)', () => {
     );
   });
 
-  it('omp panes and new orchestrators are gated as well; only the Orkumo app is never asked', async () => {
+  it('orkumo start --harness omp over the gate starts: the Claude quota is not its business', () => {
+    gateCode(3);
+    fs.rmSync(asked, { force: true });
+    const run = start('omp');
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+    expect(run.stdout).toMatch(/^Started omp-01a2aaaa-/);
+    expect(fs.existsSync(asked)).toBe(false);
+  });
+
+  it('/orchestrator/panes: a Claude pane is gated, an omp pane is not', async () => {
     gateCode(4);
-    const pane = await call('POST', '/orchestrator/panes', {
+    const claude = await call('POST', '/orchestrator/panes', {
+      body: { harness: 'claude', cwd: tmp, prompt: 'Survey the agents' },
+    });
+    expect(claude.status).toBe(429);
+    expect((await claude.json()).error).toContain('exit 4)');
+    fs.rmSync(asked, { force: true });
+    const omp = await call('POST', '/orchestrator/panes', {
       body: { harness: 'omp', cwd: tmp, prompt: 'Survey the agents' },
     });
-    expect(pane.status).toBe(429);
+    expect(omp.status).toBe(201);
+    expect((await omp.json()).harness).toBe('omp');
+    expect(fs.existsSync(asked)).toBe(false);
+  });
+
+  it('Claude orchestrators, respawns and dispatches are gated; only the Orkumo app is never asked', async () => {
+    gateCode(4);
+    // the test's default harness is claude (settings dispatch.harness)
     expect((await call('POST', '/orchestrator/start', { body: {} })).status).toBe(429);
     expect((await call('POST', '/agents/workerj1/respawn')).status).toBe(429);
     // a loopback Origin is no proof of the owner: an agent with curl can send it

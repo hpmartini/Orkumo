@@ -70,7 +70,7 @@ export const agentViewSettingsSchema = z
     handoffResetTokens: z.number().int().min(1000).max(10_000_000).optional(),
     // Who the orchestrator templates name ("the owner" by default), orchestratorService.js
     ownerName: z.string().trim().regex(OWNER_NAME_PATTERN).optional(),
-    // Command (argv) every agent-requested start must pass, exit 0 = start (services/startGate.js); null = none
+    // Command (argv) every agent-requested Claude start must pass, exit 0 = start (services/startGate.js); null = none
     startGate: z.array(z.string().min(1).max(500)).min(1).max(20).nullable().optional(),
     dispatch: z
       .object({
