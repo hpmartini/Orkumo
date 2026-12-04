@@ -2145,7 +2145,7 @@ app.post('/api/agents/servers/:pid/stop', agentLimiter, sameSiteOnly, async (req
 /**
  * POST /api/terminal/pty-prune - closes PTY masters of this server that no terminal uses and whose
  * slave no process holds (services/ptyFds.js). `dryRun` (default true) only lists them; only
- * `dryRun: false` closes. `orkumo pty prune [--dry-run]`.
+ * `dryRun: false` closes. `orkumo pty prune [--close]`.
  */
 app.post(
   '/api/terminal/pty-prune',

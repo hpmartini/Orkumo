@@ -66,8 +66,9 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
                                           --session: the session of the caller (it must be the
                                           session running in that pane)
   orkumo projects [--json]                projects Orkumo knows
-  orkumo pty prune [--dry-run] [--json]   close PTY masters Orkumo's server holds for no terminal
-                                          (no child process on them); --dry-run: only list them
+  orkumo pty prune [--close] [--json]     PTY masters Orkumo's server holds for no terminal (no
+                                          child process on them): a dry run lists them, --close
+                                          closes them
   orkumo report <file|->                  send your status report (JSON, schema: report.schema.json)
 
   "-" reads the message or prompt from stdin.
@@ -91,7 +92,7 @@ const COMMANDS = {
   stop: {},
   'handoff-reset': { pane: false, auto: true, json: true, session: false },
   projects: { json: true },
-  pty: { 'dry-run': true, json: true },
+  pty: { close: true, json: true },
   report: {},
   thread: { json: true, agent: false, status: false },
   guard: {},
@@ -1052,18 +1053,33 @@ export async function run(argv, deps = {}) {
       }
       case 'pty': {
         if (args[0] !== 'prune' || args.length !== 1) throw usage('pty takes "prune".');
-        const dryRun = Boolean(flags['dry-run']);
+        const dryRun = !flags.close;
         const result = await api('POST', '/terminal/pty-prune', { dryRun });
-        if (flags.json) return json(result);
+        if (flags.json) {
+          json(result);
+          return result.error ? 1 : 0;
+        }
         if (!result.supported) {
           out('Nothing to prune: only macOS servers are checked (the leak is macOS-only).');
           return 0;
         }
         const head = `${result.masters} PTY master(s) open, ${result.live} with a live terminal, ${result.orphans.length} orphaned`;
-        if (result.error) err(`Note: ${result.error}`);
-        const list = result.orphans.map((o) => `  fd ${o.fd} (${o.slave})`).join('\n');
-        if (dryRun) out(`${head}; dry run, nothing closed.${list ? `\n${list}` : ''}`);
-        else out(`${head}; closed ${result.closed.length}.`);
+        const fds = (list) => list.map((fd) => `fd ${fd}`).join(', ');
+        if (dryRun) {
+          const list = result.orphans.map((o) => `  fd ${o.fd} (${o.slave})`).join('\n');
+          out(`${head}; dry run, nothing closed (--close closes them).${list ? `\n${list}` : ''}`);
+        } else {
+          out(
+            `${head}; closed ${result.closed.length}${result.closed.length ? `: ${fds(result.closed)}` : ''}.`
+          );
+          if (result.skipped.length) {
+            out(`Left open (changed since the check): ${fds(result.skipped)}.`);
+          }
+        }
+        if (result.error) {
+          err(`Not checked: ${result.error}`);
+          return 1;
+        }
         return 0;
       }
       case 'report': {

@@ -14,6 +14,8 @@ import { execFile } from 'child_process';
 /** Master fd → live terminal of `spawnPty` */
 const live = new Map();
 
+let warnedNoFd = false;
+
 /** `pty.spawn` that records the master until the terminal exits */
 export function spawnPty(file, args, options, { spawn = pty.spawn } = {}) {
   const term = spawn(file, args, options);
@@ -23,6 +25,10 @@ export function spawnPty(file, args, options, { spawn = pty.spawn } = {}) {
     term.onExit(() => {
       if (live.get(fd) === term) live.delete(fd);
     });
+  } else if (!warnedNoFd && process.platform !== 'win32') {
+    // `fd` is not part of node-pty's typed API: without it only lsof tells a live master apart
+    warnedNoFd = true;
+    console.warn('[PTY] node-pty reports no master fd: pty prune relies on lsof alone');
   }
   return term;
 }
@@ -56,35 +62,36 @@ function ownFds() {
   return fds;
 }
 
-/** pid lists per path of the processes holding it open (`lsof -Fpn`, own pid included) */
+/**
+ * pid lists per path from `lsof -Fpn` output (own pid included), or null when the output may be
+ * incomplete: only a clean run, or exit 1 (some path is open nowhere) without a signal, counts.
+ * A timeout, a signal or an overflowing buffer leaves holders out, and a held slave must never
+ * pass for a free one.
+ */
+export function lsofHolders(error, stdout) {
+  if (error && (error.code !== 1 || error.signal || error.killed)) return null;
+  const holders = new Map();
+  let pid = null;
+  for (const line of String(stdout || '').split('\n')) {
+    if (line.startsWith('p')) pid = Number(line.slice(1));
+    else if (line.startsWith('n') && pid !== null) {
+      const list = holders.get(line.slice(1)) ?? [];
+      list.push(pid);
+      holders.set(line.slice(1), list);
+    }
+  }
+  return holders;
+}
+
 function holdersOf(paths, run) {
   const { promise, resolve } = Promise.withResolvers();
-  if (paths.length === 0) {
-    resolve(new Map());
-    return promise;
-  }
-  // exit 1 = none of the paths is open anywhere
-  run('lsof', ['-nP', '-Fpn', '--', ...paths], (error, stdout) => {
-    if (error && !stdout && error.code !== 1) {
-      resolve(null);
-      return;
-    }
-    const holders = new Map();
-    let pid = null;
-    for (const line of String(stdout || '').split('\n')) {
-      if (line.startsWith('p')) pid = Number(line.slice(1));
-      else if (line.startsWith('n') && pid !== null) {
-        const list = holders.get(line.slice(1)) ?? [];
-        list.push(pid);
-        holders.set(line.slice(1), list);
-      }
-    }
-    resolve(holders);
-  });
+  if (paths.length === 0) resolve(new Map());
+  else run('lsof', ['-nP', '-Fpn', '--', ...paths], (e, out) => resolve(lsofHolders(e, out)));
   return promise;
 }
 
-const lsofRun = (cmd, args, cb) => execFile(cmd, args, { timeout: 15_000 }, cb);
+const lsofRun = (cmd, args, cb) =>
+  execFile(cmd, args, { timeout: 15_000, maxBuffer: 16 * 1024 * 1024 }, cb);
 
 /**
  * Masters of this process that belong to no live terminal and whose slave no other process
@@ -160,22 +167,37 @@ function stillIs(fd, rdev) {
   }
 }
 
+/** Prunes run one after another: two interleaved runs would judge fds the other just closed */
+let pruning = Promise.resolve();
+
 /**
  * Closes the orphaned masters (and this process's fds of their slaves); `dryRun` only lists them.
  * Each fd is checked again right before it is closed, in one synchronous pass: still the device
- * it was when found, still no live terminal on it.
+ * it was when found, still no live terminal on it. `skipped`: orphans left open by that check.
  */
-export async function prunePtyMasters({ dryRun = true, run = lsofRun } = {}) {
+export function prunePtyMasters({ dryRun = true, run = lsofRun } = {}) {
+  const result = pruning.then(() => pruneNow(dryRun, run));
+  pruning = result.catch(() => {});
+  return result;
+}
+
+async function pruneNow(dryRun, run) {
   const found = await findOrphans(run);
-  if (dryRun || !found.supported) return { ...publicView(found), dryRun: true, closed: [] };
+  if (dryRun || !found.supported) {
+    return { ...publicView(found), dryRun: true, closed: [], skipped: [] };
+  }
   const closed = [];
+  const skipped = [];
   for (const orphan of found.orphans) {
-    if (live.has(orphan.fd) || !stillIs(orphan.fd, orphan.rdev)) continue;
+    if (live.has(orphan.fd) || !stillIs(orphan.fd, orphan.rdev)) {
+      skipped.push(orphan.fd);
+      continue;
+    }
     for (const fd of orphan.slaveFds) {
       if (stillIs(fd, orphan.slaveRdev)) fs.closeSync(fd);
     }
     fs.closeSync(orphan.fd);
     closed.push(orphan.fd);
   }
-  return { ...publicView(found), dryRun: false, closed };
+  return { ...publicView(found), dryRun: false, closed, skipped };
 }

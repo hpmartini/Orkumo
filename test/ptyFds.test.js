@@ -1,8 +1,9 @@
 import fs from 'fs';
 import { describe, expect, it } from 'vitest';
-import { prunePtyMasters, spawnPty } from '../server/services/ptyFds.js';
+import { lsofHolders, prunePtyMasters, spawnPty } from '../server/services/ptyFds.js';
 
-// Real node-pty spawns (no mock): the PTY master fds this process holds, counted by the kernel
+// Real node-pty spawns (no mock): the PTY master fds this process holds, counted by the kernel.
+// Vitest runs each test file in its own process (pool forks), so the count is this file's alone.
 const isMaster =
   process.platform === 'darwin'
     ? (() => {
@@ -27,48 +28,80 @@ function openMasters() {
   return count;
 }
 
-const run = (command) =>
-  spawnPty('/bin/sh', ['-c', command], { name: 'xterm', cols: 80, rows: 24, cwd: '/tmp' });
+/** Waits until the master count is `expected` (node-pty closes the master just after the exit) */
+async function mastersReach(expected, timeoutMs = 3000) {
+  const end = Date.now() + timeoutMs;
+  while (openMasters() !== expected && Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  return openMasters();
+}
+
+const run = (command) => {
+  const term = spawnPty('/bin/sh', ['-c', command], {
+    name: 'xterm',
+    cols: 80,
+    rows: 24,
+    cwd: '/tmp',
+  });
+  term.onData(() => {});
+  return term;
+};
 const exited = (term) => new Promise((resolve) => term.onExit(resolve));
-const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 describe('PTY masters', () => {
   it('a terminal that ends leaves no master open', async () => {
     const before = openMasters();
+    for (let i = 0; i < 5; i++) await exited(run('exit 0'));
+    expect(await mastersReach(before)).toBe(before);
+  });
+
+  it('a stopped terminal (pane closed, agent stopped) leaves no master open', async () => {
+    const before = openMasters();
     for (let i = 0; i < 5; i++) {
-      const term = run('exit 0');
-      term.onData(() => {});
+      const term = run('sleep 30');
+      expect(isMaster(term.fd)).toBe(true);
+      term.kill();
       await exited(term);
     }
-    await settle();
-    expect(openMasters()).toBe(before);
+    expect(await mastersReach(before)).toBe(before);
   });
 
   it.runIf(process.platform === 'darwin')(
-    'prune closes a master no terminal uses and leaves a live terminal alone; a dry run closes nothing',
+    'prune closes a master no terminal uses, never a live one; a dry run closes nothing',
     async () => {
       const before = openMasters();
-      const live = run('sleep 30');
-      live.onData(() => {});
+      // holds its slave: lsof alone already protects it
+      const held = run('sleep 30');
+      // its child keeps no fd of the slave open: only the record of live terminals protects it
+      const quiet = run('exec sleep 30 </dev/null >/dev/null 2>&1');
+      for (const term of [held, quiet]) {
+        expect(Number.isInteger(term.fd)).toBe(true);
+        expect(isMaster(term.fd)).toBe(true);
+      }
       // a master without a terminal or child, like the ones node-pty 1.1.0 lost per spawn
       const orphan = fs.openSync('/dev/ptmx', 'r+');
       try {
         const dry = await prunePtyMasters({ dryRun: true });
         expect(dry.supported).toBe(true);
         expect(dry.orphans.map((o) => o.fd)).toContain(orphan);
-        expect(dry.orphans.map((o) => o.fd)).not.toContain(live.fd);
+        expect(dry.orphans.map((o) => o.fd)).not.toContain(held.fd);
+        expect(dry.orphans.map((o) => o.fd)).not.toContain(quiet.fd);
         expect(dry.closed).toEqual([]);
-        expect(() => fs.fstatSync(orphan)).not.toThrow();
+        expect(isMaster(orphan)).toBe(true);
 
         const pruned = await prunePtyMasters({ dryRun: false });
         expect(pruned.closed).toContain(orphan);
-        expect(pruned.closed).not.toContain(live.fd);
         expect(() => fs.fstatSync(orphan)).toThrow(/EBADF/);
-        // the live terminal still works
+        for (const term of [held, quiet]) {
+          expect(pruned.closed).not.toContain(term.fd);
+          expect(isMaster(term.fd)).toBe(true);
+        }
+        // a live terminal still answers: the terminal echoes what is typed
         const echoed = new Promise((resolve) =>
-          live.onData((d) => d.includes('pong') && resolve())
+          held.onData((d) => d.includes('pong') && resolve())
         );
-        live.write('echo pong\r');
+        held.write('pong');
         await echoed;
       } finally {
         try {
@@ -76,11 +109,33 @@ describe('PTY masters', () => {
         } catch {
           // closed by the prune
         }
-        live.kill();
-        await exited(live);
+        for (const term of [held, quiet]) {
+          term.kill();
+          await exited(term);
+        }
       }
-      await settle();
-      expect(openMasters()).toBe(before);
+      expect(await mastersReach(before)).toBe(before);
     }
   );
+});
+
+describe('lsofHolders', () => {
+  const out = 'p100\nn/dev/ttys001\np200\nn/dev/ttys001\nn/dev/ttys002\n';
+
+  it('reads the holders of each path from a clean run or exit 1 (a path open nowhere)', () => {
+    const clean = lsofHolders(null, out);
+    expect(clean.get('/dev/ttys001')).toEqual([100, 200]);
+    expect(clean.get('/dev/ttys002')).toEqual([200]);
+    expect(lsofHolders(Object.assign(new Error('x'), { code: 1 }), out).size).toBe(2);
+  });
+
+  it('gives up on output that may be cut off: timeout, signal, overflow, other exit', () => {
+    const cut = [
+      Object.assign(new Error('timeout'), { code: null, killed: true, signal: 'SIGTERM' }),
+      Object.assign(new Error('signal'), { code: 1, signal: 'SIGKILL' }),
+      Object.assign(new Error('maxBuffer'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }),
+      Object.assign(new Error('exit 2'), { code: 2 }),
+    ];
+    for (const error of cut) expect(lsofHolders(error, out)).toBeNull();
+  });
 });
