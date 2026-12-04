@@ -10,7 +10,7 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { installRendererSecretChannel } from '../server/services/rendererSecretChannel.js';
-import { serverExecArgv, sendSecretWhenReady } from '../electron/serverFork.js';
+import { serverExecArgv, serverForkEnv, sendSecretWhenReady } from '../electron/serverFork.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SECRET = 'c'.repeat(64);
@@ -30,7 +30,18 @@ describe('fork handshake helpers (main side)', () => {
     expect(serverExecArgv([])).toEqual(['--disable-sigusr1']);
   });
 
-  it('sendSecretWhenReady sends nothing before the ready message and again after each restart', () => {
+  it('serverExecArgv drops the value of a separate --inspect-port/--debug-port argument', () => {
+    expect(serverExecArgv(['--inspect-port', '9229', '--debug-port', '1', '--foo'])).toEqual([
+      '--foo',
+      '--disable-sigusr1',
+    ]);
+  });
+
+  it('serverForkEnv removes NODE_OPTIONS and keeps the rest', () => {
+    expect(serverForkEnv({ NODE_OPTIONS: '--inspect=0', A: '1' })).toEqual({ A: '1' });
+  });
+
+  it('sendSecretWhenReady sends nothing before the ready message and exactly once after', () => {
     const sent = [];
     const proc = Object.assign(new EventEmitter(), { send: (m) => sent.push(m) });
     sendSecretWhenReady(proc, SECRET);
@@ -39,8 +50,9 @@ describe('fork handshake helpers (main side)', () => {
     expect(sent).toEqual([]);
     proc.emit('message', { type: 'renderer-secret-ready' });
     expect(sent).toEqual([{ type: 'renderer-secret', secret: SECRET }]);
-    proc.emit('message', { type: 'renderer-secret-ready' }); // server restarted in place
-    expect(sent).toHaveLength(2);
+    proc.emit('message', { type: 'renderer-secret-ready' });
+    proc.emit('message', { type: 'renderer-secret-ready' });
+    expect(sent).toHaveLength(1);
   });
 });
 
@@ -104,6 +116,7 @@ describe('the server fork', () => {
     const forkCall = main.slice(main.indexOf('fork(serverPath'));
     const options = forkCall.slice(0, forkCall.indexOf('});'));
     expect(options).toContain('execArgv: serverExecArgv(process.execArgv)');
+    expect(options).toContain('env: serverForkEnv(env)');
   });
 
   it('a child forked that way ignores SIGUSR1 and opens no inspector', async () => {

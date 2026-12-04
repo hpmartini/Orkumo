@@ -16,7 +16,7 @@ import path from 'path';
 import { fork } from 'child_process';
 import * as fs from 'fs';
 import { createServer } from 'net';
-import { serverExecArgv, sendSecretWhenReady } from './serverFork.js';
+import { serverExecArgv, serverForkEnv, sendSecretWhenReady } from './serverFork.js';
 import dotenv from 'dotenv';
 import { isValidExternalUrl, validateDialogOptions, windowOpenRoute } from './validation.js';
 import { APP_NAME, LEGACY_USER_DATA_DIR } from './constants.js';
@@ -591,7 +591,7 @@ async function startBackendServer() {
   let serverOutput = '';
 
   serverProcess = fork(serverPath, [], {
-    env,
+    env: serverForkEnv(env),
     // no inspector for the server: it holds the secret (see serverFork.js)
     execArgv: serverExecArgv(process.execArgv),
     stdio: ['pipe', 'pipe', 'pipe', 'ipc'],

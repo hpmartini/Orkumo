@@ -726,18 +726,13 @@ export function handoffResetPane(flag, env = {}) {
 }
 
 /**
- * Runs one CLI invocation.
- * @param {string[]} argv
- * @param {{ fetch?: Function, env?: object, out?: (s: string) => void, err?: (s: string) => void,
- *   readStdin?: () => Promise<string>, cwd?: string, now?: number, scriptDir?: string,
- }} deps
- * @returns {Promise<number>} exit code
- */
-/**
  * Older versions kept withdraw tokens in `<tmpdir>/orkumo-withdraw-<uid>/`. The server ignores them
  * now; remove the directory (best effort, only a real directory of this user, never a symlink).
  */
+const legacyDirsHandled = new Set();
 function removeLegacyWithdrawDir(tmp) {
+  if (legacyDirsHandled.has(tmp)) return; // once per process
+  legacyDirsHandled.add(tmp);
   try {
     const uid = process.getuid?.();
     if (uid === undefined) return;
@@ -749,6 +744,14 @@ function removeLegacyWithdrawDir(tmp) {
   }
 }
 
+/**
+ * Runs one CLI invocation.
+ * @param {string[]} argv
+ * @param {{ fetch?: Function, env?: object, out?: (s: string) => void, err?: (s: string) => void,
+ *   readStdin?: () => Promise<string>, cwd?: string, now?: number, scriptDir?: string,
+ }} deps
+ * @returns {Promise<number>} exit code
+ */
 export async function run(argv, deps = {}) {
   const out = deps.out ?? ((s) => process.stdout.write(`${s}\n`));
   const err = deps.err ?? ((s) => process.stderr.write(`${s}\n`));

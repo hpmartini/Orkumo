@@ -136,6 +136,14 @@ describe('send removes the leftover withdraw-token directory', () => {
     expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
   });
 
+  it('cleans a given tmpdir once per process, not on every send', async () => {
+    const dir = path.join(tmp, `orkumo-withdraw-${uid}`);
+    await cli(['send', 'job1', 'hi'], sendRoutes, { deps: { tmpdir: tmp } });
+    fs.mkdirSync(dir); // reappears after the first send
+    await cli(['send', 'job1', 'hi'], sendRoutes, { deps: { tmpdir: tmp } });
+    expect(fs.existsSync(dir)).toBe(true);
+  });
+
   it('does not fail when there is nothing to remove', async () => {
     const r = await cli(['send', 'job1', 'hi'], sendRoutes, { deps: { tmpdir: tmp } });
     expect(r.code).toBe(0);
