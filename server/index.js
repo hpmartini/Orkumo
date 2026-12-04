@@ -51,7 +51,7 @@ import {
   PANE_MESSAGE_PATH,
   AGENT_REPLY_PATH,
   createWithdrawHandler,
-  withdrawCaller,
+  withdrawOwner,
   WITHDRAW_PATH,
 } from './services/agentMessages.js';
 import { installRendererSecretChannel } from './services/rendererSecretChannel.js';
@@ -2571,21 +2571,16 @@ const agentCaller = (req) => {
   };
 };
 /**
- * DELETE /api/agents/delivery-queue/:id - takes a held message back (agentMessages.js). The owner
- * is the Orkumo app itself (renderer secret, like the start gate); an agent needs the withdraw
- * token its own `orkumo send` got back, from the pane it names (X-Orkumo-Pane). A loopback Origin
- * or a pane header alone proves nothing.
+ * DELETE /api/agents/delivery-queue/:id - takes a held message back (agentMessages.js). Only the
+ * Orkumo app itself (renderer secret, like the start gate) may; agents cannot be told apart safely
+ * yet, so they are refused before any session lookup.
  */
 app.delete(
   WITHDRAW_PATH,
   agentLimiter,
   sameSiteOnly,
   validateParams(z.string().min(1).max(200)),
-  createWithdrawHandler({
-    queue: deliveryQueue,
-    caller: withdrawCaller,
-    sessions: () => orchestratorSessions().catch(() => []),
-  })
+  createWithdrawHandler({ queue: deliveryQueue, isOwner: withdrawOwner })
 );
 
 /**

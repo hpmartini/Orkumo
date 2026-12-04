@@ -202,58 +202,29 @@ export function createReplyHandler({
 /** The route that takes a held message back */
 export const WITHDRAW_PATH = '/api/agents/delivery-queue/:id';
 
-/** The header that carries the per-message withdraw token (`orkumo queue withdraw`) */
-export const WITHDRAW_TOKEN_HEADER = 'x-orkumo-withdraw-token';
-
 /**
- * The caller of a withdraw request. The owner is only the Orkumo app itself (the renderer secret,
- * the bar of the start gate): an Origin header, loopback or not, is forged by any local process
- * and proves nothing. Every other caller is an agent, named by X-Orkumo-Pane, and must also
- * present the withdraw token of the message.
+ * Whether a withdraw request comes from the Orkumo app itself: the renderer secret (the bar of the
+ * start gate). An Origin header, loopback or not, a pane header and any token an agent can read
+ * are forged or copied by any local process and prove nothing. Agent self-withdraw stays off
+ * until the server can attest the caller (peer pid -> pty holder -> pane): not built.
  *
  * @param {object} req
- * @returns {{ ui: boolean, paneId: string|null }}
+ * @returns {boolean}
  */
-export function withdrawCaller(req) {
-  const pane = req.get('x-orkumo-pane');
-  return {
-    ui: hasRendererSecret(req),
-    paneId: pane && /^[\w.:-]{1,200}$/.test(pane) ? pane : null,
-  };
-}
+export const withdrawOwner = (req) => hasRendererSecret(req);
 
 /**
- * Who a withdraw request comes from, derived from the request and never read from its body: the
- * app itself (`'ui'`), or the ids of the agent session that runs in the pane the request names
- * (X-Orkumo-Pane). A caller that is neither gets `[]` and may withdraw nothing.
- *
- * @param {{ ui: boolean, paneId: string|null }} caller
- * @param {Array<{ id: string, sessionId?: string|null, paneId?: string|null }>} sessions
- * @returns {'ui'|string[]}
- */
-export function withdrawerOf(caller, sessions) {
-  if (caller.ui) return 'ui';
-  if (!caller.paneId) return [];
-  const row = sessions.find((s) => s.paneId === caller.paneId);
-  return row ? [row.id, row.sessionId].filter((id) => typeof id === 'string' && id) : [];
-}
-
-/**
- * The handler of the withdraw route: 200 withdrawn, 404 unknown id, 409 already delivered or in
- * flight, 403 a message of someone else (or no valid token).
+ * The handler of the withdraw route: 200 withdrawn, 403 not the app (checked first, before any
+ * lookup, so an id cannot be probed), 404 unknown id, 409 already delivered or in flight.
  *
  * @param {object} deps
  * @param {object} deps.queue the delivery queue
- * @param {(req: object) => { ui: boolean, paneId: string|null }} deps.caller the proven caller
- * @param {() => Promise<object[]>} deps.sessions the agent rows (panes and their sessions)
+ * @param {(req: object) => boolean} deps.isOwner true for the app itself
  * @returns {(req: object, res: object) => Promise<void>}
  */
-export function createWithdrawHandler({ queue, caller, sessions }) {
+export function createWithdrawHandler({ queue, isOwner }) {
   return async (req, res) => {
-    const who = caller(req);
-    const by = withdrawerOf(who, who.ui ? [] : await sessions());
-    const token = req.get(WITHDRAW_TOKEN_HEADER);
-    const result = await queue.withdraw(req.params.id, { by, token });
+    const result = await queue.withdraw(req.params.id, { by: isOwner(req) ? 'ui' : undefined });
     const code = result.ok ? 200 : { 'not-found': 404, forbidden: 403 }[result.state] || 409;
     res
       .status(code)
