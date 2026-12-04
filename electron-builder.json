@@ -60,7 +60,7 @@
     "owner": "hpmartini",
     "repo": "Orkumo"
   },
-  "afterPack": "scripts/fix-node-pty-binaries.cjs",
+  "afterPack": "scripts/after-pack.cjs",
   "afterSign": "electron/notarize.js",
   "asar": true,
   "asarUnpack": [
