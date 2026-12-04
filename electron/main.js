@@ -591,6 +591,8 @@ async function startBackendServer() {
 
   serverProcess = fork(serverPath, [], {
     env,
+    // SIGUSR1 would open Node's inspector on 127.0.0.1:9229, where any process of this user reads the secret
+    execArgv: [...process.execArgv, '--disable-sigusr1'],
     stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
     cwd: serverCwd,
   });

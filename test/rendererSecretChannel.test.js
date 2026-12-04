@@ -46,39 +46,43 @@ describe('installRendererSecretChannel', () => {
     expect(got).toEqual([SECRET]);
   });
 
-  describe('dev path: a 0600 file named by DEVORBIT_RENDERER_SECRET_FILE', () => {
-    let dir;
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
-    const secretFile = (mode) => {
-      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-secret-file-'));
+  it('has no dev secret file: DEVORBIT_RENDERER_SECRET_FILE is ignored, left alone, and removed from the env', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-secret-file-'));
+    try {
       const file = path.join(dir, 'secret');
-      fs.writeFileSync(file, `${SECRET}\n`, { mode });
-      fs.chmodSync(file, mode);
-      return file;
-    };
-
-    it('reads it once and deletes it; the variable is gone from the env', () => {
-      const file = secretFile(0o600);
+      fs.writeFileSync(file, `${SECRET}\n`, { mode: 0o600 });
       const { got, proc } = setup({ DEVORBIT_RENDERER_SECRET_FILE: file });
-      expect(got).toEqual([SECRET]);
-      expect(fs.existsSync(file)).toBe(false);
-      expect(proc.env.DEVORBIT_RENDERER_SECRET_FILE).toBeUndefined();
-    });
-
-    it('refuses a file other users can read, but still deletes it', () => {
-      const file = secretFile(0o644);
-      const { got } = setup({ DEVORBIT_RENDERER_SECRET_FILE: file });
       expect(got).toEqual([]);
-      expect(fs.existsSync(file)).toBe(false);
-    });
+      expect(fs.existsSync(file)).toBe(true); // never read, never deleted
+      expect(proc.env.DEVORBIT_RENDERER_SECRET_FILE).toBeUndefined();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
-    it('refuses a symlink and a missing file without throwing', () => {
-      const file = secretFile(0o600);
-      const link = path.join(dir, 'link');
-      fs.symlinkSync(file, link);
-      expect(setup({ DEVORBIT_RENDERER_SECRET_FILE: link }).got).toEqual([]);
-      expect(setup({ DEVORBIT_RENDERER_SECRET_FILE: path.join(dir, 'none') }).got).toEqual([]);
+describe('the server fork', () => {
+  it('main.js forks the server with --disable-sigusr1 (no inspector on SIGUSR1)', () => {
+    const main = fs.readFileSync(path.join(ROOT, 'electron/main.js'), 'utf8');
+    const forkCall = main.slice(main.indexOf('fork(serverPath'));
+    const options = forkCall.slice(0, forkCall.indexOf('});'));
+    expect(options).toContain("execArgv: [...process.execArgv, '--disable-sigusr1']");
+  });
+
+  it('a child forked that way ignores SIGUSR1 and opens no inspector', async () => {
+    const child = fork(path.join(ROOT, 'test/fixtures/idle-child.js'), [], {
+      execArgv: [...process.execArgv, '--disable-sigusr1'],
+      stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     });
+    let err = '';
+    child.stderr.on('data', (d) => (err += d));
+    await new Promise((r) => child.once('message', r));
+    process.kill(child.pid, 'SIGUSR1');
+    await new Promise((r) => setTimeout(r, 500));
+    const alive = child.exitCode === null && child.signalCode === null;
+    child.kill('SIGKILL');
+    expect(alive).toBe(true);
+    expect(err).not.toContain('Debugger listening');
   });
 });
 
@@ -140,9 +144,16 @@ describe('the real server', { timeout: 60_000 }, () => {
     expect(await config(port, { 'X-Orkumo-Renderer': SECRET })).toBe(200);
     expect(await config(port, {})).toBe(403);
     // count only: the secret itself is never printed
-    const ps = execFileSync('ps', ['-E', '-ww', '-p', String(child.pid)], { encoding: 'utf8' });
-    expect(ps.split('DEVORBIT_RENDERER_SECRET').length - 1).toBe(0);
-    expect(ps.includes(SECRET)).toBe(false);
+    const environ =
+      process.platform === 'darwin'
+        ? execFileSync('ps', ['-E', '-ww', '-p', String(child.pid)], { encoding: 'utf8' })
+        : process.platform === 'linux'
+          ? fs.readFileSync(`/proc/${child.pid}/environ`, 'latin1')
+          : null;
+    if (environ !== null) {
+      expect(environ.split('DEVORBIT_RENDERER_SECRET').length - 1).toBe(0);
+      expect(environ.includes(SECRET)).toBe(false);
+    }
   });
 
   it('without IPC the env variable alone is ignored: fail closed', async () => {
@@ -155,5 +166,24 @@ describe('the real server', { timeout: 60_000 }, () => {
     });
     await up(port);
     expect(await config(port, { 'X-Orkumo-Renderer': SECRET })).toBe(403);
+  });
+
+  it('DELETE delivery-queue/:id runs behind the real guard: 403 for everyone but the app, no id probing', async () => {
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-secret-route-'));
+    const port = await freePort();
+    child = fork('server/index.js', [], {
+      cwd: ROOT,
+      env: env(port, {}),
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    });
+    child.send({ type: 'renderer-secret', secret: SECRET });
+    await up(port);
+    const del = (headers) =>
+      fetch(`http://127.0.0.1:${port}/api/agents/delivery-queue/nope`, {
+        method: 'DELETE',
+        headers: { Origin: 'null', ...headers },
+      }).then((r) => r.status);
+    expect(await del({ 'x-orkumo-pane': 'pa' })).toBe(403);
+    expect(await del({ 'X-Orkumo-Renderer': SECRET })).toBe(404);
   });
 });

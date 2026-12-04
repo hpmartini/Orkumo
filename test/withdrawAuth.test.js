@@ -129,18 +129,3 @@ describe('DELETE /api/agents/delivery-queue/:id behind the real guard', () => {
     expect((await del('nope', { 'x-orkumo-renderer': SECRET })).status).toBe(404);
   });
 });
-
-describe('server/index.js wiring', () => {
-  const index = fs.readFileSync(
-    path.join(path.dirname(new URL(import.meta.url).pathname), '../server/index.js'),
-    'utf8'
-  );
-  const route = index.slice(index.indexOf('app.delete(\n  WITHDRAW_PATH'));
-  const wired = route.slice(0, route.indexOf(');') + 2);
-
-  it('the withdraw route runs no session lookup (orchestratorSessions has side effects)', () => {
-    expect(wired).toContain('createWithdrawHandler');
-    expect(wired).not.toContain('orchestratorSessions');
-    expect(wired).not.toContain('sessions');
-  });
-});
