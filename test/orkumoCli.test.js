@@ -106,6 +106,42 @@ async function cli(argv, routes = {}, extra = {}) {
   return { code, out: out.join('\n'), err: err.join('\n'), calls: api.calls };
 }
 
+describe('send removes the leftover withdraw-token directory', () => {
+  const sendRoutes = { 'POST /agents/job1/reply': () => [200, { id: 'm1', delivered: true }] };
+  let tmp;
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-tmpdir-'));
+  });
+  afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const uid = process.getuid();
+
+  it('removes <tmpdir>/orkumo-withdraw-<uid>/ when it is a real directory of this user', async () => {
+    const dir = path.join(tmp, `orkumo-withdraw-${uid}`);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'tok'), 'x');
+    const r = await cli(['send', 'job1', 'hi'], sendRoutes, { deps: { tmpdir: tmp } });
+    expect(r.code).toBe(0);
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it('leaves a symlink of that name alone and still sends', async () => {
+    const target = path.join(tmp, 'elsewhere');
+    fs.mkdirSync(target);
+    fs.writeFileSync(path.join(target, 'keep'), 'x');
+    const link = path.join(tmp, `orkumo-withdraw-${uid}`);
+    fs.symlinkSync(target, link);
+    const r = await cli(['send', 'job1', 'hi'], sendRoutes, { deps: { tmpdir: tmp } });
+    expect(r.code).toBe(0);
+    expect(fs.existsSync(path.join(target, 'keep'))).toBe(true);
+    expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+  });
+
+  it('does not fail when there is nothing to remove', async () => {
+    const r = await cli(['send', 'job1', 'hi'], sendRoutes, { deps: { tmpdir: tmp } });
+    expect(r.code).toBe(0);
+  });
+});
+
 describe('parseArgs', () => {
   it('reads commands, flags with and without "="', () => {
     expect(parseArgs(['agents', '--all', '--json'])).toEqual({

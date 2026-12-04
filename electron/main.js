@@ -16,6 +16,7 @@ import path from 'path';
 import { fork } from 'child_process';
 import * as fs from 'fs';
 import { createServer } from 'net';
+import { serverExecArgv, sendSecretWhenReady } from './serverFork.js';
 import dotenv from 'dotenv';
 import { isValidExternalUrl, validateDialogOptions, windowOpenRoute } from './validation.js';
 import { APP_NAME, LEGACY_USER_DATA_DIR } from './constants.js';
@@ -591,13 +592,14 @@ async function startBackendServer() {
 
   serverProcess = fork(serverPath, [], {
     env,
-    // SIGUSR1 would open Node's inspector on 127.0.0.1:9229, where any process of this user reads the secret
-    execArgv: [...process.execArgv, '--disable-sigusr1'],
+    // no inspector for the server: it holds the secret (see serverFork.js)
+    execArgv: serverExecArgv(process.execArgv),
     stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
     cwd: serverCwd,
   });
-  // The secret goes over the IPC channel, not the env: any process of the same user reads the env
-  serverProcess.send({ type: 'renderer-secret', secret: RENDERER_SECRET });
+  // The secret goes over the IPC channel, not the env (any process of the same user reads the env),
+  // and only once the server has installed its listener
+  sendSecretWhenReady(serverProcess, RENDERER_SECRET);
 
   // Capture stdout
   serverProcess.stdout?.on('data', (data) => {

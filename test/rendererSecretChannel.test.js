@@ -10,9 +10,39 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { installRendererSecretChannel } from '../server/services/rendererSecretChannel.js';
+import { serverExecArgv, sendSecretWhenReady } from '../electron/serverFork.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SECRET = 'c'.repeat(64);
+
+describe('fork handshake helpers (main side)', () => {
+  it('serverExecArgv drops --inspect*/--debug* and always adds --disable-sigusr1', () => {
+    expect(
+      serverExecArgv([
+        '--inspect=9229',
+        '--inspect-brk',
+        '--inspect-port=1',
+        '--debug',
+        '--debug-port=2',
+        '--max-old-space-size=512',
+      ])
+    ).toEqual(['--max-old-space-size=512', '--disable-sigusr1']);
+    expect(serverExecArgv([])).toEqual(['--disable-sigusr1']);
+  });
+
+  it('sendSecretWhenReady sends nothing before the ready message and again after each restart', () => {
+    const sent = [];
+    const proc = Object.assign(new EventEmitter(), { send: (m) => sent.push(m) });
+    sendSecretWhenReady(proc, SECRET);
+    expect(sent).toEqual([]);
+    proc.emit('message', { type: 'other' });
+    expect(sent).toEqual([]);
+    proc.emit('message', { type: 'renderer-secret-ready' });
+    expect(sent).toEqual([{ type: 'renderer-secret', secret: SECRET }]);
+    proc.emit('message', { type: 'renderer-secret-ready' }); // server restarted in place
+    expect(sent).toHaveLength(2);
+  });
+});
 
 describe('installRendererSecretChannel', () => {
   const setup = (env = {}) => {
@@ -32,6 +62,13 @@ describe('installRendererSecretChannel', () => {
     const { got, proc } = setup();
     proc.emit('message', { type: 'renderer-secret', secret: SECRET });
     expect(got).toEqual([SECRET]);
+  });
+
+  it('announces that its listener is installed', () => {
+    const sent = [];
+    const proc = Object.assign(new EventEmitter(), { env: {}, send: (m) => sent.push(m) });
+    installRendererSecretChannel({ proc, set: () => {} });
+    expect(sent).toEqual([{ type: 'renderer-secret-ready' }]);
   });
 
   it('ignores other messages, non-string secrets and a second secret', () => {
@@ -66,7 +103,7 @@ describe('the server fork', () => {
     const main = fs.readFileSync(path.join(ROOT, 'electron/main.js'), 'utf8');
     const forkCall = main.slice(main.indexOf('fork(serverPath'));
     const options = forkCall.slice(0, forkCall.indexOf('});'));
-    expect(options).toContain("execArgv: [...process.execArgv, '--disable-sigusr1']");
+    expect(options).toContain('execArgv: serverExecArgv(process.execArgv)');
   });
 
   it('a child forked that way ignores SIGUSR1 and opens no inspector', async () => {
@@ -155,6 +192,32 @@ describe('the real server', { timeout: 60_000 }, () => {
       expect(environ.includes(SECRET)).toBe(false);
     }
   });
+
+  it('handshake: the server announces readiness, the secret sent on that message gives 200', async () => {
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-secret-hs-'));
+    const port = await freePort();
+    child = fork('server/index.js', [], {
+      cwd: ROOT,
+      env: env(port, {}),
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    });
+    const ready = new Promise((resolve, reject) => {
+      const t = setTimeout(
+        () => reject(new Error('no renderer-secret-ready from the server')),
+        20000
+      );
+      child.on('message', (m) => {
+        if (m?.type === 'renderer-secret-ready') {
+          clearTimeout(t);
+          resolve();
+        }
+      });
+    });
+    await ready;
+    child.send({ type: 'renderer-secret', secret: SECRET });
+    await up(port);
+    expect(await config(port, { 'X-Orkumo-Renderer': SECRET })).toBe(200);
+  }, 30000);
 
   it('without IPC the env variable alone is ignored: fail closed', async () => {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-secret-env-'));

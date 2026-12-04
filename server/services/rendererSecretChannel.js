@@ -3,8 +3,9 @@
  * any process of the same user can read a process's environment (`ps -E`), and `delete
  * process.env.X` does not clear the block the OS keeps from process start.
  *
- *  - Electron main forks the server with an IPC channel and sends `{ type: 'renderer-secret',
- *    secret }` right after the fork.
+ *  - Electron main forks the server with an IPC channel. The server announces `{ type:
+ *    'renderer-secret-ready' }` once its listener is installed; main answers with `{ type:
+ *    'renderer-secret', secret }`.
  *  - A plain `node server/index.js` has no secret and fails closed (no renderer is trusted). For
  *    development there is no other way in: no env variable and no file name a secret.
  *  - DEVORBIT_RENDERER_SECRET and DEVORBIT_RENDERER_SECRET_FILE are ignored, and removed from the
@@ -12,6 +13,7 @@
  */
 
 export const RENDERER_SECRET_MESSAGE = 'renderer-secret';
+export const RENDERER_SECRET_READY = 'renderer-secret-ready';
 const FILE_VAR = 'DEVORBIT_RENDERER_SECRET_FILE';
 const ENV_VAR = 'DEVORBIT_RENDERER_SECRET';
 
@@ -30,4 +32,5 @@ export function installRendererSecretChannel({ proc = process, set }) {
   proc.on('message', (msg) => {
     if (msg && typeof msg === 'object' && msg.type === RENDERER_SECRET_MESSAGE) take(msg.secret);
   });
+  proc.send?.({ type: RENDERER_SECRET_READY });
 }

@@ -733,6 +733,22 @@ export function handoffResetPane(flag, env = {}) {
  }} deps
  * @returns {Promise<number>} exit code
  */
+/**
+ * Older versions kept withdraw tokens in `<tmpdir>/orkumo-withdraw-<uid>/`. The server ignores them
+ * now; remove the directory (best effort, only a real directory of this user, never a symlink).
+ */
+function removeLegacyWithdrawDir(tmp) {
+  try {
+    const uid = process.getuid?.();
+    if (uid === undefined) return;
+    const dir = path.join(tmp, `orkumo-withdraw-${uid}`);
+    const st = fs.lstatSync(dir);
+    if (st.isDirectory() && st.uid === uid) fs.rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // nothing there, or not ours: leave it
+  }
+}
+
 export async function run(argv, deps = {}) {
   const out = deps.out ?? ((s) => process.stdout.write(`${s}\n`));
   const err = deps.err ?? ((s) => process.stderr.write(`${s}\n`));
@@ -807,6 +823,7 @@ export async function run(argv, deps = {}) {
         if (!Number.isFinite(timeoutS) || timeoutS <= 0) {
           throw usage('--timeout takes a number of seconds.');
         }
+        removeLegacyWithdrawDir(deps.tmpdir ?? os.tmpdir());
         const { agent, agents } = await agentByRef(api, args[0], true);
         const text = await textArg(args.slice(1), readStdin, 'message');
         const route = sendRoute(agent);
