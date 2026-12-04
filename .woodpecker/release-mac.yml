@@ -30,7 +30,9 @@ steps:
       - bun run build && bun run bundle:server
       # getrennt gebaut, damit jede Architektur ihr eigenes *-mac.yml schreibt; merge-mac-yml führt sie zusammen
       - bunx electron-builder --mac --arm64 --publish never -c.directories.output=dist-electron/arm64
+      - scripts/check-fuses.sh dist-electron/arm64/mac-arm64/Orkumo.app
       - bunx electron-builder --mac --x64 --publish never -c.directories.output=dist-electron/x64
+      - scripts/check-fuses.sh dist-electron/x64/mac/Orkumo.app
       - scripts/release/upload-assets.sh "$$TAG" dist-electron/arm64 --no-mac-yml
       - scripts/release/upload-assets.sh "$$TAG" dist-electron/x64 --no-mac-yml
       - mkdir -p dist-electron/merged

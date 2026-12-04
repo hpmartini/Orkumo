@@ -25,4 +25,5 @@ steps:
       - bun install --frozen-lockfile
       - bun run build && bun run bundle:server
       - bunx electron-builder --linux --x64 --publish never
+      - scripts/check-fuses.sh dist-electron/linux-unpacked/orkumo
       - scripts/release/upload-assets.sh "$$TAG" dist-electron
