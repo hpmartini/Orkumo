@@ -459,9 +459,9 @@ describe('omp turn state from the session tail', () => {
       [HUGE]: 'working',
       [ASKING]: 'needs-input',
       [ADVISED]: 'idle',
-      [MIXED]: 'working',
-      [ADVICE_FAILED]: 'working',
-      [REVIEWING]: 'working',
+      [MIXED]: 'waiting',
+      [ADVICE_FAILED]: 'waiting',
+      [REVIEWING]: 'waiting',
     });
     expect(rows.find((r) => r.sessionId === ASKING)).toMatchObject({
       status: 'waiting',
