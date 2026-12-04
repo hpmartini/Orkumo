@@ -317,6 +317,15 @@ export async function readTurnState(file, size, mtimeMs) {
 }
 
 /**
+ * omp's advisor transcripts (`__advisor.jsonl`, `__advisor.<name>.jsonl`; omp:
+ * advisor/transcript-names.ts) live in the artifact folder too but are no subagents: each ends in
+ * the result of its `advise` call, written right after the parent's turn ended, so it reads as an
+ * open turn for good. omp skips them when it lists subagents, so do we.
+ */
+const isAdvisorTranscript = (name) =>
+  name === '__advisor.jsonl' || (name.startsWith('__advisor.') && name.endsWith('.jsonl'));
+
+/**
  * Whether a subagent of a session works: its transcript in the session's artifact folder ends in
  * an open turn and was written after the parent's last write (a subagent killed mid-turn leaves an
  * open tail behind, but the parent writes its outcome afterwards).
@@ -325,7 +334,7 @@ async function subagentWorking(file, parentMtimeMs) {
   const folder = file.slice(0, -'.jsonl'.length);
   const names = await fsp.readdir(folder).catch(() => []);
   for (const name of names) {
-    if (!name.endsWith('.jsonl')) continue;
+    if (!name.endsWith('.jsonl') || isAdvisorTranscript(name)) continue;
     const sub = path.join(folder, name);
     const stat = await fsp.stat(sub).catch(() => null);
     if (!stat?.isFile() || stat.mtimeMs <= parentMtimeMs) continue;
