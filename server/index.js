@@ -54,6 +54,7 @@ import {
   withdrawCaller,
   WITHDRAW_PATH,
 } from './services/agentMessages.js';
+import { installRendererSecretChannel } from './services/rendererSecretChannel.js';
 import { createDeliveryProbe, createRowLister } from './services/deliveryProbe.js';
 import {
   createHandoffReset,
@@ -219,9 +220,9 @@ const isAllowedOrigin = (origin) => {
 // upgrade, and no Origin but `Sec-Fetch-Site: cross-site` on some requests. Any sandboxed iframe or
 // local file sends the same, so that shape passes only with the per-launch secret Electron main
 // adds to its own windows' requests (electron/rendererSecret.js), or with the pairing token.
-// Read once and dropped from the env, so PTYs and agents do not inherit it.
-remoteAccess.setRendererSecret(process.env.DEVORBIT_RENDERER_SECRET ?? '');
-delete process.env.DEVORBIT_RENDERER_SECRET;
+// It arrives over the fork IPC channel, never through the environment (any process of the same
+// user reads that with `ps -E`); until it arrives, or without IPC, no renderer is trusted.
+installRendererSecretChannel({ set: remoteAccess.setRendererSecret });
 // A server started from an agent pane (dev server) must not hand that pane's identity to the
 // background jobs and PTYs it starts: only a pane's own agent names the pane (X-Orkumo-Pane)
 delete process.env.ORKUMO_PANE_ID;

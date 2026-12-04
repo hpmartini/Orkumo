@@ -22,7 +22,8 @@ const freePort = () =>
     });
   });
 
-const startServer = async (extraEnv) => {
+// secret: what Electron main sends over the fork IPC channel (never in the env)
+const startServer = async (extraEnv, secret) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-upgrade-'));
   const port = await freePort();
   const env = {
@@ -34,7 +35,12 @@ const startServer = async (extraEnv) => {
   };
   delete env.ELECTRON_MODE;
   Object.assign(env, extraEnv);
-  const child = spawn(process.execPath, ['server/index.js'], { cwd: ROOT, env, stdio: 'ignore' });
+  const child = spawn(process.execPath, ['server/index.js'], {
+    cwd: ROOT,
+    env,
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+  });
+  if (secret) child.send({ type: 'renderer-secret', secret });
   for (let i = 0; i < 120; i++) {
     const up = await fetch(`http://127.0.0.1:${port}/api/config`).then(
       (r) => r.ok,
@@ -82,7 +88,7 @@ describe('WebSocket upgrade origin gate', { timeout: 30_000 }, () => {
 
   beforeAll(async () => {
     [electron, browser] = await Promise.all([
-      startServer({ ELECTRON_MODE: 'true', DEVORBIT_RENDERER_SECRET: SECRET }),
+      startServer({ ELECTRON_MODE: 'true' }, SECRET),
       startServer({}),
     ]);
   }, 90_000);

@@ -584,7 +584,6 @@ async function startBackendServer() {
     ELECTRON_MODE: 'true',
     NODE_PATH: nodePaths,
     DEVORBIT_DATA_PATH: dataPath, // Pass userData path to server for persistent storage
-    DEVORBIT_RENDERER_SECRET: RENDERER_SECRET,
   };
 
   // Store server output for debugging
@@ -595,6 +594,8 @@ async function startBackendServer() {
     stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
     cwd: serverCwd,
   });
+  // The secret goes over the IPC channel, not the env: any process of the same user reads the env
+  serverProcess.send({ type: 'renderer-secret', secret: RENDERER_SECRET });
 
   // Capture stdout
   serverProcess.stdout?.on('data', (data) => {

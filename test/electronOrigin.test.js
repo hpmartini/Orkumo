@@ -25,7 +25,8 @@ const freePort = () =>
 let child;
 let dataDir;
 
-async function startServer(env) {
+// secret: what Electron main sends over the fork IPC channel (never in the env)
+async function startServer(env, secret) {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-upgrade-'));
   const port = await freePort();
   child = spawn(process.execPath, ['server/index.js'], {
@@ -40,8 +41,9 @@ async function startServer(env) {
       ELECTRON_MODE: '',
       ...env,
     },
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
+  if (secret) child.send({ type: 'renderer-secret', secret });
   const base = `127.0.0.1:${port}`;
   for (let i = 0; i < 120; i++) {
     if (
@@ -77,7 +79,7 @@ const stop = (base, headers) =>
 
 const SECRET = 'f'.repeat(64);
 const marked = { 'X-Orkumo-Renderer': SECRET };
-const ELECTRON = { ELECTRON_MODE: 'true', DEVORBIT_RENDERER_SECRET: SECRET };
+const ELECTRON = { ELECTRON_MODE: 'true' };
 
 afterEach(() => {
   child?.kill();
@@ -86,7 +88,7 @@ afterEach(() => {
 
 describe('Electron renderer origin', { timeout: 60_000 }, () => {
   it('lets the marked renderer open terminals and stop sessions, refuses unmarked and cross-site pages', async () => {
-    const base = await startServer(ELECTRON);
+    const base = await startServer(ELECTRON, SECRET);
     expect(await upgrade(base, 'file://', '', marked)).toBe('open');
     expect(await upgrade(base, 'file://')).toBe(403);
     expect(await upgrade(base, 'null')).toBe(403);
@@ -102,7 +104,7 @@ describe('Electron renderer origin', { timeout: 60_000 }, () => {
   });
 
   it('refuses Origin null before any route and without CORS header, answers its preflight', async () => {
-    const base = await startServer(ELECTRON);
+    const base = await startServer(ELECTRON, SECRET);
     const config = (headers) => fetch(`http://${base}/api/config`, { headers });
 
     const unmarked = await config({ Origin: 'null' });
@@ -179,7 +181,7 @@ describe('Electron renderer origin', { timeout: 60_000 }, () => {
     });
 
   it('serves a module ui.js to the marked renderer (Origin null / file://) inside Electron', async () => {
-    const base = await startServer({ ...ELECTRON, DEVHUB_PREMIUM_DIR: PREMIUM });
+    const base = await startServer({ ...ELECTRON, DEVHUB_PREMIUM_DIR: PREMIUM }, SECRET);
     for (const origin of ['null', 'file://']) {
       const res = await uiJs(base, origin, marked);
       expect(res.status).toBe(200);
@@ -203,7 +205,7 @@ describe('Electron renderer origin', { timeout: 60_000 }, () => {
   // Security review M3: every loopback port passes CORS, the chat history only this app's pages
   it('lets only this app read the chat history, not a page on another loopback port', async () => {
     const vitePort = await freePort();
-    const base = await startServer({ ...ELECTRON, VITE_PORT: String(vitePort) });
+    const base = await startServer({ ...ELECTRON, VITE_PORT: String(vitePort) }, SECRET);
     const ownPort = base.split(':')[1];
     const read = (route, headers) => fetch(`http://${base}${route}`, { headers });
     const routes = ['/api/chat-history', '/api/chat-history/sync-state'];
