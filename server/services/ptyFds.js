@@ -14,7 +14,8 @@ import { execFile } from 'child_process';
 /** Master fd → live terminal of `spawnPty` */
 const live = new Map();
 
-let warnedNoFd = false;
+/** A spawn whose terminal reported no master fd: its master cannot be told from an orphan */
+let spawnWithoutFd = false;
 
 /** `pty.spawn` that records the master until the terminal exits */
 export function spawnPty(file, args, options, { spawn = pty.spawn } = {}) {
@@ -25,10 +26,10 @@ export function spawnPty(file, args, options, { spawn = pty.spawn } = {}) {
     term.onExit(() => {
       if (live.get(fd) === term) live.delete(fd);
     });
-  } else if (!warnedNoFd && process.platform !== 'win32') {
-    // `fd` is not part of node-pty's typed API: without it only lsof tells a live master apart
-    warnedNoFd = true;
-    console.warn('[PTY] node-pty reports no master fd: pty prune relies on lsof alone');
+  } else if (!spawnWithoutFd && process.platform !== 'win32') {
+    // `fd` is not part of node-pty's typed API
+    spawnWithoutFd = true;
+    console.warn('[PTY] node-pty reports no master fd: pty prune refuses to run');
   }
   return term;
 }
@@ -104,8 +105,18 @@ async function findOrphans(run) {
   if (ptmx === null) return { supported: false, masters: 0, live: live.size, orphans: [] };
   const fds = ownFds();
   const masters = fds.filter(({ stat }) => stat.isCharacterDevice() && major(stat.rdev) === ptmx);
+  if (spawnWithoutFd) {
+    return {
+      supported: true,
+      masters: masters.length,
+      live: live.size,
+      orphans: [],
+      error: 'a terminal reported no master fd, so live masters cannot be told apart',
+    };
+  }
+  // 0-2 stay: closing one would hand stdin/stdout/stderr to the next open()
   const candidates = masters
-    .filter(({ fd }) => !live.has(fd))
+    .filter(({ fd }) => fd > 2 && !live.has(fd))
     .map(({ fd, stat }) => ({
       fd,
       rdev: stat.rdev,

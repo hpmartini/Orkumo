@@ -1,6 +1,8 @@
 import fs from 'fs';
+import { execFile } from 'child_process';
 import { describe, expect, it } from 'vitest';
 import { lsofHolders, prunePtyMasters, spawnPty } from '../server/services/ptyFds.js';
+import { createPtySession, killPtySession } from '../server/services/ptyService.js';
 
 // Real node-pty spawns (no mock): the PTY master fds this process holds, counted by the kernel.
 // Vitest runs each test file in its own process (pool forks), so the count is this file's alone.
@@ -56,16 +58,45 @@ describe('PTY masters', () => {
     expect(await mastersReach(before)).toBe(before);
   });
 
-  it('a stopped terminal (pane closed, agent stopped) leaves no master open', async () => {
+  it('a stopped terminal (pane closed, agent stopped: killPtySession) leaves no master open', async () => {
     const before = openMasters();
     for (let i = 0; i < 5; i++) {
-      const term = run('sleep 30');
-      expect(isMaster(term.fd)).toBe(true);
-      term.kill();
-      await exited(term);
+      const id = `pty-leak-test-${i}`;
+      const started = createPtySession(id, '/tmp', 80, 24, {
+        command: '/bin/sh',
+        args: ['-c', 'sleep 30'],
+      });
+      expect(started.success).toBe(true);
+      expect(openMasters()).toBe(before + 1);
+      expect(killPtySession(id)).toBe(true);
+      expect(await mastersReach(before)).toBe(before);
     }
-    expect(await mastersReach(before)).toBe(before);
   });
+
+  it.runIf(process.platform === 'darwin')(
+    'prune leaves a master open that changed between the check and the close',
+    async () => {
+      const orphan = fs.openSync('/dev/ptmx', 'r+');
+      let replaced = null;
+      // between the scan and the close: the orphan goes, another master takes its number (the
+      // kernel hands out the lowest free fd)
+      const run = (cmd, args, cb) => {
+        fs.closeSync(orphan);
+        replaced = fs.openSync('/dev/ptmx', 'r+');
+        execFile(cmd, args, cb);
+      };
+      try {
+        const pruned = await prunePtyMasters({ dryRun: false, run });
+        expect(replaced).toBe(orphan);
+        expect(pruned.skipped).toContain(orphan);
+        expect(pruned.closed).not.toContain(orphan);
+        expect(isMaster(replaced)).toBe(true);
+      } finally {
+        if (replaced !== null) fs.closeSync(replaced);
+      }
+    },
+    30_000
+  );
 
   it.runIf(process.platform === 'darwin')(
     'prune closes a master no terminal uses, never a live one; a dry run closes nothing',
@@ -115,7 +146,8 @@ describe('PTY masters', () => {
         }
       }
       expect(await mastersReach(before)).toBe(before);
-    }
+    },
+    30_000
   );
 });
 
