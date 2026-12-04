@@ -50,6 +50,8 @@ import {
   typedTextSchema,
   PANE_MESSAGE_PATH,
   AGENT_REPLY_PATH,
+  createWithdrawHandler,
+  WITHDRAW_PATH,
 } from './services/agentMessages.js';
 import { createDeliveryProbe, createRowLister } from './services/deliveryProbe.js';
 import {
@@ -2565,6 +2567,23 @@ const agentCaller = (req) => {
     paneId: pane && /^[\w.:-]{1,200}$/.test(pane) ? pane : null,
   };
 };
+/**
+ * DELETE /api/agents/delivery-queue/:id - takes a held message back (agentMessages.js). The caller
+ * is derived here, never read from the request: the app itself (`isUiRequest`), or the agent whose
+ * pane the request names (X-Orkumo-Pane, what `orkumo queue withdraw` sends).
+ */
+app.delete(
+  WITHDRAW_PATH,
+  agentLimiter,
+  sameSiteOnly,
+  validateParams(z.string().min(1).max(200)),
+  createWithdrawHandler({
+    queue: deliveryQueue,
+    caller: (req) => agentCaller(req),
+    sessions: () => orchestratorSessions().catch(() => []),
+  })
+);
+
 /**
  * The start gate (services/startGate.js) for a start request. Only the Orkumo app itself (renderer secret) is exempt:
  * an Origin header proves nothing to a guard whose counterpart is an agent with a shell.

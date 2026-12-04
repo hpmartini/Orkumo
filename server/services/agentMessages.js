@@ -197,3 +197,44 @@ export function createReplyHandler({
     }
   };
 }
+
+/** The route that takes a held message back */
+export const WITHDRAW_PATH = '/api/agents/delivery-queue/:id';
+
+/**
+ * Who a withdraw request comes from, derived from the request and never read from its body: the
+ * app itself (`'ui'`), or the ids of the agent session that runs in the pane the request names
+ * (X-Orkumo-Pane). A caller that is neither gets `[]` and may withdraw nothing.
+ *
+ * @param {{ ui: boolean, paneId: string|null }} caller
+ * @param {Array<{ id: string, sessionId?: string|null, paneId?: string|null }>} sessions
+ * @returns {'ui'|string[]}
+ */
+export function withdrawerOf(caller, sessions) {
+  if (caller.ui) return 'ui';
+  if (!caller.paneId) return [];
+  const row = sessions.find((s) => s.paneId === caller.paneId);
+  return row ? [row.id, row.sessionId].filter((id) => typeof id === 'string' && id) : [];
+}
+
+/**
+ * The handler of the withdraw route: 200 withdrawn, 404 unknown id, 409 already delivered or in
+ * flight, 403 a message of someone else.
+ *
+ * @param {object} deps
+ * @param {object} deps.queue the delivery queue
+ * @param {(req: object) => { ui: boolean, paneId: string|null }} deps.caller the proven caller
+ * @param {() => Promise<object[]>} deps.sessions the agent rows (panes and their sessions)
+ * @returns {(req: object, res: object) => Promise<void>}
+ */
+export function createWithdrawHandler({ queue, caller, sessions }) {
+  return async (req, res) => {
+    const who = caller(req);
+    const by = withdrawerOf(who, who.ui ? [] : await sessions());
+    const result = await queue.withdraw(req.params.id, { by });
+    const code = result.ok ? 200 : { 'not-found': 404, forbidden: 403 }[result.state] || 409;
+    res
+      .status(code)
+      .json(result.ok ? result : { ...result, error: `Not withdrawn: ${result.state}` });
+  };
+}

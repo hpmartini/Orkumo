@@ -1082,6 +1082,71 @@ describe('delivery queue (orkumo send / orkumo queue)', () => {
     expect(out).toContain('delivered  2026-11-13T11:00:05.000Z  job1 (fix login)  done');
   });
 
+  it('queue withdraw: sends a DELETE for the id, prints Withdrawn', async () => {
+    const { code, out, calls } = await cli(['queue', 'withdraw', 'm-7'], {
+      'DELETE /agents/delivery-queue/m-7': () => [200, { ok: true, state: 'withdrawn' }],
+    });
+    expect(code).toBe(0);
+    expect(out).toBe('Withdrawn m-7');
+    const call = calls.find((c) => c.method === 'DELETE');
+    expect(call.route).toBe('/agents/delivery-queue/m-7');
+    expect(call.body).toBeUndefined();
+  });
+
+  it('queue withdraw: names the reason and exits 1 for 404, 409 and 403', async () => {
+    for (const [status, text] of [
+      [404, /unknown message id/],
+      [409, /already delivered or in flight/],
+      [403, /not your message/],
+    ]) {
+      const { code, err } = await cli(['queue', 'withdraw', 'm-7'], {
+        'DELETE /agents/delivery-queue/m-7': () => [status, { ok: false, error: 'no' }],
+      });
+      expect(code).toBe(1);
+      expect(err).toMatch(text);
+    }
+  });
+
+  it('queue withdraw: needs exactly one id', async () => {
+    const { code, err } = await cli(['queue', 'withdraw']);
+    expect(code).toBe(2);
+    expect(err).toMatch(/one message id/);
+  });
+
+  it('send --wait: a withdrawn message ends the wait with exit 1', async () => {
+    const { code, err } = await cli(
+      ['send', '--wait', 'job1', 'later'],
+      {
+        'POST /agents/job1/reply': () => [200, queued()],
+        'GET /agents/delivery-queue/m-1': () => [200, { state: 'withdrawn', by: 'ui' }],
+      },
+      { deps: { waitInterval: 1, clock: () => 0 } }
+    );
+    expect(code).toBe(1);
+    expect(err).toMatch(/Withdrawn for .*m-1/);
+  });
+
+  it('queue: lists a withdrawn message in the history as withdrawn', async () => {
+    const { out } = await cli(['queue'], {
+      'GET /agents/delivery-queue': () => [
+        200,
+        {
+          targets: [],
+          history: [
+            {
+              id: 'm-1',
+              key: 'job:job1',
+              text: 'taken back',
+              createdAt: '2026-12-03T10:00:00Z',
+              withdrawnAt: '2026-12-03T10:01:00Z',
+            },
+          ],
+        },
+      ],
+    });
+    expect(out).toMatch(/withdrawn {2}2026-12-03T10:01:00Z/);
+  });
+
   it('queue: an empty queue says so', async () => {
     const { code, out } = await cli(['queue'], {
       'GET /agents/delivery-queue': () => [200, { targets: [], history: [] }],

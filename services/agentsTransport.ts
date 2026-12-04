@@ -93,6 +93,7 @@ export const orkumoTransport: AgentsTransport = {
     replyToAgent: api.replyToAgent,
     sendToPane: api.sendToPane,
     stopPane: api.stopPane,
+    withdrawHeld: api.withdrawHeld,
     startHandoffReset: api.startHandoffReset,
     fetchHandoffReset: api.fetchHandoffReset,
     cancelHandoffReset: api.cancelHandoffReset,

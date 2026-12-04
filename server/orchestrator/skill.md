@@ -39,12 +39,15 @@ orkumo send <id> <message…>
 orkumo send <id> -          # message from stdin (long or multi-line)
 orkumo send --answer <id> <message…>   # answer a dialog the agent waits in
 orkumo send --wait <id> <message…>     # wait until the message was delivered
+orkumo queue withdraw <msg-id>         # take back a message of yours that is still held
 ```
 
 Orkumo hands a message to one agent at a time: while the agent runs a turn, the message waits
 ("Queued for … at position N") and is delivered when that turn ended, one message per turn.
 `--answer` goes into the dialog the agent waits in; `--wait` waits for the delivery (exit 0
-delivered, 1 dropped, 2 timed out). Background Claude Code jobs get the message as a reply;
+delivered, 1 dropped or withdrawn, 2 timed out). A held message you sent (the id is in the
+"Queued" line) is taken back with `orkumo queue withdraw <msg-id>`, e.g. when a later message
+revokes it; once it is delivered it is too late. Background Claude Code jobs get the message as a reply;
 agents running in an Orkumo pane get it typed into their terminal. Agents running outside Orkumo
 cannot be reached: start a new one instead.
 

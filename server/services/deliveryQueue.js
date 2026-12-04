@@ -164,7 +164,9 @@ export function createDeliveryQueue({
   const lastSeen = (key) => {
     const list = histories.get(key);
     const last = list?.[list.length - 1];
-    const at = last ? Date.parse(last.deliveredAt ?? last.droppedAt ?? '') : NaN;
+    const at = last
+      ? Date.parse(last.deliveredAt ?? last.withdrawnAt ?? last.droppedAt ?? '')
+      : NaN;
     return Number.isFinite(at) ? at : 0;
   };
 
@@ -226,6 +228,8 @@ export function createDeliveryQueue({
             createdAt: r.createdAt,
             deliveredAt: r.deliveredAt,
             droppedAt: r.droppedAt,
+            withdrawnAt: r.withdrawnAt,
+            by: r.by,
             reason: r.reason,
           })),
         ])
@@ -319,9 +323,11 @@ export function createDeliveryQueue({
           source: item.source ?? 'ui',
           from: item.from ?? null,
           createdAt: item.createdAt ?? iso(now()),
-          state: item.deliveredAt ? 'delivered' : 'dropped',
+          state: item.deliveredAt ? 'delivered' : item.withdrawnAt ? 'withdrawn' : 'dropped',
           deliveredAt: item.deliveredAt,
           droppedAt: item.droppedAt,
+          withdrawnAt: item.withdrawnAt,
+          by: item.by,
           reason: item.reason,
         };
         records.set(record.id, record);
@@ -715,6 +721,8 @@ export function createDeliveryQueue({
       createdAt: record.createdAt,
       deliveredAt: record.deliveredAt,
       droppedAt: record.droppedAt,
+      withdrawnAt: record.withdrawnAt,
+      by: record.by,
       reason: record.reason,
     }));
   };
@@ -740,7 +748,48 @@ export function createDeliveryQueue({
     if (record.state === 'delivered') {
       return { state: 'delivered', deliveredAt: record.deliveredAt };
     }
+    if (record.state === 'withdrawn') {
+      return { state: 'withdrawn', withdrawnAt: record.withdrawnAt, by: record.by };
+    }
     return { state: 'dropped', droppedAt: record.droppedAt, reason: record.reason };
+  };
+
+  /**
+   * Takes a message back while it is still held: its sender (`by` equals `from`) or the owner in
+   * the UI (`by === 'ui'`) may. It runs in the chain of the target like submit and the pump, so
+   * no pump round types it meanwhile. The record moves to the history as `withdrawn`; the
+   * messages behind it move up. An empty target stays: the stale pruning removes it later.
+   *
+   * @param {string} id the id the queue gave the message
+   * @param {{ by?: string|string[] }} [who] the verified caller: `'ui'`, or the ids the sender's
+   *   session is known by (the caller of the route derives them, nothing here trusts a client)
+   * @returns {Promise<{ ok: boolean, state: 'withdrawn'|'not-found'|'already-delivered'|'in-flight'|'forbidden' }>}
+   */
+  const withdraw = async (id, { by } = {}) => {
+    const first = records.get(id);
+    if (!first) return { ok: false, state: 'not-found' };
+    const names = Array.isArray(by) ? by : [by];
+    if (!names.includes('ui') && !(first.from && names.includes(first.from))) {
+      return { ok: false, state: 'forbidden' };
+    }
+    return withLock(first.key, async () => {
+      const record = records.get(id);
+      if (!record) return { ok: false, state: 'not-found' };
+      const entry = targets.get(record.key);
+      const index = entry ? entry.held.findIndex((r) => r.id === id) : -1;
+      if (record.state !== 'held' || index < 0) {
+        if (entry?.inFlight?.id === id) return { ok: false, state: 'in-flight' };
+        return { ok: false, state: 'already-delivered' };
+      }
+      entry.held.splice(index, 1);
+      record.state = 'withdrawn';
+      record.withdrawnAt = iso(now());
+      record.by = names.includes('ui') ? 'ui' : first.from;
+      pushHistory(record);
+      onChange();
+      persist();
+      return { ok: true, state: 'withdrawn' };
+    });
   };
 
   /** Resumes the pumping of the persisted queues after a server restore. */
@@ -757,5 +806,5 @@ export function createDeliveryQueue({
 
   load();
 
-  return { submit, held, heldFor, history: historyAll, status, start, stop };
+  return { submit, withdraw, held, heldFor, history: historyAll, status, start, stop };
 }

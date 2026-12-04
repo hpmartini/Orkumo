@@ -34,6 +34,7 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
                                           delivery (--timeout <s>, default 600); the flags
                                           come before the message
   orkumo queue [id] [--json]              held messages of the agents and their delivery history
+  orkumo queue withdraw <msg-id>          take back a message of yours that is still held
   orkumo start --project <path|name> [--harness claude|omp] [--name n] [--thread <id>] [--orchestrator] <prompt…|->
                                           start a new agent in a project; --orchestrator: with
                                           Remote Control (Claude app), workers run without;
@@ -311,7 +312,7 @@ async function waitForDelivery(api, id, { timeoutMs, intervalMs, clock }) {
   const started = clock();
   for (;;) {
     const status = await api('GET', `/agents/delivery-queue/${enc(id)}`);
-    if (['delivered', 'dropped', 'unknown'].includes(status?.state)) return status;
+    if (['delivered', 'dropped', 'withdrawn', 'unknown'].includes(status?.state)) return status;
     if (clock() - started >= timeoutMs) return status;
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
@@ -327,7 +328,7 @@ const QUEUE_HISTORY_LINES = 6;
 
 /** When a history record happened (ms since the epoch): its delivery or drop */
 const recordTime = (record) =>
-  Date.parse(record.deliveredAt || record.droppedAt || record.createdAt) || 0;
+  Date.parse(record.deliveredAt || record.withdrawnAt || record.droppedAt || record.createdAt) || 0;
 
 /** `lines` cut to `max` lines, the last one naming how many are left out */
 const cutLines = (lines, max) =>
@@ -369,8 +370,13 @@ function formatQueue(data, { agents = [], now = Date.now() } = {}) {
         '',
         'History:',
         ...history.map((record) => {
-          const state = record.deliveredAt ? 'delivered' : 'dropped';
-          const at = record.deliveredAt || record.droppedAt || record.createdAt || '?';
+          const state = record.deliveredAt
+            ? 'delivered'
+            : record.withdrawnAt
+              ? 'withdrawn'
+              : 'dropped';
+          const at =
+            record.deliveredAt || record.withdrawnAt || record.droppedAt || record.createdAt || '?';
           return `  ${state}  ${at}  ${label(record.key)}  ${record.reason || messagePreview(record.text)}`;
         }),
       ]
@@ -838,7 +844,7 @@ export async function run(argv, deps = {}) {
             out(JSON.stringify({ ...result, ...status }, null, 2));
             return status?.state === 'delivered'
               ? 0
-              : status?.state === 'dropped' || status?.state === 'unknown'
+              : ['dropped', 'withdrawn', 'unknown'].includes(status?.state)
                 ? 1
                 : 2;
           }
@@ -851,6 +857,9 @@ export async function run(argv, deps = {}) {
               `Dropped for ${label}${id}: ${status.reason || 'the queue dropped it'}.`,
               1
             );
+          }
+          if (status?.state === 'withdrawn') {
+            throw new CliError(`Withdrawn for ${label}${id}: the message was taken back.`, 1);
           }
           if (status?.state === 'unknown') {
             throw new CliError(
@@ -884,6 +893,23 @@ export async function run(argv, deps = {}) {
         return 0;
       }
       case 'queue': {
+        if (args[0] === 'withdraw') {
+          if (args.length !== 2) throw usage('queue withdraw takes one message id.');
+          try {
+            const result = await api('DELETE', `/agents/delivery-queue/${enc(args[1])}`);
+            if (flags.json) return json(result);
+            out(`Withdrawn ${args[1]}`);
+            return 0;
+          } catch (error) {
+            const reasons = {
+              404: 'unknown message id (no longer tracked)',
+              403: 'not your message (only its sender may withdraw it)',
+              409: 'already delivered or in flight, too late to withdraw',
+            };
+            if (!reasons[error.status]) throw error;
+            throw new CliError(`Not withdrawn ${args[1]}: ${reasons[error.status]}.`, 1);
+          }
+        }
         if (args.length > 1) throw usage('queue takes one agent id.');
         let target = null;
         let agents = [];

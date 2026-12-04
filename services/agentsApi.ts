@@ -222,6 +222,29 @@ export function sendToPane(paneId: string, text: string): Promise<{ delivered: b
   );
 }
 
+/**
+ * Takes a message back that the delivery queue still holds. A refusal (404, 409, 403) answers
+ * `{ ok: false, state }` with its reason; any other failure rejects. The server derives the caller
+ * (the app) from the request itself.
+ */
+export async function withdrawHeld(id: string): Promise<{ ok: boolean; state: string }> {
+  try {
+    return await request<{ ok: boolean; state: string }>(
+      `/agents/delivery-queue/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    );
+  } catch (error) {
+    const { status, payload } = error as { status?: number; payload?: { state?: unknown } };
+    if (
+      (status === 404 || status === 409 || status === 403) &&
+      typeof payload?.state === 'string'
+    ) {
+      return { ok: false, state: payload.state };
+    }
+    throw error;
+  }
+}
+
 const handoffResetPath = (paneId: string) =>
   `/agents/panes/${encodeURIComponent(paneId)}/handoff-reset`;
 
