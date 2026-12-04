@@ -437,9 +437,62 @@ async function readOpenAskQuestion(file, size) {
 }
 
 /**
+ * omp's advisor transcripts (`__advisor.jsonl`, `__advisor.<name>.jsonl`; omp:
+ * advisor/transcript-names.ts) live in the artifact folder too. A review in progress is work:
+ * with `advisor.syncBacklog` on, the primary waits for it after writing its `stop`. But omp ends a
+ * review right after an assistant turn whose only tool calls are `advise`, once the last of them
+ * succeeded (session/session-advisors.ts `afterToolCall`): no closing assistant message follows,
+ * so the transcript ends in those tool results, written just after the parent's turn ended, and
+ * read as an open turn for good.
+ */
+const isAdvisorTranscript = (name) =>
+  name === '__advisor.jsonl' || (name.startsWith('__advisor.') && name.endsWith('.jsonl'));
+
+/** Whether an advisor transcript ends in a review omp ended after its advice (see above) */
+async function adviceEndedReview(file, size) {
+  let ended = false;
+  const results = new Map(); // toolCallId -> isError, of the tool results after the last turn
+  const handle = await fsp.open(file, 'r');
+  try {
+    await scanLinesBackward(
+      handle,
+      size,
+      { chunk: TURN_SCAN_CHUNK, max: TURN_SCAN_MAX },
+      (line) => {
+        let record;
+        try {
+          record = JSON.parse(line);
+        } catch {
+          return true;
+        }
+        if (record?.type !== 'message') return true;
+        const { role, content, toolCallId, isError } = record.message ?? {};
+        if (role === 'toolResult') {
+          results.set(toolCallId, !!isError);
+          return true;
+        }
+        if (role === 'assistant' && Array.isArray(content)) {
+          const calls = content.filter((block) => block?.type === 'toolCall');
+          const last = calls.at(-1);
+          ended =
+            calls.length > 0 &&
+            calls.every((call) => call.name === 'advise') &&
+            results.get(last.id) === false;
+        }
+        return false;
+      }
+    );
+  } finally {
+    await handle.close();
+  }
+  return ended;
+}
+
+/**
  * Whether a subagent of a session works: its transcript in the session's artifact folder ends in
  * an open turn and was written after the parent's last write (a subagent killed mid-turn leaves an
- * open tail behind, but the parent writes its outcome afterwards).
+ * open tail behind, but the parent writes its outcome afterwards). An advisor review that omp
+ * ended after its advice is done.
  */
 async function subagentWorking(file, parentMtimeMs) {
   const folder = file.slice(0, -'.jsonl'.length);
@@ -449,9 +502,13 @@ async function subagentWorking(file, parentMtimeMs) {
     const sub = path.join(folder, name);
     const stat = await fsp.stat(sub).catch(() => null);
     if (!stat?.isFile() || stat.mtimeMs <= parentMtimeMs) continue;
-    if ((await readTurnState(sub, stat.size, stat.mtimeMs).catch(() => null)) === 'working') {
-      return true;
+    if ((await readTurnState(sub, stat.size, stat.mtimeMs).catch(() => null)) !== 'working') {
+      continue;
     }
+    if (isAdvisorTranscript(name) && (await adviceEndedReview(sub, stat.size).catch(() => false))) {
+      continue;
+    }
+    return true;
   }
   return false;
 }
