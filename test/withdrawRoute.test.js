@@ -78,18 +78,22 @@ describe('DELETE /api/agents/delivery-queue/:id', () => {
     return { status: res.status, json: await res.json() };
   };
   /** Two held messages of agent A (by its session id) behind a busy target */
+  const tokens = {};
   const hold = async () => {
     const a1 = await queue.submit(PANE, 'one', { from: 'sess-A' });
     const a2 = await queue.submit(PANE, 'two', { from: 'omp-A' });
+    tokens[a1.id] = a1.withdrawToken;
+    tokens[a2.id] = a2.withdrawToken;
     return [a1.id, a2.id];
   };
+  const as = (id) => ({ 'x-orkumo-pane': 'pa', 'x-orkumo-withdraw-token': tokens[id] });
 
-  it('the sender withdraws its own message (200), by either of its ids', async () => {
+  it('the sender withdraws its own message with its token (200), by either of its ids', async () => {
     const [one, two] = await hold();
-    const res = await del(one, { headers: { 'x-orkumo-pane': 'pa' } });
+    const res = await del(one, { headers: as(one) });
     expect(res.status).toBe(200);
     expect(res.json).toEqual({ ok: true, state: 'withdrawn' });
-    expect((await del(two, { headers: { 'x-orkumo-pane': 'pa' } })).status).toBe(200);
+    expect((await del(two, { headers: as(two) })).status).toBe(200);
     expect(queue.held()).toEqual([]);
   });
 
@@ -102,6 +106,7 @@ describe('DELETE /api/agents/delivery-queue/:id', () => {
   it('agent B cannot withdraw the message of A: own identity, A as `by`, ui as `by`, no identity', async () => {
     const [one, two] = await hold();
     const attempts = [
+      { headers: { 'x-orkumo-pane': 'pb', 'x-orkumo-withdraw-token': tokens[one] } },
       { headers: { 'x-orkumo-pane': 'pb' } },
       { headers: { 'x-orkumo-pane': 'pb' }, body: { by: 'omp-A' } },
       { headers: { 'x-orkumo-pane': 'pb' }, body: { by: 'Alpha' } },

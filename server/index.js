@@ -51,6 +51,7 @@ import {
   PANE_MESSAGE_PATH,
   AGENT_REPLY_PATH,
   createWithdrawHandler,
+  withdrawCaller,
   WITHDRAW_PATH,
 } from './services/agentMessages.js';
 import { createDeliveryProbe, createRowLister } from './services/deliveryProbe.js';
@@ -2568,9 +2569,10 @@ const agentCaller = (req) => {
   };
 };
 /**
- * DELETE /api/agents/delivery-queue/:id - takes a held message back (agentMessages.js). The caller
- * is derived here, never read from the request: the app itself (`isUiRequest`), or the agent whose
- * pane the request names (X-Orkumo-Pane, what `orkumo queue withdraw` sends).
+ * DELETE /api/agents/delivery-queue/:id - takes a held message back (agentMessages.js). The owner
+ * is the Orkumo app itself (renderer secret, like the start gate); an agent needs the withdraw
+ * token its own `orkumo send` got back, from the pane it names (X-Orkumo-Pane). A loopback Origin
+ * or a pane header alone proves nothing.
  */
 app.delete(
   WITHDRAW_PATH,
@@ -2579,7 +2581,7 @@ app.delete(
   validateParams(z.string().min(1).max(200)),
   createWithdrawHandler({
     queue: deliveryQueue,
-    caller: (req) => agentCaller(req),
+    caller: withdrawCaller,
     sessions: () => orchestratorSessions().catch(() => []),
   })
 );

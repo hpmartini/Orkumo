@@ -7,6 +7,7 @@
  * whole server.
  */
 import { z } from 'zod';
+import { hasRendererSecret } from './remoteAccess.js';
 
 /**
  * Who sent a message and where it came from: the delivery queue keeps both with the message.
@@ -201,6 +202,26 @@ export function createReplyHandler({
 /** The route that takes a held message back */
 export const WITHDRAW_PATH = '/api/agents/delivery-queue/:id';
 
+/** The header that carries the per-message withdraw token (`orkumo queue withdraw`) */
+export const WITHDRAW_TOKEN_HEADER = 'x-orkumo-withdraw-token';
+
+/**
+ * The caller of a withdraw request. The owner is only the Orkumo app itself (the renderer secret,
+ * the bar of the start gate): an Origin header, loopback or not, is forged by any local process
+ * and proves nothing. Every other caller is an agent, named by X-Orkumo-Pane, and must also
+ * present the withdraw token of the message.
+ *
+ * @param {object} req
+ * @returns {{ ui: boolean, paneId: string|null }}
+ */
+export function withdrawCaller(req) {
+  const pane = req.get('x-orkumo-pane');
+  return {
+    ui: hasRendererSecret(req),
+    paneId: pane && /^[\w.:-]{1,200}$/.test(pane) ? pane : null,
+  };
+}
+
 /**
  * Who a withdraw request comes from, derived from the request and never read from its body: the
  * app itself (`'ui'`), or the ids of the agent session that runs in the pane the request names
@@ -219,7 +240,7 @@ export function withdrawerOf(caller, sessions) {
 
 /**
  * The handler of the withdraw route: 200 withdrawn, 404 unknown id, 409 already delivered or in
- * flight, 403 a message of someone else.
+ * flight, 403 a message of someone else (or no valid token).
  *
  * @param {object} deps
  * @param {object} deps.queue the delivery queue
@@ -231,7 +252,8 @@ export function createWithdrawHandler({ queue, caller, sessions }) {
   return async (req, res) => {
     const who = caller(req);
     const by = withdrawerOf(who, who.ui ? [] : await sessions());
-    const result = await queue.withdraw(req.params.id, { by });
+    const token = req.get(WITHDRAW_TOKEN_HEADER);
+    const result = await queue.withdraw(req.params.id, { by, token });
     const code = result.ok ? 200 : { 'not-found': 404, forbidden: 403 }[result.state] || 409;
     res
       .status(code)

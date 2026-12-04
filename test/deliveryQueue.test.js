@@ -1202,7 +1202,10 @@ describe('deliveryQueue - withdraw', () => {
     const { queue, a, b, c, onChange } = await holdThree();
     onChange.mockClear();
 
-    expect(await queue.withdraw(a.id, { by: 'alice' })).toEqual({ ok: true, state: 'withdrawn' });
+    expect(await queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken })).toEqual({
+      ok: true,
+      state: 'withdrawn',
+    });
 
     expect(queue.heldFor(PANE_KEY).map((e) => [e.text, e.position])).toEqual([
       ['b', 1],
@@ -1222,7 +1225,9 @@ describe('deliveryQueue - withdraw', () => {
   it('lets the UI withdraw any held message, and a sender id given as a list', async () => {
     const { queue, a, b } = await holdThree();
     expect(await queue.withdraw(a.id, { by: 'ui' })).toMatchObject({ ok: true });
-    expect(await queue.withdraw(b.id, { by: ['bob-session', 'bob'] })).toMatchObject({ ok: true });
+    expect(
+      await queue.withdraw(b.id, { by: ['bob-session', 'bob'], token: b.withdrawToken })
+    ).toMatchObject({ ok: true });
     expect(queue.history(PANE_KEY).map((h) => h.by)).toEqual(['ui', 'bob']);
   });
 
@@ -1231,6 +1236,16 @@ describe('deliveryQueue - withdraw', () => {
     const anon = await queue.submit(PANE, 'anon', { source: 'cli' });
 
     expect(await queue.withdraw(a.id, { by: 'bob' })).toEqual({ ok: false, state: 'forbidden' });
+    // the sender's name without the message's token, or with another one: no capability
+    expect(await queue.withdraw(a.id, { by: 'alice' })).toEqual({ ok: false, state: 'forbidden' });
+    expect(await queue.withdraw(a.id, { by: 'alice', token: 'x' })).toEqual({
+      ok: false,
+      state: 'forbidden',
+    });
+    expect(await queue.withdraw(a.id, { by: 'alice', token: b.withdrawToken })).toEqual({
+      ok: false,
+      state: 'forbidden',
+    });
     expect(await queue.withdraw(a.id, {})).toEqual({ ok: false, state: 'forbidden' });
     expect(await queue.withdraw(a.id, { by: [] })).toEqual({ ok: false, state: 'forbidden' });
     expect(await queue.withdraw(anon.id, { by: null })).toEqual({ ok: false, state: 'forbidden' });
@@ -1247,8 +1262,9 @@ describe('deliveryQueue - withdraw', () => {
     const { queue, state, delivered } = setup();
     const first = await queue.submit(PANE, 'first', { from: 'alice' });
     expect(first.delivered).toBe(true);
-    // the turn of `first` is running: it is the flight of the target
-    expect(await queue.withdraw(first.id, { by: 'alice' })).toEqual({
+    // the turn of `first` is running: it is the flight of the target (delivered at once, it
+    // never had a token: the sender gets no say, the owner's answer is the state)
+    expect(await queue.withdraw(first.id, { by: 'ui' })).toEqual({
       ok: false,
       state: 'in-flight',
     });
@@ -1260,7 +1276,7 @@ describe('deliveryQueue - withdraw', () => {
     await tick(3000);
     await tick(3000);
     expect(delivered.map((d) => d.text)).toEqual(['first', 'second']);
-    expect(await queue.withdraw(first.id, { by: 'alice' })).toEqual({
+    expect(await queue.withdraw(first.id, { by: 'ui' })).toEqual({
       ok: false,
       state: 'already-delivered',
     });
@@ -1269,13 +1285,13 @@ describe('deliveryQueue - withdraw', () => {
 
   it('refuses a withdrawn message a second time', async () => {
     const { queue, a } = await holdThree();
-    await queue.withdraw(a.id, { by: 'alice' });
-    expect((await queue.withdraw(a.id, { by: 'alice' })).ok).toBe(false);
+    await queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken });
+    expect((await queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken })).ok).toBe(false);
   });
 
   it('the next delivery skips the withdrawn message', async () => {
     const { queue, state, delivered, a, b } = await holdThree();
-    await queue.withdraw(a.id, { by: 'alice' });
+    await queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken });
     state.busy = false;
     await tick(3000);
     expect(delivered.map((d) => d.text)).toEqual(['b']);
@@ -1285,7 +1301,10 @@ describe('deliveryQueue - withdraw', () => {
   it('a pump round and a withdraw never both take the message (same chain)', async () => {
     const { queue, state, delivered, a } = await holdThree();
     state.busy = false;
-    const [result] = await Promise.all([queue.withdraw(a.id, { by: 'alice' }), tick(3000)]);
+    const [result] = await Promise.all([
+      queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken }),
+      tick(3000),
+    ]);
     const wasDelivered = delivered.some((d) => d.text === 'a');
     expect(result.ok).toBe(!wasDelivered);
     if (!result.ok) expect(['in-flight', 'already-delivered']).toContain(result.state);
@@ -1312,7 +1331,7 @@ describe('deliveryQueue - withdraw', () => {
     const ctx = setup({ state: fakeState({ busy: true }) });
     const { queue } = ctx;
     const a = await queue.submit(PANE, 'only', { from: 'alice' });
-    await queue.withdraw(a.id, { by: 'alice' });
+    await queue.withdraw(a.id, { by: 'alice', token: a.withdrawToken });
     expect(queue.held()).toEqual([]);
     expect(queue.history(PANE_KEY)).toHaveLength(1);
     expect(queue.status(a.id).state).toBe('withdrawn');
