@@ -70,6 +70,12 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
                                           child process on them): a dry run lists them, --close
                                           closes them
   orkumo report <file|->                  send your status report (JSON, schema: report.schema.json)
+  orkumo blockade [<key> <text…|->]       report a blockade once: Orkumo sends it to the owner's
+                                          recipients unless the key is open already (keys:
+                                          start-gate, unreachable:<pane:id|job:id|agent:id>,
+                                          queue:<target>:<msg>, approval|decision:<orch>:<entry>);
+                                          one line, ≤ 300 chars: cause, since when, options;
+                                          without arguments: the known incidents
 
   "-" reads the message or prompt from stdin.
   ORKUMO_API_URL / ORKUMO_TOKEN override the API address and token; the token is only sent to
@@ -94,12 +100,13 @@ const COMMANDS = {
   projects: { json: true },
   pty: { close: true, json: true },
   report: {},
+  blockade: { json: true },
   thread: { json: true, agent: false, status: false },
   guard: {},
   help: {},
 };
 /** Positional arguments before free text starts: the rest is the message / prompt, verbatim */
-const TEXT_AFTER = { send: 1, start: 0, thread: 1 };
+const TEXT_AFTER = { send: 1, start: 0, thread: 1, blockade: 1 };
 /** `thread`: free text after `open` and after `rename <id>`; other subcommands take flags */
 const THREAD_TEXT_AFTER = { open: 1, rename: 2 };
 const textAfter = (command, args) =>
@@ -855,6 +862,16 @@ export async function run(argv, deps = {}) {
         const text = await textArg(args.slice(1), readStdin, 'message');
         const route = sendRoute(agent);
         if (!route) {
+          // the target cannot be reached: a blockade Orkumo reports once (an older server lacks
+          // the route, that must not hide the error below)
+          const since = `${new Date(deps.clock?.() ?? Date.now()).toISOString().slice(0, 16)}Z`;
+          const sender = (senderId(deps.env ?? process.env) || 'unknown sender').slice(0, 40);
+          // Orkumo puts `Orkumo blockade [<key>]: ` (up to 101 characters) in front: the agent id
+          // is in the key, the text stays within the 300 with it
+          await api('POST', '/blockades', {
+            key: `unreachable:agent:${agent.id}`.slice(0, 300),
+            text: `message from ${sender} not delivered: agent runs outside Orkumo. Since ${since}. Options: start a new agent (orkumo start); message it where it runs.`,
+          }).catch(() => {});
           throw new CliError(
             `${agent.id} runs outside Orkumo (no pane, no background job) and cannot be reached. Start a new agent with "orkumo start".`
           );
@@ -1079,6 +1096,41 @@ export async function run(argv, deps = {}) {
         if (result.error) {
           err(`Not checked: ${result.error}`);
           return 1;
+        }
+        return 0;
+      }
+      case 'blockade': {
+        if (args.length === 0) {
+          const data = await api('GET', '/blockades');
+          if (flags.json) return json(data);
+          if (!data.config.targets.length)
+            out('Blockade reports are off: no recipients in agentView.blockadeReports.');
+          if (!data.incidents.length) out('No blockades.');
+          for (const incident of data.incidents) {
+            const state = incident.resolvedAt ? 'resolved' : 'open';
+            const sent = incident.sentTo.length ? `sent to ${incident.sentTo.join(', ')}` : '';
+            const pending = incident.pending.length ? `pending ${incident.pending.join(', ')}` : '';
+            out(`${state}  ${incident.key}  ${[sent, pending].filter(Boolean).join(', ')}`);
+            out(`  ${incident.text}`);
+          }
+          return 0;
+        }
+        const key = args[0];
+        const text = await textArg(args.slice(1), readStdin, 'blockade text');
+        const result = await api('POST', '/blockades', { key, text });
+        if (flags.json) return json(result);
+        if (result.off) {
+          out(
+            'Blockade reports are off (no recipients in agentView.blockadeReports): report it with "orkumo send".'
+          );
+        } else if (result.duplicate) {
+          out(`Blockade ${key} already reported (open); nothing sent again.`);
+        } else {
+          const sent = result.sent.length ? `sent to ${result.sent.join(', ')}` : 'not sent yet';
+          const pending = result.pending.length
+            ? `; Orkumo sends it to ${result.pending.join(', ')} once reachable`
+            : '';
+          out(`Blockade ${key} recorded, ${sent}${pending}.`);
         }
         return 0;
       }

@@ -72,6 +72,16 @@ export const agentViewSettingsSchema = z
     ownerName: z.string().trim().regex(OWNER_NAME_PATTERN).optional(),
     // Command (argv) every agent-requested Claude start must pass, exit 0 = start (services/startGate.js); null = none
     startGate: z.array(z.string().min(1).max(500)).min(1).max(20).nullable().optional(),
+    // Who gets Orkumo's blockade reports (agent ids or unique prefixes, `orkumo send` style) and
+    // their thresholds (services/blockadeReports.js); no targets = off
+    blockadeReports: z
+      .object({
+        targets: z.array(z.string().regex(/^[\w.:-]{1,200}$/)).max(10),
+        queueMinutes: z.number().int().min(1).max(1440).optional(),
+        approvalHours: z.number().int().min(1).max(720).optional(),
+      })
+      .strict()
+      .optional(),
     dispatch: z
       .object({
         harness: z.enum(['claude', 'omp', 'opencode', 'codex', 'pi']).optional(),
