@@ -1699,11 +1699,9 @@ app.get('/api/agents/mailbox', (req, res) => {
  * `?read=1` marks an info message read.
  */
 app.get('/api/agents/mailbox/:id', validateParams(z.string().min(1).max(200)), (req, res) => {
+  if (req.query.read === '1') agentMailbox.markRead(req.params.id);
   const kept = agentMailbox.get(req.params.id);
-  if (kept) {
-    if (req.query.read === '1') agentMailbox.markRead(req.params.id);
-    return res.json({ kind: 'info', ...kept });
-  }
+  if (kept) return res.json({ kind: 'info', ...kept });
   const queued = deliveryQueue.message(req.params.id);
   if (queued) return res.json({ kind: 'queue', ...queued });
   res.status(404).json({ error: 'Unknown message id' });
