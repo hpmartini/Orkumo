@@ -27,7 +27,6 @@
  * `start()` resumes the pumping of the persisted queues after a server restore, `stop()` stops it
  * again; the queues stay on disk either way.
  */
-import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
@@ -143,15 +142,6 @@ export function createDeliveryQueue({
   const newId = () =>
     `${now().toString(36)}-${(seq++).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-  const hashOf = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
-  /** True when `token` is the one whose hash `record` stores (constant time) */
-  const tokenMatches = (record, token) => {
-    if (!record.withdrawHash || typeof token !== 'string' || !token) return false;
-    const a = Buffer.from(hashOf(token), 'hex');
-    const b = Buffer.from(record.withdrawHash, 'hex');
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
-  };
-
   const getTarget = (key, target) => {
     let entry = targets.get(key);
     if (!entry) {
@@ -261,7 +251,6 @@ export function createDeliveryQueue({
               source: r.source,
               from: r.from,
               createdAt: r.createdAt,
-              withdrawHash: r.withdrawHash,
               attempts: r.attempts,
             })),
             inFlight: entry.inFlight
@@ -353,7 +342,6 @@ export function createDeliveryQueue({
           from: held.from ?? null,
           createdAt: held.createdAt ?? iso(now()),
           state: 'held',
-          withdrawHash: typeof held.withdrawHash === 'string' ? held.withdrawHash : null,
           attempts: typeof held.attempts === 'number' ? held.attempts : undefined,
         };
         entry.held.push(record);
@@ -761,9 +749,6 @@ export function createDeliveryQueue({
     const key = targetKey(target);
     return withLock(key, async () => {
       const entry = getTarget(key, target);
-      // The capability to take this message back: 256 bits, only its hash is kept; the plain
-      // token goes to the submitter in this one response
-      const withdrawToken = crypto.randomBytes(32).toString('base64url');
       const record = {
         id: newId(),
         key,
@@ -772,7 +757,6 @@ export function createDeliveryQueue({
         from,
         createdAt: iso(now()),
         state: 'held',
-        withdrawHash: hashOf(withdrawToken),
       };
       records.set(record.id, record);
       const { ok, result } = await probeTarget(target);
@@ -805,7 +789,6 @@ export function createDeliveryQueue({
               queued: true,
               unconfirmed: true,
               position: entry.held.indexOf(record) + 1,
-              withdrawToken,
             };
           }
           if (isTargetNotConnected(err)) {
@@ -825,7 +808,6 @@ export function createDeliveryQueue({
               delivered: false,
               queued: true,
               position: entry.held.length,
-              withdrawToken,
             };
           }
           markDropped(record, err.message);
@@ -862,7 +844,6 @@ export function createDeliveryQueue({
         delivered: false,
         queued: true,
         position: entry.held.length,
-        withdrawToken,
       };
       if (entry.blocked) response.blocked = entry.blocked;
       return response;
@@ -963,26 +944,22 @@ export function createDeliveryQueue({
   };
 
   /**
-   * Takes a message back while it is still held: its sender (`by` equals `from`) holding the
-   * message's withdraw token (the one `submit` returned), or the owner in the UI (`by === 'ui'`). It runs in the chain of the target like submit and the pump, so
-   * no pump round types it meanwhile. The record moves to the history as `withdrawn`; the
-   * messages behind it move up. An empty target stays: the stale pruning removes it later.
+   * Takes a message back while it is still held. Only the owner in the UI (`by === 'ui'`) may: the
+   * sender cannot be told apart from another local agent yet (no secret an agent keeps proves who
+   * it is), so agent self-withdraw is off until the server can attest the caller. The caller is
+   * checked before anything about the id is revealed. It runs in the chain of the target like
+   * submit and the pump, so no pump round types it meanwhile. The record moves to the history as
+   * `withdrawn`; the messages behind it move up. An empty target stays: the stale pruning removes
+   * it later.
    *
    * @param {string} id the id the queue gave the message
-   * @param {{ by?: string|string[], token?: string }} [who] the verified caller: `'ui'`, or the ids
-   *   the sender's session is known by (the caller of the route derives them, nothing here trusts a
-   *   client) with the token the sender presents. A message without a stored token (stored before
-   *   tokens existed) can only be withdrawn by `'ui'`.
+   * @param {{ by?: string }} [who] `'ui'` for the owner; anything else is refused
    * @returns {Promise<{ ok: boolean, state: 'withdrawn'|'not-found'|'already-delivered'|'in-flight'|'forbidden' }>}
    */
-  const withdraw = async (id, { by, token } = {}) => {
+  const withdraw = async (id, { by } = {}) => {
+    if (by !== 'ui') return { ok: false, state: 'forbidden' };
     const first = records.get(id);
     if (!first) return { ok: false, state: 'not-found' };
-    const names = Array.isArray(by) ? by : [by];
-    const owner = names.includes('ui');
-    if (!owner && !(first.from && names.includes(first.from) && tokenMatches(first, token))) {
-      return { ok: false, state: 'forbidden' };
-    }
     return withLock(first.key, async () => {
       const record = records.get(id);
       if (!record) return { ok: false, state: 'not-found' };
@@ -995,7 +972,7 @@ export function createDeliveryQueue({
       entry.held.splice(index, 1);
       record.state = 'withdrawn';
       record.withdrawnAt = iso(now());
-      record.by = owner ? 'ui' : first.from;
+      record.by = 'ui';
       pushHistory(record);
       onChange();
       persist();

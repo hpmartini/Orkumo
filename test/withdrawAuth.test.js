@@ -1,7 +1,8 @@
 /**
- * The withdraw route behind the REAL guards (remoteAccess: renderer secret, loopback origin) over
- * a real delivery queue. An agent has a shell: a forged X-Orkumo-Pane or a loopback Origin proves
- * nothing. The owner is the renderer secret; an agent needs the per-message token of its own send.
+ * The withdraw route behind the REAL guard (remoteAccess: renderer secret) over a real delivery
+ * queue, and the route as wired in server/index.js. An agent has a shell: a forged X-Orkumo-Pane,
+ * a loopback Origin or a token file proves nothing, so only the renderer secret withdraws; agent
+ * self-withdraw stays off until the server can attest the caller (peer pid -> pty holder -> pane).
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
@@ -13,41 +14,31 @@ import { createDeliveryQueue } from '../server/services/deliveryQueue.js';
 import * as remoteAccess from '../server/services/remoteAccess.js';
 import {
   createWithdrawHandler,
-  withdrawCaller,
   WITHDRAW_PATH,
+  withdrawOwner,
 } from '../server/services/agentMessages.js';
 
 const SECRET = 'r'.repeat(40);
 const PANE = { via: 'pane', paneId: 'pa' };
-const ROWS = [
-  { id: 'omp-A', sessionId: 'sess-A', paneId: 'pa' },
-  { id: 'omp-B', sessionId: 'sess-B', paneId: 'pb' },
-];
 
-describe('DELETE /api/agents/delivery-queue/:id behind the real guards', () => {
+describe('DELETE /api/agents/delivery-queue/:id behind the real guard', () => {
   let dir;
   let queue;
   let server;
   let port;
 
-  const build = () =>
-    createDeliveryQueue({
+  beforeEach(async () => {
+    remoteAccess.setRendererSecret(SECRET);
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'withdraw-auth-'));
+    queue = createDeliveryQueue({
       file: path.join(dir, 'q.json'),
       probe: async () => ({ running: true, busy: true, dialog: false, turns: 0 }),
       deliver: async () => {},
       log: { warn() {} },
     });
-
-  beforeEach(async () => {
-    remoteAccess.setRendererSecret(SECRET);
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'withdraw-auth-'));
-    queue = build();
     queue.start();
     const app = express();
-    app.delete(
-      WITHDRAW_PATH,
-      createWithdrawHandler({ queue, caller: withdrawCaller, sessions: async () => ROWS })
-    );
+    app.delete(WITHDRAW_PATH, createWithdrawHandler({ queue, isOwner: withdrawOwner }));
     server = app.listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
     port = server.address().port;
@@ -91,15 +82,12 @@ describe('DELETE /api/agents/delivery-queue/:id behind the real guards', () => {
     expect(queue.status(two.id)).toMatchObject({ state: 'held', position: 2 });
   };
 
-  it('submit hands the submitter a random token of a held message, not an immediate delivery', async () => {
-    const { one, two } = await hold();
-    expect(one.withdrawToken).toMatch(/^[\w-]{22,}$/);
-    expect(two.withdrawToken).not.toBe(one.withdrawToken);
-    expect(JSON.stringify(queue.held())).not.toContain(one.withdrawToken);
-    expect(JSON.stringify(queue.status(one.id))).not.toContain(one.withdrawToken);
+  it('submit hands out no token', async () => {
+    const { one } = await hold();
+    expect(one).not.toHaveProperty('withdrawToken');
   });
 
-  it('the forged pane header of the sender, without a token: 403, the message stays', async () => {
+  it('the forged pane header of the sender: 403, the message stays', async () => {
     const { one, two } = await hold();
     const res = await del(one.id, { 'x-orkumo-pane': 'pa' });
     expect(res.status).toBe(403);
@@ -118,28 +106,15 @@ describe('DELETE /api/agents/delivery-queue/:id behind the real guards', () => {
     stillHeld(one, two);
   });
 
-  it('a wrong token, the token of another message, or the token without the sender pane: 403', async () => {
+  it('a token header, even a right-looking one, opens nothing', async () => {
     const { one, two } = await hold();
     for (const headers of [
       { 'x-orkumo-pane': 'pa', 'x-orkumo-withdraw-token': 'nope' },
-      { 'x-orkumo-pane': 'pa', 'x-orkumo-withdraw-token': two.withdrawToken },
-      { 'x-orkumo-pane': 'pb', 'x-orkumo-withdraw-token': one.withdrawToken },
-      { 'x-orkumo-withdraw-token': one.withdrawToken },
+      { 'x-orkumo-withdraw-token': one.id },
     ]) {
       expect((await del(one.id, headers)).status).toBe(403);
     }
     stillHeld(one, two);
-  });
-
-  it('the right token from the sender pane withdraws (200), history by sender', async () => {
-    const { one, two } = await hold();
-    const res = await del(one.id, {
-      'x-orkumo-pane': 'pa',
-      'x-orkumo-withdraw-token': one.withdrawToken,
-    });
-    expect(res.status).toBe(200);
-    expect(queue.status(one.id)).toMatchObject({ state: 'withdrawn', by: 'sess-A' });
-    expect(queue.status(two.id)).toMatchObject({ state: 'held', position: 1 });
   });
 
   it('the renderer secret withdraws any message (200), history by ui', async () => {
@@ -149,26 +124,8 @@ describe('DELETE /api/agents/delivery-queue/:id behind the real guards', () => {
     expect(queue.status(one.id)).toMatchObject({ state: 'withdrawn', by: 'ui' });
   });
 
-  it('the token survives a restart; only its hash is stored', async () => {
-    const { one, two } = await hold();
-    queue.stop();
-    expect(fs.readFileSync(path.join(dir, 'q.json'), 'utf8')).not.toContain(one.withdrawToken);
-    queue = build();
-    // the server of the test still points at the first queue: rebuild the app on the new one
-    await new Promise((resolve) => server.close(resolve));
-    const app = express();
-    app.delete(
-      WITHDRAW_PATH,
-      createWithdrawHandler({ queue, caller: withdrawCaller, sessions: async () => ROWS })
-    );
-    server = app.listen(0, '127.0.0.1');
-    await new Promise((resolve) => server.once('listening', resolve));
-    port = server.address().port;
-    const headers = { 'x-orkumo-pane': 'pa' };
-    expect((await del(one.id, { ...headers, 'x-orkumo-withdraw-token': 'nope' })).status).toBe(403);
-    stillHeld(one, two);
-    expect(
-      (await del(one.id, { ...headers, 'x-orkumo-withdraw-token': one.withdrawToken })).status
-    ).toBe(200);
+  it('unknown id: 403 without the secret (no id probing), 404 with it', async () => {
+    expect((await del('nope', { 'x-orkumo-pane': 'pa' })).status).toBe(403);
+    expect((await del('nope', { 'x-orkumo-renderer': SECRET })).status).toBe(404);
   });
 });

@@ -52,9 +52,10 @@ import {
   PANE_MESSAGE_PATH,
   AGENT_REPLY_PATH,
   createWithdrawHandler,
-  withdrawCaller,
+  withdrawOwner,
   WITHDRAW_PATH,
 } from './services/agentMessages.js';
+import { installRendererSecretChannel } from './services/rendererSecretChannel.js';
 import { createDeliveryProbe, createRowLister } from './services/deliveryProbe.js';
 import { createAgentMailbox } from './services/agentMailbox.js';
 import { createDeliveryConfirm } from './services/deliveryConfirm.js';
@@ -231,9 +232,9 @@ const isAllowedOrigin = (origin) => {
 // upgrade, and no Origin but `Sec-Fetch-Site: cross-site` on some requests. Any sandboxed iframe or
 // local file sends the same, so that shape passes only with the per-launch secret Electron main
 // adds to its own windows' requests (electron/rendererSecret.js), or with the pairing token.
-// Read once and dropped from the env, so PTYs and agents do not inherit it.
-remoteAccess.setRendererSecret(process.env.DEVORBIT_RENDERER_SECRET ?? '');
-delete process.env.DEVORBIT_RENDERER_SECRET;
+// It arrives over the fork IPC channel, never through the environment (any process of the same
+// user reads that with `ps -E`); until it arrives, or without IPC, no renderer is trusted.
+installRendererSecretChannel({ set: remoteAccess.setRendererSecret });
 // A server started from an agent pane (dev server) must not hand that pane's identity to the
 // background jobs and PTYs it starts: only a pane's own agent names the pane (X-Orkumo-Pane)
 delete process.env.ORKUMO_PANE_ID;
@@ -2710,21 +2711,16 @@ const agentCaller = (req) => {
   };
 };
 /**
- * DELETE /api/agents/delivery-queue/:id - takes a held message back (agentMessages.js). The owner
- * is the Orkumo app itself (renderer secret, like the start gate); an agent needs the withdraw
- * token its own `orkumo send` got back, from the pane it names (X-Orkumo-Pane). A loopback Origin
- * or a pane header alone proves nothing.
+ * DELETE /api/agents/delivery-queue/:id - takes a held message back (agentMessages.js). Only the
+ * Orkumo app itself (renderer secret, like the start gate) may; agents cannot be told apart safely
+ * yet, so they are refused before any session lookup.
  */
 app.delete(
   WITHDRAW_PATH,
   agentLimiter,
   sameSiteOnly,
   validateParams(z.string().min(1).max(200)),
-  createWithdrawHandler({
-    queue: deliveryQueue,
-    caller: withdrawCaller,
-    sessions: () => orchestratorSessions().catch(() => []),
-  })
+  createWithdrawHandler({ queue: deliveryQueue, isOwner: withdrawOwner })
 );
 
 /**

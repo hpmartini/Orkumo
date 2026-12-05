@@ -2,7 +2,7 @@
  * Renderer secret (security review H1). The packaged renderer runs on file://, so it calls the API
  * with Origin "null" (fetch) or "file://" (WebSocket), the same origin any sandboxed iframe in any
  * browser can claim. Main marks the requests of its own windows to the local API with a per-launch
- * secret the server (DEVORBIT_RENDERER_SECRET) checks; frames inside them and the built-in browser
+ * secret the server checks (main sends it over the fork IPC channel, never in the env); frames inside them and the built-in browser
  * (own partition, own session) never get it.
  */
 import { randomBytes } from 'crypto';
