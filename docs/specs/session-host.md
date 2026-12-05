@@ -24,20 +24,22 @@ Annahmen aus dem Vertrag, geprüft:
 - (a) „Holder überleben schon Updates“: **nur Agent-Panes**. Shells, Job-Ansichten und Zustellungen hängen am Server.
 - (b) „launchd nötig“: **nein für Beenden/Update/Absturz**. Holder sind Session-Leader (`setsid` via `detached: true`), werden nach Server-Tod von launchd (pid 1) geerbt und überleben `kill -9`. launchd brächte nur Start nach Login/Reboot, und den kann der Server beim Start selbst leisten.
 - (c) „Claude-Hintergrundjobs brauchen keinen Host“: **stimmt**. Der Claude-Daemon hostet sie mit eigenem PTY-Host; Orkumo braucht nur die Ansicht, die nach Neustart neu attached.
-- Nicht in Dev gemessen: Electron-Quit (Fork des Servers durch `electron/main.js`); belegt nur durch den rc86-Lauf.
+- Server-Ende mit offenen Panes dauert 10,7 s (gemessen: `cleanup()` wartet auf offene WebSockets bis zum 10-s-Zwangsende). Electron schickt beim Quit SIGTERM und nach 5 s SIGKILL (`electron/main.js` `stopBackendServer`): ein Quit mit offenen Panes endet heute praktisch immer als `kill -9` des Servers. Holder überstehen das (SIGKILL-Szenario); Shells sterben so oder so.
+- Nicht in Dev gemessen: Electron-Quit selbst (Fork des Servers); belegt nur durch den rc86-Lauf.
+- Ausgangsbrief (Leck #381, Server-ptmx): bestätigt; heute bleiben als Server-PTYs Shells, `claude attach`, `replyViaAttach`.
 
 Lücken für das Ziel: (1) Shells sterben und haben keine stabile ID (`buildShellUrl` erzeugt je Verbindung eine neue, in `@hpmartini/agents-ui`); (2) Server hält PTY-Master (Shell, attach, Zustellung) → AC-7 rot; (3) Reboot: kein Verzeichnis, welche Session in welcher Pane mit welcher Resume-ID lief.
 
 ## 2. Optionen (AC-2)
 
-Vorbilder (Architekturwissen, nicht neu recherchiert): dtach/abduco = ein kleiner Prozess je Session, Unix-Socket, Client attach/detach – genau das Modell von `ptyHolder.js`. tmux = ein Server je Socket für alle Sessions; Client/Server-Protokoll versioniert, neuer Client vs. alter Server = „protocol version mismatch“, Sessions sterben bei Reboot (Resurrect = Plugin, startet Befehle neu). VS Code PTY-Host = ein Kindprozess für alle Terminals, überlebt Fenster-Reload, nicht App-Quit; „Revive“ nach Neustart = neue Shell + gespeicherter Scrollback. Zellij = Server je Session, Resurrection nach Reboot aus serialisiertem Layout + Befehl.
+Vorbilder (aus Architekturwissen, Quellen nicht neu gelesen; tmux-Control-Mode hier geprüft): dtach/abduco = ein kleiner Prozess je Session, Unix-Socket, Client attach/detach – genau das Modell von `ptyHolder.js`. tmux = ein Server je Socket für alle Sessions; Client/Server-Protokoll versioniert, neuer Client vs. alter Server = „protocol version mismatch“, Sessions sterben bei Reboot (Resurrect = Plugin, startet Befehle neu). VS Code PTY-Host = ein Kindprozess für alle Terminals, überlebt Fenster-Reload, nicht App-Quit; „Revive“ nach Neustart = neue Shell + gespeicherter Scrollback. Zellij = Server je Session, Resurrection nach Reboot aus serialisiertem Layout + Befehl.
 
 ### Option A – Holder für alle Session-Arten (Empfehlung)
 
 Jede PTY läuft in einem eigenen Holder; der Server hält keine.
 
 - Shell-Panes: stabile Pane-ID (`agent-<pane>-…`-Schema für Shells), `detachOnClose`, explizites Kill beim Schließen der Pane (sonst Leck gegen #381-Prune). Änderung in `@hpmartini/agents-ui` (Release + Bump) und `server/index.js`.
-- `claude attach` und `replyViaAttach`: über `spawnHeldPty` statt `spawnPty` (Ansicht bleibt bei Server-Neustart sogar live).
+- `claude attach` und `replyViaAttach`: über `spawnHeldPty` statt `spawnPty` (Ansicht bleibt bei Server-Neustart sogar live); attach-Holder wie Shells beim Schließen der Pane explizit beenden.
 - Reboot: Holder schreibt beim Start ein Manifest `<data>/pty/<name>.json` (paneId, Harness, Session-ID, cwd, Args, Scrollback-Snapshot periodisch). Server findet beim Start Manifeste ohne lebenden Socket → Pane startet mit Resume-Args (`claude --resume <id>`, `omp -r <id>`); Shell: neue Shell im selben cwd + alter Scrollback ausgegraut.
 - Protokoll: `hello.v` einfrieren, nur additiv erweitern; Build B muss Holder aus Build A attachen (Testfall).
 
@@ -53,18 +55,18 @@ Jede PTY läuft in einem eigenen Holder; der Server hält keine.
 
 ### Option B – tmux
 
-Jede Session ist ein Fenster auf einem eigenen tmux-Socket (`tmux -L orkumo`); der Server spricht Control-Mode (`tmux -C`, über Pipes, kein PTY im Server).
+Jede Session ist ein Fenster auf einem eigenen tmux-Socket (`tmux -L orkumo`); der Server spricht Control-Mode (`tmux -C`, über Pipes, kein PTY im Server). Geprüft hier: tmux 3.8 ist per Homebrew installiert (nicht Teil von Orkumo); `tmux -L <eigener-socket> -C new-session` läuft ohne tty über Pipes (`%begin/%end/%sessions-changed/%exit`).
 
-| Kriterium |                                                                                                                                                                               |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bleibt    | live bei Beenden/Update/Absturz von Orkumo; Scrollback in tmux                                                                                                                |
-| Absturz   | tmux-Server-Absturz beendet **alle** Sessions                                                                                                                                 |
-| Update    | tmux-Update (brew) → Protokoll-Mismatch alter Server/neuer Client: Sessions unerreichbar bis zum Neustart des tmux-Servers (= alles weg)                                      |
-| Reboot    | stirbt; Fortsetzen wie A (Manifest + Resume) nötig                                                                                                                            |
-| Aufwand   | 7–10 Tage (Control-Mode-Parser, Ausgabe/Resize/Alternate-Screen-Abgleich mit xterm.js, Präfix-Taste/Maus-Kollisionen mit claude/omp-TUIs, Bündeln oder Voraussetzen von tmux) |
-| Risiko    | hoch: externe Abhängigkeit (nicht in Orkumo gebündelt), Rendering-Unterschiede bei TUIs, Single Point of Failure                                                              |
-| Migration | alle laufenden Holder-Sessions bis zum Ende weiter über Holder bedienen (zwei Pfade parallel)                                                                                 |
-| Testplan  | wie A + tmux-Versionswechsel                                                                                                                                                  |
+| Kriterium |                                                                                                                                                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Bleibt    | live bei Beenden/Update/Absturz von Orkumo; Scrollback in tmux                                                                                                                                                                             |
+| Absturz   | tmux-Server-Absturz beendet **alle** Sessions                                                                                                                                                                                              |
+| Update    | tmux-Update (brew) bei laufendem Server: alter Server/neuer Client können am Protokoll scheitern („protocol version mismatch“; aus Erfahrung, hier nicht reproduziert) → Sessions unerreichbar bis Neustart des tmux-Servers (= alles weg) |
+| Reboot    | stirbt; Fortsetzen wie A (Manifest + Resume) nötig                                                                                                                                                                                         |
+| Aufwand   | 7–10 Tage (Control-Mode-Parser, Ausgabe/Resize/Alternate-Screen-Abgleich mit xterm.js, Präfix-Taste/Maus-Kollisionen mit claude/omp-TUIs, Bündeln oder Voraussetzen von tmux)                                                              |
+| Risiko    | hoch: externe Abhängigkeit (nicht in Orkumo gebündelt), Rendering-Unterschiede bei TUIs, Single Point of Failure                                                                                                                           |
+| Migration | alle laufenden Holder-Sessions bis zum Ende weiter über Holder bedienen (zwei Pfade parallel)                                                                                                                                              |
+| Testplan  | wie A + tmux-Versionswechsel                                                                                                                                                                                                               |
 
 Kein Beleg, dass tmux besser ist als eigene Holder → nach Guardrail nicht wählbar ohne Hapes ausdrückliches Wort.
 
@@ -81,7 +83,7 @@ Ein Daemon (LaunchAgent, `KeepAlive`) hält alle PTYs; der Server ist Client.
 | Aufwand   | 8–12 Tage (Daemon, Plist-Installation/Deinstallation, FD-Übergabe, Signierung/TCC des Daemon-Binarys, Migration)              |
 | Risiko    | hoch: Single Point of Failure, launchd-Installation im Updater, TCC-Grants an neuem Binary                                    |
 | Migration | laufende Holder parallel weiterbedienen                                                                                       |
-| Speicher  | ein Prozess (≈ 50 MB für alle)                                                                                                |
+| Speicher  | ein Prozess (Schätzung ≈ 50 MB für alle, nicht gemessen)                                                                      |
 | Testplan  | wie A + Daemon-Update mit FD-Übergabe                                                                                         |
 
 ## 3. Empfehlung

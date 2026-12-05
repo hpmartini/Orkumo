@@ -130,8 +130,13 @@ async function scenario(signal) {
   await sleep(4000);
   snapshot(`vorher (${signal})`, before);
   // sockets stay open: the signal, not a closed socket, is what ends or spares the session
-  process.kill(server.pid, signal);
-  await sleep(3000);
+  const gone = server.pid;
+  const t0 = Date.now();
+  process.kill(gone, signal);
+  // the server's cleanup() waits for open sockets (forced exit after 10 s): wait until it is gone
+  while (alive(gone) && Date.now() - t0 < 20000) await sleep(100);
+  log(`\nServer ${gone} nach ${signal} beendet nach ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  await sleep(1000);
   server = null;
   snapshot(`nach ${signal}, Server weg`, before);
   await startServer(`after-${signal}`);

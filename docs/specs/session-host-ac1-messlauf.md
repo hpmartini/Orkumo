@@ -1,126 +1,129 @@
-# AC-1 Messlauf 2026-12-05T21:34:22.541Z
+# AC-1 Messlauf 2026-12-05T21:48:04.549Z
 
-worktree <wt> @ 0b55be6, port 3471, data <data>
+worktree <wt> @ 12da795, port 3471, data <data>
 
 ## Szenario: Server SIGTERM
 
 ### vorher (SIGTERM)
 
-server pid 88492, ptmx im Server: 1
+server pid 91778, ptmx im Server: 1
 
-- claude: pid 90938 LEBT, ppid 90633, ptmx im Elternprozess 1
-- omp: pid 91414 LEBT, ppid 91177, ptmx im Elternprozess 1
-- shell: pid 91805 LEBT, ppid 88492, ptmx im Elternprozess 1 (Server)
+- claude: pid 93405 LEBT, ppid 93310, ptmx im Elternprozess 1
+- omp: pid 93655 LEBT, ppid 93531, ptmx im Elternprozess 1
+- shell: pid 94030 LEBT, ppid 91778, ptmx im Elternprozess 1 (Server)
 
 ```
   PID  PPID  PGID STAT    RSS COMMAND
-88492 88260 88087 R    369712 /opt/homebrew/Cellar/node/26.13.1_2/bin/node server/index.js
-90633 88492 90633 Ss    46384 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
-91177 88492 91177 Ss    47536 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
-90938 90633 90938 Rs+  263504 claude --session-id cc38b35c-5eb5-44cd-8a71-dd2586c50727
-91414 91177 91414 Ss+  329504 /opt/homebrew/bin/omp --config <data>/omp-skills.json
-91805 88492 91805 Rs+    8368 /bin/zsh --login
+91778 91565 91434 R    350384 /opt/homebrew/Cellar/node/26.13.1_2/bin/node server/index.js
+93310 91778 93310 Ss    46368 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+93531 91778 93531 Ss    47168 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+93405 93310 93405 Rs+  261168 claude --session-id 4c6fd829-6517-4b66-91b7-754ab62c35b5
+93655 93531 93655 Rs+  336080 /opt/homebrew/bin/omp --config <data>/omp-skills.json
+94030 91778 94030 Rs+    8896 /bin/zsh --login
 ```
+
+Server 91778 nach SIGTERM beendet nach 10.7 s
 
 ### nach SIGTERM, Server weg
 
 server pid -
 
-- claude: pid 90938 LEBT, ppid 90633, ptmx im Elternprozess 1
-- omp: pid 91414 LEBT, ppid 91177, ptmx im Elternprozess 1
-- shell: pid 91805 LEBT, ppid 88492, ptmx im Elternprozess 1
+- claude: pid 93405 LEBT, ppid 93310, ptmx im Elternprozess 1
+- omp: pid 93655 LEBT, ppid 93531, ptmx im Elternprozess 1
+- shell: pid 94030 TOT, ppid -, ptmx im Elternprozess -
 
 ```
   PID  PPID  PGID STAT    RSS COMMAND
-88492 88260 88087 Z         0 <defunct>
-90633     1 90633 Ss    46688 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
-91177     1 91177 Ss    47616 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
-90938 90633 90938 Rs+  411536 claude --session-id cc38b35c-5eb5-44cd-8a71-dd2586c50727
-91414 91177 91414 Rs+  329488 /opt/homebrew/bin/omp --config <data>/omp-skills.json
+93310     1 93310 Ss    46640 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+93531     1 93531 Ss    47232 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+93405 93310 93405 Rs+  348320 claude --session-id 4c6fd829-6517-4b66-91b7-754ab62c35b5
+93655 93531 93655 Ss+  336128 /opt/homebrew/bin/omp --config <data>/omp-skills.json
 ```
 
 ### nach Neustart, Panes neu geöffnet
 
-- claude: vorher pid 90938 → nachher pid 90938, reattached=true, GLEICHE Sitzung
-- omp: vorher pid 91414 → nachher pid 91414, reattached=true, GLEICHE Sitzung
-- shell: vorher pid 91805 → nachher pid 1221, reattached=false, NEUE Sitzung (alte verloren)
+- claude: vorher pid 93405 → nachher pid 93405, reattached=true, GLEICHE Sitzung
+- omp: vorher pid 93655 → nachher pid 93655, reattached=true, GLEICHE Sitzung
+- shell: vorher pid 94030 → nachher pid 4058, reattached=false, NEUE Sitzung (alte verloren)
 
 ### nach Neustart
 
-server pid 97696, ptmx im Server: 1
+server pid 552, ptmx im Server: 1
 
-- claude: pid 90938 LEBT, ppid 90633, ptmx im Elternprozess 1
-- omp: pid 91414 LEBT, ppid 91177, ptmx im Elternprozess 1
-- shell: pid 1221 LEBT, ppid 97696, ptmx im Elternprozess 1 (Server)
+- claude: pid 93405 LEBT, ppid 93310, ptmx im Elternprozess 1
+- omp: pid 93655 LEBT, ppid 93531, ptmx im Elternprozess 1
+- shell: pid 4058 LEBT, ppid 552, ptmx im Elternprozess 1 (Server)
 
 ```
   PID  PPID  PGID STAT    RSS COMMAND
-90633     1 90633 Ss    46768 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
-91177     1 91177 Ss    47840 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
-97696 88260 88087 R    363376 /opt/homebrew/Cellar/node/26.13.1_2/bin/node server/index.js
-90938 90633 90938 Rs+  433712 claude --session-id cc38b35c-5eb5-44cd-8a71-dd2586c50727
-91414 91177 91414 Rs+  330992 /opt/homebrew/bin/omp --config <data>/omp-skills.json
- 1221 97696  1221 Ss+   10144 /bin/zsh --login
+  552 91565 91434 R    258256 /opt/homebrew/Cellar/node/26.13.1_2/bin/node server/index.js
+93310     1 93310 Ss    46848 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+93531     1 93531 Ss    47872 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+ 4058   552  4058 Rs+    9936 /bin/zsh --login
+93405 93310 93405 Rs+  409088 claude --session-id 4c6fd829-6517-4b66-91b7-754ab62c35b5
+93655 93531 93655 Ss+  336560 /opt/homebrew/bin/omp --config <data>/omp-skills.json
 ```
 
 ## Szenario: Server SIGKILL
 
 ### vorher (SIGKILL)
 
-server pid 97696, ptmx im Server: 1
+server pid 552, ptmx im Server: 1
 
-- claude: pid 6614 LEBT, ppid 6247, ptmx im Elternprozess 1
-- omp: pid 6941 LEBT, ppid 6802, ptmx im Elternprozess 1
-- shell: pid 7125 LEBT, ppid 97696, ptmx im Elternprozess 1 (Server)
+- claude: pid 7665 LEBT, ppid 7368, ptmx im Elternprozess 1
+- omp: pid 8155 LEBT, ppid 7870, ptmx im Elternprozess 1
+- shell: pid 8396 LEBT, ppid 552, ptmx im Elternprozess 1 (Server)
 
 ```
   PID  PPID  PGID STAT    RSS COMMAND
- 6247 97696  6247 Ss    46144 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
- 6802 97696  6802 Ss    47312 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
-97696 88260 88087 R    370720 /opt/homebrew/Cellar/node/26.13.1_2/bin/node server/index.js
- 6614  6247  6614 Rs+  255216 claude --session-id 2f2c9c68-9346-45f7-831b-f575b4b0f146
- 6941  6802  6941 Rs+  313792 /opt/homebrew/bin/omp --config <data>/omp-skills.json
- 7125 97696  7125 Ss+    8976 /bin/zsh --login
+  552 91565 91434 R    278256 /opt/homebrew/Cellar/node/26.13.1_2/bin/node server/index.js
+ 7368   552  7368 Ss    46480 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+ 7870   552  7870 Ss    47408 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+ 7665  7368  7665 Rs+  241760 claude --session-id 4925f337-a408-4e13-aa9b-f8637e4a52eb
+ 8155  7870  8155 Ss+  336336 /opt/homebrew/bin/omp --config <data>/omp-skills.json
+ 8396   552  8396 Rs+    6192 /bin/zsh --login
 ```
+
+Server 552 nach SIGKILL beendet nach 0.1 s
 
 ### nach SIGKILL, Server weg
 
 server pid -
 
-- claude: pid 6614 LEBT, ppid 6247, ptmx im Elternprozess 1
-- omp: pid 6941 LEBT, ppid 6802, ptmx im Elternprozess 1
-- shell: pid 7125 TOT, ppid -, ptmx im Elternprozess -
+- claude: pid 7665 LEBT, ppid 7368, ptmx im Elternprozess 1
+- omp: pid 8155 LEBT, ppid 7870, ptmx im Elternprozess 1
+- shell: pid 8396 TOT, ppid -, ptmx im Elternprozess -
 
 ```
   PID  PPID  PGID STAT    RSS COMMAND
- 6247     1  6247 Ss    46384 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
- 6802     1  6802 Ss    47408 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
- 6614  6247  6614 Rs+  374304 claude --session-id 2f2c9c68-9346-45f7-831b-f575b4b0f146
- 6941  6802  6941 Rs+  313920 /opt/homebrew/bin/omp --config <data>/omp-skills.json
+ 7368     1  7368 Ss    46656 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+ 7870     1  7870 Ss    47456 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+ 7665  7368  7665 Rs+  315088 claude --session-id 4925f337-a408-4e13-aa9b-f8637e4a52eb
+ 8155  7870  8155 Rs+  336400 /opt/homebrew/bin/omp --config <data>/omp-skills.json
 ```
 
 ### nach Neustart, Panes neu geöffnet
 
-- claude: vorher pid 6614 → nachher pid 6614, reattached=true, GLEICHE Sitzung
-- omp: vorher pid 6941 → nachher pid 6941, reattached=true, GLEICHE Sitzung
-- shell: vorher pid 7125 → nachher pid 15754, reattached=false, NEUE Sitzung (alte verloren)
+- claude: vorher pid 7665 → nachher pid 7665, reattached=true, GLEICHE Sitzung
+- omp: vorher pid 8155 → nachher pid 8155, reattached=true, GLEICHE Sitzung
+- shell: vorher pid 8396 → nachher pid 16773, reattached=false, NEUE Sitzung (alte verloren)
 
 ### nach Neustart
 
-server pid 13073, ptmx im Server: 1
+server pid 12992, ptmx im Server: 1
 
-- claude: pid 6614 LEBT, ppid 6247, ptmx im Elternprozess 1
-- omp: pid 6941 LEBT, ppid 6802, ptmx im Elternprozess 1
-- shell: pid 15754 LEBT, ppid 13073, ptmx im Elternprozess 1 (Server)
+- claude: pid 7665 LEBT, ppid 7368, ptmx im Elternprozess 1
+- omp: pid 8155 LEBT, ppid 7870, ptmx im Elternprozess 1
+- shell: pid 16773 LEBT, ppid 12992, ptmx im Elternprozess 1 (Server)
 
 ```
   PID  PPID  PGID STAT    RSS COMMAND
- 6247     1  6247 Ss    46672 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
- 6802     1  6802 Ss    47424 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
-13073 88260 88087 R    331168 /opt/homebrew/Cellar/node/26.13.1_2/bin/node server/index.js
- 6614  6247  6614 Rs+  435504 claude --session-id 2f2c9c68-9346-45f7-831b-f575b4b0f146
- 6941  6802  6941 Rs+  315056 /opt/homebrew/bin/omp --config <data>/omp-skills.json
-15754 13073 15754 Rs+    9056 /bin/zsh --login
+ 7368     1  7368 Ss    46928 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+ 7870     1  7870 Ss    47664 /opt/homebrew/Cellar/node/26.13.1_2/bin/node <wt>/server/services/ptyHolder.js
+12992 91565 91434 R    354016 /opt/homebrew/Cellar/node/26.13.1_2/bin/node server/index.js
+ 7665  7368  7665 Rs+  418800 claude --session-id 4925f337-a408-4e13-aa9b-f8637e4a52eb
+ 8155  7870  8155 Ss+  336608 /opt/homebrew/bin/omp --config <data>/omp-skills.json
+16773 12992 16773 Ss+   10656 /bin/zsh --login
 ```
 
 Aufgeräumt: eigene Test-PIDs und Dev-Server beendet.
