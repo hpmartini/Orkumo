@@ -473,13 +473,20 @@ export function createDeliveryQueue({
       await deliverTo(target, record.text);
       return;
     }
-    const marked = await confirm.mark(target).catch(() => null);
-    await deliverTo(target, record.text);
-    if (!marked) {
-      // no transcript to look into (not written yet): delivered as typed, without a receipt
-      record.receipt = 'none';
-      return;
+    // An earlier typing that arrived after its receipt gave up (a slow target) is delivered:
+    // typing it again would put it in twice
+    if (record.marked) {
+      const late = await confirm.wait(target, record.marked, record.text, { ms: 0 });
+      if (late === 'confirmed') {
+        record.receipt = 'transcript';
+        return;
+      }
     }
+    const marked = await confirm.mark(target).catch(() => null);
+    // No transcript to look into: nothing could confirm the message, so it is not typed at all
+    if (!marked) throw new NotConfirmedError('absent');
+    record.marked = marked;
+    await deliverTo(target, record.text);
     let outcome = await confirm.wait(target, marked, record.text);
     if (outcome === 'absent') {
       await confirm

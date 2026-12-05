@@ -139,6 +139,32 @@ describe('deliveryQueue - receipt from the target transcript (AC-2)', () => {
     ).toBe(true);
   });
 
+  it('a message that arrives late is not typed a second time', async () => {
+    const job = fakeJob();
+    job.lose = 'all';
+    const { queue } = setup(job, { retryMs: 5000 });
+    const res = await queue.submit(JOB, 'spät', { source: 'cli' });
+    expect(res).toMatchObject({ delivered: false, queued: true, unconfirmed: true });
+    // the first typing shows up after the receipt gave up (a slow target)
+    job.transcript.push('spät');
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(queue.status(res.id)).toMatchObject({ state: 'delivered', receipt: 'transcript' });
+    expect(job.typed).toEqual(['spät']);
+    expect(job.transcript).toEqual(['spät']);
+  });
+
+  it('a job whose transcript cannot be found gets nothing typed and no "delivered"', async () => {
+    const job = fakeJob();
+    job.confirm.mark = async () => null;
+    const { queue, onGone } = setup(job, { retryMs: 1000, maxAttempts: 2 });
+    const res = await queue.submit(JOB, 'ohne quittung', { source: 'cli' });
+    expect(res.delivered).toBe(false);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(queue.status(res.id)).toMatchObject({ state: 'dropped' });
+    expect(job.typed).toEqual([]);
+    expect(onGone).toHaveBeenCalled();
+  });
+
   it('the attempts survive a restart', async () => {
     const job = fakeJob();
     job.lose = 'all';
