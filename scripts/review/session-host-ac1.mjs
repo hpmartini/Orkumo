@@ -34,6 +34,7 @@ fs.mkdirSync(path.join(data, 'chats'), { recursive: true });
 const cwd = path.join(data, 'chats');
 
 let server;
+const everything = [];
 async function startServer(tag) {
   const out = fs.openSync(path.join(data, `server-${tag}.log`), 'w');
   server = spawn(process.execPath, ['server/index.js'], {
@@ -115,14 +116,15 @@ async function openAll(sfx) {
     });
     if (r.error) log(`- ${k}: FEHLER ${r.error}`);
     s[k] = { pid: r.pid, reattached: r.reattached, ws: r.ws };
+    everything.push(s[k]);
   }
   const r = await open({ sessionId: `shell-${Date.now()}-x` });
   if (r.error) log(`- shell: FEHLER ${r.error}`);
   s.shell = { pid: r.pid, reattached: r.reattached, ws: r.ws };
+  everything.push(s.shell);
   return s;
 }
 
-const everything = [];
 async function scenario(signal) {
   log(`\n## Szenario: Server ${signal}`);
   panes.claude.args = [];
@@ -151,19 +153,25 @@ async function scenario(signal) {
   }
   snapshot('nach Neustart', after);
   for (const s of Object.values(after)) s.ws.terminate();
-  everything.push(...Object.values(before), ...Object.values(after));
   return after;
 }
 
 log(
   `# AC-1 Messlauf ${new Date().toISOString()}\nworktree ${wt} @ ${sh('git', ['-C', wt, 'rev-parse', '--short', 'HEAD']).trim()}, port ${port}, data ${data}`
 );
-await startServer('a');
-await scenario('SIGTERM');
-const last = await scenario('SIGKILL');
-// cleanup: own test sessions only
-for (const s of everything) if (s.pid && alive(s.pid)) process.kill(s.pid, 'SIGKILL');
-await sleep(1000);
-process.kill(server.pid, 'SIGTERM');
-log('\nAufgeräumt: eigene Test-PIDs und Dev-Server beendet.');
-process.exit(0);
+let failed = false;
+try {
+  await startServer('a');
+  await scenario('SIGTERM');
+  await scenario('SIGKILL');
+} catch (error) {
+  failed = true;
+  log(`\nABBRUCH: ${error.message}`);
+} finally {
+  // cleanup, also after a failure: own test sessions and own dev server only
+  for (const s of everything) if (s.pid && alive(s.pid)) process.kill(s.pid, 'SIGKILL');
+  await sleep(1000);
+  if (server && alive(server.pid)) process.kill(server.pid, 'SIGTERM');
+  log('\nAufgeräumt: eigene Test-PIDs und Dev-Server beendet.');
+}
+process.exit(failed ? 1 : 0);

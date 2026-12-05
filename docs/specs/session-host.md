@@ -28,7 +28,7 @@ Annahmen aus dem Vertrag, geprüft:
 - Nicht in Dev gemessen: Electron-Quit selbst (Fork des Servers); belegt nur durch den rc86-Lauf.
 - Ausgangsbrief (Leck #381, Server-ptmx): bestätigt; heute bleiben als Server-PTYs Shells, `claude attach`, `replyViaAttach`.
 
-Lücken für das Ziel: (1) Shells sterben und haben keine stabile ID (`buildShellUrl` erzeugt je Verbindung eine neue, in `@hpmartini/agents-ui`); (2) Server hält PTY-Master (Shell, attach, Zustellung) → AC-7 rot; (3) Reboot: kein Verzeichnis, welche Session in welcher Pane mit welcher Resume-ID lief.
+Lücken für das Ziel: (1) Shells sterben und haben keine stabile ID (`buildShellUrl` in `services/agentsTransport.ts` erzeugt je Verbindung eine neue; der Aufruf `transport.pty.shell({cwd, cols, rows})` in `@hpmartini/agents-ui` `AgentTerminal.tsx` übergibt keine Pane-ID, deshalb braucht eine stabile Shell-ID eine Änderung in beiden Repos); (2) Server hält PTY-Master (Shell, attach, Zustellung) → AC-7 rot; (3) Reboot: kein Verzeichnis, welche Session in welcher Pane mit welcher Resume-ID lief.
 
 ## 2. Optionen (AC-2)
 
@@ -61,7 +61,7 @@ Jede Session ist ein Fenster auf einem eigenen tmux-Socket (`tmux -L orkumo`); d
 
 | Kriterium |                                                                                                                                                                                                                                                     |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bleibt    | live bei Beenden/Update/Absturz von Orkumo; Scrollback in tmux                                                                                                                                                                                      |
+| Bleibt    | live bei Beenden/Update/Absturz von Orkumo; Scrollback in tmux; IDs, Rail, Threads, Queue wie §1 (Dateien)                                                                                                                                          |
 | Absturz   | tmux-Server-Absturz beendet **alle** Sessions                                                                                                                                                                                                       |
 | Update    | tmux-Update (brew) bei laufendem Server: alter Server/neuer Client können am Protokoll scheitern („protocol version mismatch“; aus Erfahrung, hier nicht reproduziert) → Sessions unerreichbar bis Neustart des tmux-Servers (= alles weg)          |
 | Reboot    | stirbt; Fortsetzen wie A (Manifest + Resume) nötig                                                                                                                                                                                                  |
@@ -78,10 +78,10 @@ Ein Daemon (LaunchAgent, `KeepAlive`) hält alle PTYs; der Server ist Client.
 
 | Kriterium |                                                                                                                                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Bleibt    | live bei Beenden/Update/Absturz des Servers                                                                                                                                                      |
+| Bleibt    | live bei Beenden/Update/Absturz des Servers; IDs, Rail, Threads, Scrollback, Queue wie A                                                                                                         |
 | Absturz   | Daemon-Absturz beendet **alle** Sessions (launchd startet nur den Daemon neu, nicht die PTYs)                                                                                                    |
 | Update    | Daemon-Update beendet alle Sessions, außer Master-FD-Übergabe an den neuen Daemon (SCM_RIGHTS, in Node nur per natives Modul)                                                                    |
-| Reboot    | Daemon startet bei Login und kann Sessions selbst fortsetzen                                                                                                                                     |
+| Reboot    | stirbt; Daemon startet bei Login und kann Sessions per Resume-ID fortsetzen (wie A, nicht live)                                                                                                  |
 | Aufwand   | ≈ 8× Phase 1: ≈ 700 Requests, ≈ 390 k Output, ≈ 1,3 M neu, ≈ 80 M Cache-Read; 4 Kontext-Resets (Daemon, Plist-Installation im Updater, FD-Übergabe per nativem Modul, Signierung/TCC, Migration) |
 | Risiko    | hoch: Single Point of Failure, launchd-Installation im Updater, TCC-Grants an neuem Binary                                                                                                       |
 | Migration | laufende Holder parallel weiterbedienen                                                                                                                                                          |
