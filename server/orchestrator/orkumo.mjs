@@ -28,11 +28,17 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
 
   orkumo agents [--all] [--json]          agents with state, project, branch, PRs, last answer
   orkumo show <id> [--last N] [--json]    recent transcript turns of one agent
-  orkumo send [--answer] [--wait] [--timeout <s>] <id> <message…|->
+  orkumo send [--answer] [--info] [--wait] [--timeout <s>] <id> <message…|->
                                           message an agent (background job or Orkumo pane);
-                                          --answer: answer a dialog, --wait: wait for the
+                                          --answer: answer a dialog, --info: a note that needs
+                                          no action: kept in its mailbox, it starts no turn and
+                                          costs its context nothing; --wait: wait for the
                                           delivery (--timeout <s>, default 600); the flags
                                           come before the message
+  orkumo inbox [id] [--unread] [--json]   info messages of an agent (all agents without id):
+                                          id, sender, status, time, duration, tokens, first line
+  orkumo inbox read <msg-id> [--json]     the whole text of a message: an info message, or one
+                                          of the delivery queue (also one it dropped)
   orkumo queue [id] [--json]              held messages of the agents and their delivery history
   orkumo queue withdraw <msg-id>          take back a message of yours that is still held
                                           (needs the token your "send" kept)
@@ -85,7 +91,8 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
 const COMMANDS = {
   agents: { json: true, all: true },
   show: { last: false, json: true },
-  send: { answer: true, wait: true, timeout: false, json: true },
+  send: { answer: true, info: true, wait: true, timeout: false, json: true },
+  inbox: { unread: true, json: true },
   queue: { json: true },
   start: {
     project: false,
@@ -289,6 +296,24 @@ function sendTarget(agent) {
   if (agent.kind === 'background') return `job:${agent.id}`;
   if (agent.paneId) return `pane:${agent.paneId}`;
   return null;
+}
+
+/** One line of metadata of a mailbox or queue message; what is not known says so */
+export function formatMailMeta(m) {
+  const unknown = 'unknown';
+  const from =
+    typeof m.from === 'string'
+      ? m.from
+      : m.from
+        ? [m.from.name, m.from.id].filter(Boolean).join(' · ')
+        : unknown;
+  const duration = Number.isFinite(m.durationMs)
+    ? `${Math.round(m.durationMs / 60000)} min`
+    : unknown;
+  const tokens = Number.isFinite(m.tokens) ? `${m.tokens} tokens` : `tokens ${unknown}`;
+  const state = m.kind === 'queue' ? m.state : (m.status ?? unknown);
+  const read = m.kind === 'queue' ? '' : m.readAt ? ' · read' : ' · unread';
+  return `${m.id} · from ${from} · ${state} · ${m.createdAt ?? unknown} · ${duration} · ${tokens}${read}`;
 }
 
 /** How long `orkumo send --wait` waits, and how often it asks the queue about the message */
@@ -876,6 +901,9 @@ export async function run(argv, deps = {}) {
             `${agent.id} runs outside Orkumo (no pane, no background job) and cannot be reached. Start a new agent with "orkumo start".`
           );
         }
+        if (flags.info && (flags.answer || flags.wait)) {
+          throw usage('--info keeps a note in the mailbox: it takes no --answer and no --wait.');
+        }
         const env = deps.env ?? process.env;
         const sender = senderId(env);
         const { withdrawToken, ...result } =
@@ -884,6 +912,7 @@ export async function run(argv, deps = {}) {
             // 'answer' goes into the dialog the agent waits in, 'cli' is a plain message
             source: flags.answer ? 'answer' : 'cli',
             ...(sender ? { from: sender } : {}),
+            ...(flags.info ? { level: 'info' } : {}),
           })) ?? {};
         // The token to take this message back stays with the sender; it is never printed
         if (result.queued && result.id) {
@@ -891,6 +920,13 @@ export async function run(argv, deps = {}) {
         }
         const label = `${agent.id} (${agent.name || agent.harness})`;
         const id = result?.id ? ` (${result.id})` : '';
+        if (result?.kept === 'mailbox') {
+          if (flags.json) return json(result);
+          out(
+            `Kept in the mailbox of ${label}${id}: no turn, read it with "orkumo inbox read ${result.id}".`
+          );
+          return 0;
+        }
         // The server answers 502 for a message the queue dropped at once; a 200 that says the
         // same is no delivery either
         if (result?.delivered === false && !result.queued) {
@@ -959,6 +995,40 @@ export async function run(argv, deps = {}) {
           return 0;
         }
         out(`Sent to ${label}${id}.`);
+        return 0;
+      }
+      case 'inbox': {
+        if (args[0] === 'read') {
+          if (args.length !== 2) throw usage('inbox read takes one message id.');
+          let message;
+          try {
+            message = await api('GET', `/agents/mailbox/${enc(args[1])}?read=1`);
+          } catch (error) {
+            if (error.status === 404) throw new CliError(`Unknown message id ${args[1]}.`, 1);
+            throw error;
+          }
+          if (flags.json) return json(message);
+          out(formatMailMeta(message));
+          if (message.complete === false) {
+            out('(only the first 500 characters are kept for a delivered or withdrawn message)');
+          }
+          out(`\n${message.text}`);
+          return 0;
+        }
+        if (args.length > 1) throw usage('inbox takes one agent id, or read <msg-id>.');
+        let to = null;
+        if (args[0]) {
+          const { agent } = await agentByRef(api, args[0], true);
+          to = sendTarget(agent) ?? agent.id;
+        }
+        const query = [to && `to=${enc(to)}`, flags.unread && 'unread=1'].filter(Boolean).join('&');
+        const data = await api('GET', `/agents/mailbox${query ? `?${query}` : ''}`);
+        if (flags.json) return json(data);
+        if (!data.messages?.length) {
+          out(flags.unread ? 'No unread info messages.' : 'No info messages.');
+          return 0;
+        }
+        for (const m of data.messages) out(`${formatMailMeta(m)}\n  ${m.preview}`);
         return 0;
       }
       case 'queue': {

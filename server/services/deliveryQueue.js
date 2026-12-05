@@ -51,6 +51,23 @@ export class TargetNotConnectedError extends Error {
 /** Whether a failed delivery means "the target is not there" (see TargetNotConnectedError). */
 export const isTargetNotConnected = (error) => error?.code === 'TARGET_NOT_CONNECTED';
 
+/**
+ * A message was typed into the target, but its transcript does not show it (`confirm`): it is not
+ * delivered. `outcome` is 'absent' (nothing arrived) or 'partial' (it arrived cut off).
+ */
+export class NotConfirmedError extends Error {
+  constructor(outcome) {
+    super(
+      outcome === 'partial'
+        ? 'the message arrived cut off in the target transcript'
+        : 'the message did not show up in the target transcript'
+    );
+    this.name = 'NotConfirmedError';
+    this.code = 'NOT_CONFIRMED';
+    this.outcome = outcome;
+  }
+}
+
 const STORE_VERSION = 1;
 
 /** A message that was delivered or dropped keeps this much of its text in the history */
@@ -79,6 +96,12 @@ export function createDeliveryQueue({
   // gone or unreadable, and a target got a message
   onGone = () => {},
   onDelivered = () => {},
+  // Receipt (deliveryConfirm.js): `applies(target, record)` names the messages that need one,
+  // `mark`/`wait` look for the message in the target transcript, `resubmit` presses Enter alone.
+  // Without it a typed message counts as delivered (the panes: their PTY is Orkumo's own).
+  confirm = null,
+  maxAttempts = 3,
+  retryMs = 5000,
   now = Date.now,
   pollMs = 1000,
   startGraceMs = 20000,
@@ -153,7 +176,8 @@ export function createDeliveryQueue({
 
   const pushHistory = (record) => {
     // The agent has the whole message: the history only shows what it was, a preview is enough.
-    record.text = previewOf(record.text);
+    // A dropped message never reached the agent: its whole text stays (`orkumo inbox <id>`).
+    if (record.state !== 'dropped') record.text = previewOf(record.text);
     const list = histories.get(record.key) || [];
     list.push(record);
     while (list.length > historyMax) {
@@ -238,6 +262,7 @@ export function createDeliveryQueue({
               from: r.from,
               createdAt: r.createdAt,
               withdrawHash: r.withdrawHash,
+              attempts: r.attempts,
             })),
             inFlight: entry.inFlight
               ? {
@@ -264,6 +289,8 @@ export function createDeliveryQueue({
             withdrawnAt: r.withdrawnAt,
             by: r.by,
             reason: r.reason,
+            receipt: r.receipt,
+            attempts: r.attempts,
           })),
         ])
       ),
@@ -327,6 +354,7 @@ export function createDeliveryQueue({
           createdAt: held.createdAt ?? iso(now()),
           state: 'held',
           withdrawHash: typeof held.withdrawHash === 'string' ? held.withdrawHash : null,
+          attempts: typeof held.attempts === 'number' ? held.attempts : undefined,
         };
         entry.held.push(record);
         records.set(record.id, record);
@@ -353,7 +381,8 @@ export function createDeliveryQueue({
         const record = {
           id: item.id,
           key,
-          text: previewOf(item.text ?? ''),
+          text:
+            item.deliveredAt || item.withdrawnAt ? previewOf(item.text ?? '') : (item.text ?? ''),
           source: item.source ?? 'ui',
           from: item.from ?? null,
           createdAt: item.createdAt ?? iso(now()),
@@ -363,6 +392,8 @@ export function createDeliveryQueue({
           withdrawnAt: item.withdrawnAt,
           by: item.by,
           reason: item.reason,
+          receipt: item.receipt,
+          attempts: item.attempts,
         };
         records.set(record.id, record);
         histories.set(key, [...(histories.get(key) || []), record]);
@@ -430,6 +461,69 @@ export function createDeliveryQueue({
   const deliverTo = async (target, text) => {
     const outcome = await deliver(target, text);
     if (outcome === false) throw new TargetNotConnectedError();
+  };
+
+  /**
+   * Types a message and, where a receipt applies, waits for it in the target transcript. A text
+   * that is not there may stand in the prompt without its Enter (05.12.): Enter alone sends it -
+   * typing it again would put it in twice. Throws NotConfirmedError when it still is not there.
+   */
+  const deliverChecked = async (target, record) => {
+    if (!confirm || !confirm.applies(target, record)) {
+      await deliverTo(target, record.text);
+      return;
+    }
+    const marked = await confirm.mark(target).catch(() => null);
+    await deliverTo(target, record.text);
+    if (!marked) {
+      // no transcript to look into (not written yet): delivered as typed, without a receipt
+      record.receipt = 'none';
+      return;
+    }
+    let outcome = await confirm.wait(target, marked, record.text);
+    if (outcome === 'absent') {
+      await confirm
+        .resubmit(target)
+        .catch((err) =>
+          log.warn?.(`delivery queue: Enter for ${targetKey(target)} failed: ${err.message}`)
+        );
+      outcome = await confirm.wait(target, marked, record.text);
+    }
+    if (outcome !== 'confirmed') throw new NotConfirmedError(outcome);
+    record.receipt = 'transcript';
+  };
+
+  /**
+   * A typed message the target transcript does not show: it waits at the head of the queue and is
+   * typed again after `retryMs` - up to `maxAttempts` times. A message that arrived cut off, or the
+   * last attempt, is dropped and reported like a gone target (blockade), its whole text kept.
+   * @returns {'waits'|'dropped'}
+   */
+  const unconfirmed = (entry, record, err) => {
+    record.attempts = (record.attempts ?? 0) + 1;
+    const index = entry.held.indexOf(record);
+    if (err.outcome === 'partial' || record.attempts >= maxAttempts) {
+      if (index >= 0) entry.held.splice(index, 1);
+      const reason =
+        err.outcome === 'partial'
+          ? err.message
+          : `not confirmed in the target transcript after ${record.attempts} attempts`;
+      markDropped(record, reason);
+      log.warn?.(`delivery queue: ${entry.key}: ${reason}`);
+      onChange();
+      persist();
+      signalGone(entry, [record], reason, now());
+      return 'dropped';
+    }
+    if (index < 0) entry.held.unshift(record);
+    record.retryAt = now() + retryMs;
+    log.warn?.(
+      `delivery queue: ${entry.key}: ${err.message} (attempt ${record.attempts}/${maxAttempts}), typed again later`
+    );
+    onChange();
+    persist();
+    schedulePump();
+    return 'waits';
   };
 
   const probeTarget = async (target) => {
@@ -514,9 +608,14 @@ export function createDeliveryQueue({
       const index = result.dialog ? entry.held.findIndex((r) => r.source === 'answer') : -1;
       const record = index >= 0 ? entry.held[index] : entry.held[0];
       if (!readyFor(result, record)) return;
+      if (record.retryAt && now() < record.retryAt) return;
       try {
-        await deliverTo(entry.target, record.text);
+        await deliverChecked(entry.target, record);
       } catch (err) {
+        if (err?.code === 'NOT_CONFIRMED') {
+          if (unconfirmed(entry, record, err) === 'dropped') continue;
+          return;
+        }
         if (isTargetNotConnected(err)) {
           // The terminal of the target is not attached: the message stays and waits for it,
           // the same deadline as a target that runs nothing.
@@ -687,8 +786,21 @@ export function createDeliveryQueue({
         (answerForDialog(result, record) || (entry.held.length === 0 && !entry.inFlight));
       if (canDeliver) {
         try {
-          await deliverTo(target, text);
+          await deliverChecked(target, record);
         } catch (err) {
+          if (err?.code === 'NOT_CONFIRMED') {
+            if (unconfirmed(entry, record, err) === 'dropped') {
+              return { id: record.id, delivered: false, queued: false, reason: record.reason };
+            }
+            return {
+              id: record.id,
+              delivered: false,
+              queued: true,
+              unconfirmed: true,
+              position: entry.held.indexOf(record) + 1,
+              withdrawToken,
+            };
+          }
           if (isTargetNotConnected(err)) {
             // The terminal of the target is not attached: the message waits for it like a
             // target that runs nothing.
@@ -792,6 +904,8 @@ export function createDeliveryQueue({
       withdrawnAt: record.withdrawnAt,
       by: record.by,
       reason: record.reason,
+      receipt: record.receipt,
+      attempts: record.attempts,
     }));
   };
 
@@ -811,15 +925,34 @@ export function createDeliveryQueue({
       if (position < 0) return { state: 'unknown' };
       const out = { state: 'held', position: position + 1 };
       if (entry.blocked) out.blocked = entry.blocked;
+      if (record.attempts) out.attempts = record.attempts;
       return out;
     }
     if (record.state === 'delivered') {
-      return { state: 'delivered', deliveredAt: record.deliveredAt };
+      const out = { state: 'delivered', deliveredAt: record.deliveredAt };
+      if (record.receipt) out.receipt = record.receipt;
+      return out;
     }
     if (record.state === 'withdrawn') {
       return { state: 'withdrawn', withdrawnAt: record.withdrawnAt, by: record.by };
     }
     return { state: 'dropped', droppedAt: record.droppedAt, reason: record.reason };
+  };
+
+  /** One message with its whole text where the queue still has it (held or dropped), else null */
+  const message = (id) => {
+    const record = records.get(id);
+    if (!record) return null;
+    return {
+      id: record.id,
+      key: record.key,
+      text: record.text,
+      complete: record.state === 'held' || record.state === 'dropped',
+      source: record.source,
+      from: record.from,
+      createdAt: record.createdAt,
+      ...status(id),
+    };
   };
 
   /**
@@ -911,5 +1044,16 @@ export function createDeliveryQueue({
 
   load();
 
-  return { submit, withdraw, held, heldFor, history: historyAll, status, stalled, start, stop };
+  return {
+    submit,
+    withdraw,
+    held,
+    heldFor,
+    history: historyAll,
+    status,
+    message,
+    stalled,
+    start,
+    stop,
+  };
 }

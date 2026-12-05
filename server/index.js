@@ -56,6 +56,8 @@ import {
   WITHDRAW_PATH,
 } from './services/agentMessages.js';
 import { createDeliveryProbe, createRowLister } from './services/deliveryProbe.js';
+import { createAgentMailbox } from './services/agentMailbox.js';
+import { createDeliveryConfirm } from './services/deliveryConfirm.js';
 import {
   createHandoffReset,
   createPaneLookup,
@@ -1570,7 +1572,40 @@ const deliveryQueue = createDeliveryQueue({
       reportBlockade(unreachableIncident(signal));
   },
   onDelivered: (key) => blockades.resolve(`unreachable:${key}`),
+  // A message to a background job is delivered only when the job's transcript shows it: typing it
+  // through a hidden `claude attach` proves nothing (05.12.: two messages reported delivered that
+  // never arrived). An answer for a dialog, a `!` shell line and a slash command write no plain
+  // prompt, so they go without a receipt like before.
+  confirm: {
+    ...createDeliveryConfirm({ listRows: () => agentService.currentSessions() }),
+    applies: (target, record) =>
+      target.via !== 'pane' && record.source !== 'answer' && !/^\s*[!/]/.test(record.text),
+    resubmit: (target) => agentService.submitPromptViaAttach(target.id),
+  },
 });
+
+// Mailbox (services/agentMailbox.js): messages of level 'info', kept instead of typed
+const agentMailbox = createAgentMailbox({
+  file: path.join(getDataPath(), 'agent-mailbox.json'),
+  onChange: () => agentService.republishSessions(),
+});
+
+/**
+ * What the mailbox stores about the sender of an info message: its name, state, how long it has
+ * run and its tokens, from its agent row. Unknown fields stay null (shown as "unknown").
+ */
+async function describeSender(ref) {
+  const rows = await agentService.currentSessions().catch(() => []);
+  const row = rows.find((r) => r.id === ref || r.sessionId === ref) ?? null;
+  if (!row) return { name: null, status: null, durationMs: null, tokens: null };
+  const started = Number(row.startedAt);
+  return {
+    name: row.name ?? null,
+    status: row.displayState ?? row.state ?? null,
+    durationMs: Number.isFinite(started) && started > 0 ? Date.now() - started : null,
+    tokens: typeof row.tokens === 'number' ? row.tokens : null,
+  };
+}
 
 /**
  * The queue target of a blockade recipient (an agent id or a unique prefix, as `orkumo send`
@@ -1648,6 +1683,31 @@ app.get(
     res.json(deliveryQueue.status(req.params.id));
   }
 );
+
+/**
+ * GET /api/agents/mailbox - the info messages (metadata and a preview, never the whole text).
+ * `?to=<pane:id|job:id|agent id>` narrows to one agent, `?unread=1` to the unread ones.
+ */
+app.get('/api/agents/mailbox', (req, res) => {
+  const to = typeof req.query.to === 'string' && req.query.to.trim() ? req.query.to.trim() : null;
+  res.json({ messages: agentMailbox.list({ to, unread: req.query.unread === '1' }) });
+});
+
+/**
+ * GET /api/agents/mailbox/:id - one message with its whole text: an info message from the
+ * mailbox, or a message of the delivery queue (also one it dropped: its text is kept in full).
+ * `?read=1` marks an info message read.
+ */
+app.get('/api/agents/mailbox/:id', validateParams(z.string().min(1).max(200)), (req, res) => {
+  const kept = agentMailbox.get(req.params.id);
+  if (kept) {
+    if (req.query.read === '1') agentMailbox.markRead(req.params.id);
+    return res.json({ kind: 'info', ...kept });
+  }
+  const queued = deliveryQueue.message(req.params.id);
+  if (queued) return res.json({ kind: 'queue', ...queued });
+  res.status(404).json({ error: 'Unknown message id' });
+});
 
 /**
  * Scope directory for listing/discovery. An explicit ?cwd= must lie inside the configured
@@ -2339,6 +2399,8 @@ app.post(
     tagPeerMessage,
     onAccepted: recordThreadRequest,
     sendError: sendAgentError,
+    mailbox: agentMailbox,
+    describeSender,
   })
 );
 
@@ -2428,6 +2490,8 @@ app.post(
       orchestrator.endsOrRunsShell(req.body.text) && (await refuseEnding(req, res, { paneId })),
     tagPeerMessage,
     onAccepted: recordThreadRequest,
+    mailbox: agentMailbox,
+    describeSender,
   })
 );
 
