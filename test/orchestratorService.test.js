@@ -510,6 +510,8 @@ describe('projectList', () => {
     const ext = s({ id: 'omp-x', sessionId: 'x-uuid', cwd: '/p/alpha', kind: 'interactive' });
     expect(projectList(apps, [ext], NOW)[0].agents).toBe(0);
     expect(projectList(apps, [ext], NOW, ['x-uuid'])[0].agents).toBe(1);
+    const ended = { ...ext, state: 'done' };
+    expect(projectList(apps, [ended], NOW, ['x-uuid'])[0].agents).toBe(0);
   });
 });
 
