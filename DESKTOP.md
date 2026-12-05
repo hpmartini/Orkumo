@@ -193,6 +193,7 @@ The desktop application implements several security best practices:
 - **Content Security Policy**: Prevents XSS and other web vulnerabilities
 - **Input Validation**: All user input is validated and sanitized
 - **URL Validation**: External URLs are validated to prevent opening dangerous protocols (file://, javascript:, etc.)
+- **Electron fuses** (packaged builds, set in `scripts/after-pack.cjs`): `EnableNodeCliInspectArguments` and `EnableNodeOptionsEnvironmentVariable` are off, so SIGUSR1, `--inspect` and `NODE_OPTIONS` cannot open an inspector on the main process (which holds the renderer secret). `RunAsNode` stays on: the server is forked with `ELECTRON_RUN_AS_NODE`. Dev builds (`electron .`) are not packaged and keep the inspector. Release check: `scripts/check-fuses.sh <path to Orkumo.app>`. Residual (the fuses close only the vector that works against a running app): an agent of the same account can still relaunch the app with `--remote-debugging-port`, use `DYLD_INSERT_LIBRARIES` (hardened runtime is off), or edit the user-writable bundle (no asar integrity).
 
 ### macOS Security Entitlements
 

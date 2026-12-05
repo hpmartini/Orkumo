@@ -5,7 +5,7 @@
  * (`heldPty.js`), so closing their pane, reloading the page, restarting the server or quitting
  * Electron only detaches them.
  */
-import * as pty from 'node-pty';
+import { spawnPty } from './ptyFds.js';
 import fs from 'fs';
 import { EventEmitter } from 'events';
 import { exec } from 'child_process';
@@ -261,7 +261,7 @@ export function createPtySession(
 
   try {
     const spec = spawnSpec(cwd, options, sessionId);
-    const ptyProcess = pty.spawn(spec.file, spec.args, {
+    const ptyProcess = spawnPty(spec.file, spec.args, {
       name: 'xterm-256color',
       cols,
       rows,

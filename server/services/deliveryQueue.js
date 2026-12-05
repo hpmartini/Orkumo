@@ -74,6 +74,10 @@ export function createDeliveryQueue({
   probe,
   deliver,
   onChange = () => {},
+  // Blockade signals (blockadeReports.js): the messages of a target were dropped because it is
+  // gone or unreadable, and a target got a message
+  onGone = () => {},
+  onDelivered = () => {},
   now = Date.now,
   pollMs = 1000,
   startGraceMs = 20000,
@@ -86,13 +90,14 @@ export function createDeliveryQueue({
 }) {
   /**
    * key -> { key, target, held: record[], inFlight, notRunningSince, notConnectedSince,
-   *          notReadableSince, idlePolls, blocked }
+   *          notReadableSince, idlePolls, blocked, lastProbe }
    *
    * `idlePolls` counts the polls since the last busy one. It belongs to the target, not to the
    * in-flight message, so the in-flight message keeps the shape { id, at, turns0, sawBusy }.
    * `notConnectedSince` marks the moment the target could not be typed into (its terminal is not
    * attached); `notReadableSince` the moment its state could not be read (the probe failed);
-   * `blocked` names the reason its messages wait ('dialog').
+   * `blocked` names the reason its messages wait ('dialog'); `lastProbe` keeps what the last probe
+   * read ({ running, busy, dialog }) for `stalled`, in memory only.
    */
   const targets = new Map();
   /** key -> record[] (delivered/dropped), capped at historyMax */
@@ -127,6 +132,7 @@ export function createDeliveryQueue({
         notReadableSince: null,
         idlePolls: 0,
         blocked: null,
+        lastProbe: null,
       };
       targets.set(key, entry);
     } else if (target) {
@@ -151,7 +157,23 @@ export function createDeliveryQueue({
     record.state = 'delivered';
     record.deliveredAt = iso(now());
     pushHistory(record);
+    notify(onDelivered, record.key);
   };
+
+  /** A signal handler must never break the queue */
+  const notify = (handler, value) => {
+    try {
+      handler(value);
+    } catch (err) {
+      log.warn?.(`delivery queue: signal handler failed: ${err.message}`);
+    }
+  };
+
+  const probeState = (result) => ({
+    running: !!result?.running,
+    busy: !!result?.busy,
+    dialog: !!result?.dialog,
+  });
 
   const markDropped = (record, reason) => {
     record.state = 'dropped';
@@ -423,6 +445,7 @@ export function createDeliveryQueue({
     }
     entry.notReadableSince = null;
     entry.blocked = blockedOf(result);
+    entry.lastProbe = probeState(result);
 
     if (!result.running) {
       if (entry.notRunningSince === null) entry.notRunningSince = now();
@@ -518,8 +541,25 @@ export function createDeliveryQueue({
     }
   };
 
+  /** Tells the blockade reporter that the messages of a target were dropped (no-op for none) */
+  const signalGone = (entry, dropped, reason, since) => {
+    if (dropped.length === 0) return;
+    notify(onGone, {
+      key: entry.key,
+      target: entry.target,
+      count: dropped.length,
+      reason,
+      since,
+      from: dropped[0].from ?? null,
+    });
+  };
+
   const dropGone = (entry) => {
     const dropped = entry.held.splice(0, entry.held.length);
+    const since = Math.min(
+      ...[entry.notRunningSince, entry.notConnectedSince].filter((t) => t !== null),
+      now()
+    );
     entry.inFlight = null;
     // the next message gets a fresh deadline: the target may come back
     entry.notConnectedSince = null;
@@ -534,6 +574,7 @@ export function createDeliveryQueue({
       onChange();
     }
     persist();
+    signalGone(entry, dropped, 'agent not running', since);
   };
 
   /**
@@ -542,6 +583,7 @@ export function createDeliveryQueue({
    */
   const dropUnreadable = (entry) => {
     const dropped = entry.held.splice(0, entry.held.length);
+    const since = entry.notReadableSince ?? now();
     entry.inFlight = null;
     entry.notReadableSince = null;
     for (const record of dropped) {
@@ -554,6 +596,7 @@ export function createDeliveryQueue({
       onChange();
     }
     persist();
+    signalGone(entry, dropped, 'agent state unreadable', since);
   };
 
   const pump = async () => {
@@ -611,8 +654,10 @@ export function createDeliveryQueue({
       };
       records.set(record.id, record);
       const { ok, result } = await probeTarget(target);
-      if (ok) entry.blocked = blockedOf(result);
-      else if (entry.notReadableSince === null) {
+      if (ok) {
+        entry.blocked = blockedOf(result);
+        entry.lastProbe = probeState(result);
+      } else if (entry.notReadableSince === null) {
         // the state of the target cannot be read: the deadline for the unreadable state starts
         entry.notReadableSince = now();
       }
@@ -796,6 +841,40 @@ export function createDeliveryQueue({
     });
   };
 
+  /**
+   * The targets whose oldest waiting message is older than `olderThanMs` although the last probe
+   * saw the target run no turn (idle) or wait in a dialog: a busy target is no blockade. `state`
+   * names why the message waits: 'dialog', 'not-connected' (its terminal is not attached) or
+   * 'idle'.
+   */
+  const stalled = (olderThanMs) => {
+    const cutoff = now() - olderThanMs;
+    const out = [];
+    for (const entry of targets.values()) {
+      const oldest = entry.held[0];
+      const probe = entry.lastProbe;
+      if (!oldest || !probe?.running || (probe.busy && !probe.dialog)) continue;
+      if (!(Date.parse(oldest.createdAt) <= cutoff)) continue;
+      out.push({
+        key: entry.key,
+        target: entry.target,
+        count: entry.held.length,
+        state: probe.dialog
+          ? 'dialog'
+          : entry.notConnectedSince !== null
+            ? 'not-connected'
+            : 'idle',
+        oldest: {
+          id: oldest.id,
+          createdAt: oldest.createdAt,
+          from: oldest.from,
+          source: oldest.source,
+        },
+      });
+    }
+    return out;
+  };
+
   /** Resumes the pumping of the persisted queues after a server restore. */
   const start = () => {
     started = true;
@@ -810,5 +889,5 @@ export function createDeliveryQueue({
 
   load();
 
-  return { submit, withdraw, held, heldFor, history: historyAll, status, start, stop };
+  return { submit, withdraw, held, heldFor, history: historyAll, status, stalled, start, stop };
 }

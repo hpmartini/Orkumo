@@ -19,7 +19,7 @@ import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { EventEmitter } from 'events';
-import * as nodePty from 'node-pty';
+import { spawnPty } from './ptyFds.js';
 import { getConfig } from './configService.js';
 import { readBridgeEntry, appSessionUrl, fetchAppSessionInfo } from './appSessions.js';
 import {
@@ -1538,7 +1538,6 @@ export async function interruptSession(id) {
 /** `raw`: write the keys as they are, without Enter (interrupt) */
 function replyViaAttach(id, cwd, message, { raw = false } = {}) {
   return new Promise((resolve, reject) => {
-    const pty = nodePty;
     const bin = resolveClaudeBinary();
     if (!bin) {
       reject(new Error('Claude CLI not found'));
@@ -1549,7 +1548,7 @@ function replyViaAttach(id, cwd, message, { raw = false } = {}) {
     let quietTimer = null;
     let capTimer = null;
     let sent = false;
-    const proc = pty.spawn(bin, ['attach', id], {
+    const proc = spawnPty(bin, ['attach', id], {
       name: 'xterm-256color',
       cols: 140,
       rows: 40,

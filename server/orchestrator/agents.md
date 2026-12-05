@@ -51,6 +51,7 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 | `orkumo handoff-reset [--pane <id>] [--auto] [--session <id>] [--json]`                            | Handoff + Reset in a pane: the agent writes a handoff, the pane resets           |
 | `orkumo projects [--json]`                                                                         | Projects Orkumo knows, with their agent counts                                   |
 | `orkumo report -`                                                                                  | Send your status report (JSON on stdin) to {{OWNER}}'s Status view               |
+| `orkumo blockade <key> <text>`                                                                     | Report a blockade once (one line ≤ 300 chars); Orkumo dedups by key              |
 
 ## Workflow
 
