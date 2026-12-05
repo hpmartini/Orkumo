@@ -8,13 +8,18 @@
  * transcript. Red: the API says `delivered` but the transcript lacks the text.
  *
  *   node scripts/review/zustellung-ac2.mjs --api http://127.0.0.1:3391/api --job <jobId> \
- *     [--sizes 1500,300,4000] [--lines 5]
+ *     [--sizes 1500,300,4000] [--lines 5] [--parallel 1]
+ *
+ * --parallel 1 sends all messages at once (the target is busy with the first while the others
+ * come in: fault injection "target busy").
  *
  * Use a throwaway job (`claude --bg --model haiku …`): the messages land in its context.
- * Exit 0 = every message honest (delivered and in the transcript, or not delivered and reported
- * so), 1 = at least one message reported delivered that is not in the transcript.
+ * Exit 0 = every message honest: reported delivered and in the transcript exactly once as a whole
+ * prompt of its own, or not delivered and reported so. 1 = at least one message lost, cut, merged
+ * into another prompt or doubled.
  */
 import fs from 'fs';
+import http from 'http';
 import os from 'os';
 import path from 'path';
 
@@ -38,6 +43,36 @@ if (!job) {
 const sizes = (args.sizes || '1500').split(',').map(Number);
 const lines = Number(args.lines || 5);
 const settleMs = Number(args.settle || 20000);
+const parallel = args.parallel === '1';
+
+/** POST without the 300 s header timeout of fetch: a busy target can hold the request long */
+const post = (url, body) =>
+  new Promise((resolve, reject) => {
+    const data = JSON.stringify(body);
+    const req = http.request(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) },
+      },
+      (res) => {
+        let raw = '';
+        res.on('data', (chunk) => (raw += chunk));
+        res.on('end', () => {
+          let json = {};
+          try {
+            json = JSON.parse(raw);
+          } catch {
+            // not JSON
+          }
+          resolve({ status: res.statusCode, json });
+        });
+      }
+    );
+    req.setTimeout(0);
+    req.on('error', reject);
+    req.end(data);
+  });
 
 const transcriptOf = () => {
   const state = JSON.parse(
@@ -88,27 +123,43 @@ const messageOf = (label, bytes) => {
 };
 
 const run = Date.now().toString(36);
-let failed = 0;
-for (const [index, bytes] of sizes.entries()) {
+const sendOne = async (index, bytes) => {
   const label = `${run}-${index}`;
   const text = messageOf(label, bytes);
   const started = Date.now();
-  const res = await fetch(`${api}/agents/${encodeURIComponent(job)}/reply`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, source: 'cli', from: 'ac2-regression' }),
+  const res = await post(`${api}/agents/${encodeURIComponent(job)}/reply`, {
+    text,
+    source: 'cli',
+    from: 'ac2-regression',
   });
-  const answer = await res.json().catch(() => ({}));
-  const took = Date.now() - started;
-  // Give the job time to take a text whose Enter was late, so the check is not too strict
-  await new Promise((resolve) => setTimeout(resolve, settleMs));
+  return { label, text, res, took: Date.now() - started };
+};
+const sent = parallel
+  ? await Promise.all(sizes.map((bytes, index) => sendOne(index, bytes)))
+  : [];
+if (!parallel) for (const [index, bytes] of sizes.entries()) sent.push(await sendOne(index, bytes));
+// Give the job time to take a text whose Enter was late, so the check is not too strict
+await new Promise((resolve) => setTimeout(resolve, settleMs));
+const prompts = promptsOf(transcriptOf()).map(fold);
+let failed = 0;
+for (const { label, text, res, took } of sent) {
+  const answer = res.json;
   const status = answer.id
     ? await (await fetch(`${api}/agents/delivery-queue/${encodeURIComponent(answer.id)}`)).json()
     : {};
-  const arrived = promptsOf(transcriptOf()).some((p) => fold(p).includes(fold(text)));
+  const want = fold(text);
+  // exactly one prompt holds the whole text, and it holds nothing else (no merge with another)
+  const whole = prompts.filter((p) => p.includes(want)).length;
+  const alone = prompts.filter((p) => p === want).length;
+  const pieces = prompts.filter((p) => p.includes(`AC2-${label}-START`)).length;
   const saysDelivered = answer.delivered === true || status.state === 'delivered';
-  const honest = saysDelivered ? arrived : !arrived || status.state !== 'dropped';
-  if (!honest) failed += 1;
+  let verdict = 'ok';
+  if (saysDelivered && whole === 0) verdict = 'LOST: reported delivered, not in transcript';
+  else if (saysDelivered && whole > 1) verdict = 'DOUBLED: in the transcript more than once';
+  else if (saysDelivered && alone !== 1) verdict = 'MERGED: shares its prompt with another text';
+  else if (!saysDelivered && whole > 0 && status.state === 'dropped')
+    verdict = 'DROPPED but arrived';
+  if (verdict !== 'ok') failed += 1;
   console.log(
     JSON.stringify({
       label,
@@ -120,11 +171,11 @@ for (const [index, bytes] of sizes.entries()) {
         unconfirmed: answer.unconfirmed,
       },
       status,
-      inTranscript: arrived,
+      inTranscript: { whole, alone, pieces },
       ms: took,
-      verdict: honest ? 'ok' : 'LOST: reported delivered, not in transcript',
+      verdict,
     })
   );
 }
-console.log(failed ? `RED: ${failed} message(s) lost` : 'GREEN: every message honest');
+console.log(failed ? `RED: ${failed} message(s) not honest` : 'GREEN: every message honest');
 process.exit(failed ? 1 : 0);
