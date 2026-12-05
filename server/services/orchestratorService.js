@@ -275,9 +275,17 @@ export function mainRepoPath(dir) {
 const isFinished = (session) => FINISHED.has(session.state);
 const activityMs = (session) => session.updatedAt || session.startedAt || 0;
 
-/** Listed without `all`: what the rail shows by default, minus finished agents older than a day */
-export function isListedAgent(session, now = Date.now()) {
-  if (session.kind === 'interactive' && !session.paneId) return false;
+/**
+ * Listed without `all`: what the rail shows by default, minus finished agents older than a day.
+ * A marked orchestrator that still runs is listed wherever its terminal runs (Orkumo #370).
+ */
+export function isListedAgent(session, now = Date.now(), orchestrators = []) {
+  if (
+    session.kind === 'interactive' &&
+    !session.paneId &&
+    !(isOrchestratorSession(session, orchestrators) && !isFinished(session))
+  )
+    return false;
   return !(isFinished(session) && activityMs(session) < now - DAY_MS);
 }
 
@@ -361,9 +369,9 @@ export async function buildOverview({
   workspace = orchestratorDir(),
 }) {
   // A copy: `sessions` is the agent watcher's cached list
-  const listed = (all ? [...sessions] : sessions.filter((s) => isListedAgent(s, now))).sort(
-    (a, b) => activityMs(b) - activityMs(a)
-  );
+  const listed = (
+    all ? [...sessions] : sessions.filter((s) => isListedAgent(s, now, orchestrators))
+  ).sort((a, b) => activityMs(b) - activityMs(a));
   const texts = await Promise.all(
     listed.map((session, i) =>
       withText && readTranscript && i < OVERVIEW_TEXT_LIMIT
