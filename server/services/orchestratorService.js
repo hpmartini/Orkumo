@@ -443,15 +443,16 @@ const isUnder = (dir, root) =>
   dir === root || dir.startsWith(root.endsWith('/') ? root : `${root}/`);
 
 /** GET /api/orchestrator/projects: scanned projects with the number of listed agents in them */
-export function projectList(apps, sessions, now = Date.now()) {
+export function projectList(apps, sessions, now = Date.now(), orchestrators = []) {
   const seen = new Set();
   return apps
     .filter((app) => app.path && !seen.has(app.path) && seen.add(app.path))
     .map((app) => ({
       name: app.name,
       path: app.path,
-      agents: sessions.filter((s) => s.cwd && isUnder(s.cwd, app.path) && isListedAgent(s, now))
-        .length,
+      agents: sessions.filter(
+        (s) => s.cwd && isUnder(s.cwd, app.path) && isListedAgent(s, now, orchestrators)
+      ).length,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

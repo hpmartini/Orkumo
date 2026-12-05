@@ -505,6 +505,12 @@ describe('projectList', () => {
       { name: 'Beta', path: '/p/beta', agents: 0 },
     ]);
   });
+  it('counts a marked external orchestrator that still runs', () => {
+    const apps = [{ id: 'a', name: 'Alpha', path: '/p/alpha' }];
+    const ext = s({ id: 'omp-x', sessionId: 'x-uuid', cwd: '/p/alpha', kind: 'interactive' });
+    expect(projectList(apps, [ext], NOW)[0].agents).toBe(0);
+    expect(projectList(apps, [ext], NOW, ['x-uuid'])[0].agents).toBe(1);
+  });
 });
 
 describe('startAgentPane', () => {
