@@ -34,3 +34,9 @@ AC-3 blockiert: wartet auf Hapes Wahl. AC-1, AC-2 erledigt; AC-4..AC-8 folgen na
 - REVIEW-2 offen: [minor] ESRCH zwischen `alive()` und `process.kill` im `finally` verhindert das SIGTERM an den eigenen Dev-Server.
 - REVIEW-3 offen: [minor] Lebt der Server nach 20 s noch, geht seine PID verloren (`server = null`), `finally` räumt ihn nicht auf.
 - REVIEW-4 offen: [minor] Kopf des Messprotokolls nennt 530ba93; das gemessene Skript kam erst mit c95f045.
+
+## Abweichung AC-2 (Aufwand)
+
+Vertrag: „Aufwand in Tagen“. Hapes Regel (Aufwand in Tokens) und die Anweisung des Orchestrator-Proxys („Aufwand nie in Tagen schätzen“) gehen vor; die Spec nennt Aufwand in Tokens mit Messbasis. Keine Tage-Angabe.
+
+BLOCKIERT: AC-3 wartet auf Hapes Wahl (Option A/B/C); AC-4..AC-8 hängen davon ab.
