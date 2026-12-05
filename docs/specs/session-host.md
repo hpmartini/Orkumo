@@ -32,6 +32,8 @@ Lücken für das Ziel: (1) Shells sterben und haben keine stabile ID (`buildShel
 
 ## 2. Optionen (AC-2)
 
+Aufwand in Tokens (Hape-Regel). Messbasis = Phase 1 dieses Workers (eigenes Transkript, Opus): 87 Requests, 49 k Output-Tokens, 163 k neu geschriebener Kontext (Cache-Write), 9,9 M Cache-Read, Kontext am Ende 171 k. Phase 1 umfasste ≈ 12 gelesene Dateien, 1 Messskript mit 3 Läufen, 1 Spec. Die Optionen sind als Vielfaches davon geschätzt (Arbeitspakete in der Zeile); Cache-Read wächst mit der Kontextgröße, deshalb Resets eingerechnet. Schätzung, nicht gemessen.
+
 Vorbilder (aus Architekturwissen, Quellen nicht neu gelesen; tmux-Control-Mode hier geprüft): dtach/abduco = ein kleiner Prozess je Session, Unix-Socket, Client attach/detach – genau das Modell von `ptyHolder.js`. tmux = ein Server je Socket für alle Sessions; Client/Server-Protokoll versioniert, neuer Client vs. alter Server = „protocol version mismatch“, Sessions sterben bei Reboot (Resurrect = Plugin, startet Befehle neu). VS Code PTY-Host = ein Kindprozess für alle Terminals, überlebt Fenster-Reload, nicht App-Quit; „Revive“ nach Neustart = neue Shell + gespeicherter Scrollback. Zellij = Server je Session, Resurrection nach Reboot aus serialisiertem Layout + Befehl.
 
 ### Option A – Holder für alle Session-Arten (Empfehlung)
@@ -43,30 +45,30 @@ Jede PTY läuft in einem eigenen Holder; der Server hält keine.
 - Reboot: Holder schreibt beim Start ein Manifest `<data>/pty/<name>.json` (paneId, Harness, Session-ID, cwd, Args, Scrollback-Snapshot periodisch). Server findet beim Start Manifeste ohne lebenden Socket → Pane startet mit Resume-Args (`claude --resume <id>`, `omp -r <id>`); Shell: neue Shell im selben cwd + alter Scrollback ausgegraut.
 - Protokoll: `hello.v` einfrieren, nur additiv erweitern; Build B muss Holder aus Build A attachen (Testfall).
 
-| Kriterium                         |                                                                                                                                                                                                       |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bleibt bei Beenden/Update/Absturz | alles live: IDs, Rail, Threads, Scrollback (512 KB Backlog), Queue                                                                                                                                    |
-| Absturz eines Holders             | trifft nur seine Session                                                                                                                                                                              |
-| Reboot                            | fortsetzbar über Manifest + Resume-ID; Shell = neue Shell + alter Scrollback                                                                                                                          |
-| Aufwand                           | 4–6 Tage (Shell-Panes inkl. agents-ui-Release 2, attach/Zustellung 1, Manifest + Reboot 1,5, Prüfskripte AC-4..7 1)                                                                                   |
-| Risiko                            | niedrig: Mechanik seit #381/rc86 im Betrieb. Speicher: ≈ 46 MB je Holder (20 Sessions ≈ 0,9 GB); später Holder ohne Node (C, wie dtach) möglich                                                       |
-| Migration                         | keine: laufende Holder bleiben kompatibel; Shells ab Update gehalten                                                                                                                                  |
-| Testplan                          | Prüfskript AC-4 (SIGTERM), AC-5 (Build A→B + SIGKILL), AC-6 (alle Prozesse beenden, Server neu, Resume gleicher ID), AC-7 (`lsof` Server-ptmx = 0, auch während Zustellung), 20 Sessions über 3 Arten |
+| Kriterium                         |                                                                                                                                                                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Bleibt bei Beenden/Update/Absturz | alles live: IDs, Rail, Threads, Scrollback (512 KB Backlog), Queue                                                                                                                                                                                     |
+| Absturz eines Holders             | trifft nur seine Session                                                                                                                                                                                                                               |
+| Reboot                            | fortsetzbar über Manifest + Resume-ID; Shell = neue Shell + alter Scrollback                                                                                                                                                                           |
+| Aufwand                           | ≈ 3,5× Phase 1: ≈ 300 Requests, ≈ 170 k Output, ≈ 0,6 M neu geschriebener Kontext, ≈ 35 M Cache-Read; 1–2 Kontext-Resets (Shell-Panes inkl. agents-ui-Release ≈ 1×, attach/Zustellung ≈ 0,5×, Reboot-Manifest ≈ 1×, Prüfskripte AC-4..7 + Review ≈ 1×) |
+| Risiko                            | niedrig: Mechanik seit #381/rc86 im Betrieb. Speicher: ≈ 46 MB je Holder (20 Sessions ≈ 0,9 GB); später Holder ohne Node (C, wie dtach) möglich                                                                                                        |
+| Migration                         | keine: laufende Holder bleiben kompatibel; Shells ab Update gehalten                                                                                                                                                                                   |
+| Testplan                          | Prüfskript AC-4 (SIGTERM), AC-5 (Build A→B + SIGKILL), AC-6 (alle Prozesse beenden, Server neu, Resume gleicher ID), AC-7 (`lsof` Server-ptmx = 0, auch während Zustellung), 20 Sessions über 3 Arten                                                  |
 
 ### Option B – tmux
 
 Jede Session ist ein Fenster auf einem eigenen tmux-Socket (`tmux -L orkumo`); der Server spricht Control-Mode (`tmux -C`, über Pipes, kein PTY im Server). Geprüft hier: tmux 3.8 ist per Homebrew installiert (nicht Teil von Orkumo); `tmux -L <eigener-socket> -C new-session` läuft ohne tty über Pipes (`%begin/%end/%sessions-changed/%exit`).
 
-| Kriterium |                                                                                                                                                                                                                                            |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Bleibt    | live bei Beenden/Update/Absturz von Orkumo; Scrollback in tmux                                                                                                                                                                             |
-| Absturz   | tmux-Server-Absturz beendet **alle** Sessions                                                                                                                                                                                              |
-| Update    | tmux-Update (brew) bei laufendem Server: alter Server/neuer Client können am Protokoll scheitern („protocol version mismatch“; aus Erfahrung, hier nicht reproduziert) → Sessions unerreichbar bis Neustart des tmux-Servers (= alles weg) |
-| Reboot    | stirbt; Fortsetzen wie A (Manifest + Resume) nötig                                                                                                                                                                                         |
-| Aufwand   | 7–10 Tage (Control-Mode-Parser, Ausgabe/Resize/Alternate-Screen-Abgleich mit xterm.js, Präfix-Taste/Maus-Kollisionen mit claude/omp-TUIs, Bündeln oder Voraussetzen von tmux)                                                              |
-| Risiko    | hoch: externe Abhängigkeit (nicht in Orkumo gebündelt), Rendering-Unterschiede bei TUIs, Single Point of Failure                                                                                                                           |
-| Migration | alle laufenden Holder-Sessions bis zum Ende weiter über Holder bedienen (zwei Pfade parallel)                                                                                                                                              |
-| Testplan  | wie A + tmux-Versionswechsel                                                                                                                                                                                                               |
+| Kriterium |                                                                                                                                                                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bleibt    | live bei Beenden/Update/Absturz von Orkumo; Scrollback in tmux                                                                                                                                                                                      |
+| Absturz   | tmux-Server-Absturz beendet **alle** Sessions                                                                                                                                                                                                       |
+| Update    | tmux-Update (brew) bei laufendem Server: alter Server/neuer Client können am Protokoll scheitern („protocol version mismatch“; aus Erfahrung, hier nicht reproduziert) → Sessions unerreichbar bis Neustart des tmux-Servers (= alles weg)          |
+| Reboot    | stirbt; Fortsetzen wie A (Manifest + Resume) nötig                                                                                                                                                                                                  |
+| Aufwand   | ≈ 6× Phase 1: ≈ 520 Requests, ≈ 290 k Output, ≈ 1 M neu, ≈ 60 M Cache-Read; 3 Kontext-Resets (Control-Mode-Parser, xterm.js-Abgleich Resize/Alternate-Screen, Präfix/Maus-Kollisionen mit claude/omp, tmux bündeln oder voraussetzen, Reboot wie A) |
+| Risiko    | hoch: externe Abhängigkeit (nicht in Orkumo gebündelt), Rendering-Unterschiede bei TUIs, Single Point of Failure                                                                                                                                    |
+| Migration | alle laufenden Holder-Sessions bis zum Ende weiter über Holder bedienen (zwei Pfade parallel)                                                                                                                                                       |
+| Testplan  | wie A + tmux-Versionswechsel                                                                                                                                                                                                                        |
 
 Kein Beleg, dass tmux besser ist als eigene Holder → nach Guardrail nicht wählbar ohne Hapes ausdrückliches Wort.
 
@@ -74,21 +76,21 @@ Kein Beleg, dass tmux besser ist als eigene Holder → nach Guardrail nicht wäh
 
 Ein Daemon (LaunchAgent, `KeepAlive`) hält alle PTYs; der Server ist Client.
 
-| Kriterium |                                                                                                                               |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Bleibt    | live bei Beenden/Update/Absturz des Servers                                                                                   |
-| Absturz   | Daemon-Absturz beendet **alle** Sessions (launchd startet nur den Daemon neu, nicht die PTYs)                                 |
-| Update    | Daemon-Update beendet alle Sessions, außer Master-FD-Übergabe an den neuen Daemon (SCM_RIGHTS, in Node nur per natives Modul) |
-| Reboot    | Daemon startet bei Login und kann Sessions selbst fortsetzen                                                                  |
-| Aufwand   | 8–12 Tage (Daemon, Plist-Installation/Deinstallation, FD-Übergabe, Signierung/TCC des Daemon-Binarys, Migration)              |
-| Risiko    | hoch: Single Point of Failure, launchd-Installation im Updater, TCC-Grants an neuem Binary                                    |
-| Migration | laufende Holder parallel weiterbedienen                                                                                       |
-| Speicher  | ein Prozess (Schätzung ≈ 50 MB für alle, nicht gemessen)                                                                      |
-| Testplan  | wie A + Daemon-Update mit FD-Übergabe                                                                                         |
+| Kriterium |                                                                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Bleibt    | live bei Beenden/Update/Absturz des Servers                                                                                                                                                      |
+| Absturz   | Daemon-Absturz beendet **alle** Sessions (launchd startet nur den Daemon neu, nicht die PTYs)                                                                                                    |
+| Update    | Daemon-Update beendet alle Sessions, außer Master-FD-Übergabe an den neuen Daemon (SCM_RIGHTS, in Node nur per natives Modul)                                                                    |
+| Reboot    | Daemon startet bei Login und kann Sessions selbst fortsetzen                                                                                                                                     |
+| Aufwand   | ≈ 8× Phase 1: ≈ 700 Requests, ≈ 390 k Output, ≈ 1,3 M neu, ≈ 80 M Cache-Read; 4 Kontext-Resets (Daemon, Plist-Installation im Updater, FD-Übergabe per nativem Modul, Signierung/TCC, Migration) |
+| Risiko    | hoch: Single Point of Failure, launchd-Installation im Updater, TCC-Grants an neuem Binary                                                                                                       |
+| Migration | laufende Holder parallel weiterbedienen                                                                                                                                                          |
+| Speicher  | ein Prozess (Schätzung ≈ 50 MB für alle, nicht gemessen)                                                                                                                                         |
+| Testplan  | wie A + Daemon-Update mit FD-Übergabe                                                                                                                                                            |
 
 ## 3. Empfehlung
 
-**Option A.** Sie schließt die gemessenen Lücken (Shells, attach, Zustellung, Reboot-Verzeichnis) mit der Mechanik, die heute schon Agent-Panes über Beenden, `kill -9` und Update trägt. Jede Session hat ihren eigenen Prozess: ein Absturz oder Update trifft nie alle. launchd und tmux lösen kein gemessenes Problem, bringen aber einen Single Point of Failure. Preis: Speicher je Holder (≈ 46 MB); wenn das bei 20+ Sessions stört, ist ein nativer Holder (dtach-artig) ein späterer, abgegrenzter Schritt.
+**Option A.** Sie schließt die gemessenen Lücken (Shells, attach, Zustellung, Reboot-Verzeichnis) mit der Mechanik, die heute schon Agent-Panes über Beenden, `kill -9` und Update trägt. Jede Session hat ihren eigenen Prozess: ein Absturz oder Update trifft nie alle. launchd und tmux lösen kein gemessenes Problem, bringen aber einen Single Point of Failure. Kleinster Aufwand (≈ 3,5× Phase 1 statt 6× bzw. 8×). Preis: Speicher je Holder (≈ 46 MB); wenn das bei 20+ Sessions stört, ist ein nativer Holder (dtach-artig) ein späterer, abgegrenzter Schritt.
 
 ## 4. Offene Entscheidungen für Hape
 
