@@ -1539,7 +1539,7 @@ const ATTACH_PIECE_BYTES = 256;
 const ATTACH_PIECE_GAP_MS = 30;
 /** Enter waits for this much silence after the text, at most ATTACH_ENTER_CAP_MS */
 const ATTACH_ENTER_QUIET_MS = 700;
-const ATTACH_ENTER_CAP_MS = 8000;
+const ATTACH_ENTER_CAP_MS = 4000;
 
 /**
  * Cuts the keys of a message into writes of at most ATTACH_PIECE_BYTES bytes, never inside a
