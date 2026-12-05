@@ -659,3 +659,29 @@ export function fetchHarnessModels(harness: 'claude' | 'omp'): Promise<HarnessMo
   }
   return list;
 }
+
+/** An info message (`orkumo send --info`): metadata and a preview, never the whole text */
+export interface MailSummary {
+  id: string;
+  to: { id: string; name?: string | null; key?: string | null } | null;
+  from: { id: string | null; name?: string | null } | null;
+  status: string | null;
+  createdAt: string | null;
+  durationMs: number | null;
+  tokens: number | null;
+  chars: number;
+  preview: string;
+  readAt: string | null;
+}
+
+/** The info messages of all agents, newest first (`GET /api/agents/mailbox`) */
+export function fetchMailbox(): Promise<{ messages: MailSummary[] }> {
+  return request('/agents/mailbox');
+}
+
+/** One message with its whole text; reading it marks it read */
+export function fetchMailMessage(
+  id: string
+): Promise<MailSummary & { kind: string; text: string }> {
+  return request(`/agents/mailbox/${encodeURIComponent(id)}?read=1`);
+}

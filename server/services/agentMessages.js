@@ -21,6 +21,8 @@ export const messageSenderSchema = {
     .refine((t) => !/[\x00-\x1f\x7f]/.test(t), 'Sender must not contain control characters')
     .optional(),
   source: z.enum(['cli', 'ui', 'answer']).optional(),
+  // 'info' wakes nobody: the message goes into the mailbox, not into the agent (agentMailbox.js)
+  level: z.enum(['wake', 'info']).optional(),
 };
 
 /**
@@ -77,6 +79,33 @@ export function replySource(text) {
   return DIALOG_KEY.test(typed) || typed.startsWith('!') ? 'answer' : 'ui';
 }
 
+/**
+ * Keeps a message of level 'info' in the mailbox instead of typing it: the target runs no turn
+ * for it and its context does not grow (docs/konzept-nachrichtenzustellung.md, "Auslöse-Regel").
+ * Answers the request and returns true; false for every other message, which goes on as before.
+ *
+ * @param {object} req the request
+ * @param {object} res the response
+ * @param {{ add: Function }|undefined} mailbox
+ * @param {{ id: string, key: string }} to the target
+ */
+async function keptInMailbox(req, res, mailbox, to, describeSender) {
+  if (req.body.level !== 'info' || !mailbox) return false;
+  const from = req.body.from
+    ? { id: req.body.from, ...(await describeSender?.(req.body.from)) }
+    : null;
+  const kept = mailbox.add({
+    to,
+    text: req.body.text,
+    from,
+    status: from?.status ?? null,
+    durationMs: from?.durationMs ?? null,
+    tokens: from?.tokens ?? null,
+  });
+  res.json({ id: kept.id, delivered: false, queued: false, kept: 'mailbox' });
+  return true;
+}
+
 /** Tells the host a message was accepted; what the host does with it never fails the request */
 async function accepted(onAccepted, req) {
   try {
@@ -121,6 +150,9 @@ async function submittedText(req, tagPeerMessage) {
  *   or held (the thread of a chat records its first request there); never fails the request
  * @param {(signal: { paneId: string, from: string|null }) => void} [deps.onUnreachable] an
  *   `orkumo send` (source 'cli') found no agent in the pane: a blockade (blockadeReports.js)
+ * @param {object} [deps.mailbox] keeps a message of level 'info' without typing it (agentMailbox.js)
+ * @param {(id: string) => Promise<object>} [deps.describeSender] name, status, duration and
+ *   tokens of the sending agent, stored with an info message
  * @returns {(req: object, res: object) => Promise<void>}
  */
 export function createPaneMessageHandler({
@@ -130,8 +162,12 @@ export function createPaneMessageHandler({
   tagPeerMessage,
   onAccepted,
   onUnreachable,
+  mailbox,
+  describeSender,
 }) {
   return async (req, res) => {
+    const to = { id: req.params.paneId, key: `pane:${req.params.paneId}` };
+    if (await keptInMailbox(req, res, mailbox, to, describeSender)) return;
     if (guardEnding && (await guardEnding(req, res, { paneId: req.params.paneId }))) return;
     req.body.text = await submittedText(req, tagPeerMessage);
     // 404 only when the pane has no agent terminal at all: a pane whose agent is busy keeps the
@@ -170,6 +206,8 @@ export function createPaneMessageHandler({
  * @param {(req: object) => Promise<void>} [deps.onAccepted] as for the pane route; also after a
  *   reply that `replySession` took
  * @param {(res: object, error: Error) => void} deps.sendError answers a failed request
+ * @param {object} [deps.mailbox] as for the pane route
+ * @param {(id: string) => Promise<object>} [deps.describeSender] as for the pane route
  * @returns {(req: object, res: object) => Promise<void>}
  */
 export function createReplyHandler({
@@ -180,9 +218,13 @@ export function createReplyHandler({
   tagPeerMessage,
   onAccepted,
   sendError,
+  mailbox,
+  describeSender,
 }) {
   return async (req, res) => {
     try {
+      const to = { id: req.params.id, key: `job:${req.params.id}` };
+      if (await keptInMailbox(req, res, mailbox, to, describeSender)) return;
       if (guardEnding && (await guardEnding(req, res, { ref: req.params.id }))) return;
       req.body.text = await submittedText(req, tagPeerMessage);
       const mode = req.body.mode || 'auto';
