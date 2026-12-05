@@ -70,10 +70,10 @@ async function realServer(port, secret) {
       DEVHUB_PREMIUM_DIR: '/nonexistent-orkumo-modules',
       CLAUDE_CLI_PATH: path.join(ROOT, 'test/fixtures/fake-gh/claude'),
       ELECTRON_MODE: 'true',
-      DEVORBIT_RENDERER_SECRET: secret,
     },
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
+  child.send({ type: 'renderer-secret', secret });
   for (let i = 0; i < 120; i++) {
     const up = await fetch(`http://127.0.0.1:${port}/api/config`).then(
       (r) => r.ok,

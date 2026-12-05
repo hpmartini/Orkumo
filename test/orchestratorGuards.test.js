@@ -338,14 +338,14 @@ beforeAll(async () => {
       CLAUDE_CONFIG_DIR: path.join(home, '.claude'),
       SERVER_PORT: String(port),
       DEVORBIT_DATA_PATH: data,
-      DEVORBIT_RENDERER_SECRET: SECRET,
       // the server was started from an agent pane: background jobs must not inherit its pane id
       ORKUMO_PANE_ID: 'orch-launcher',
       CLAUDE_CLI_PATH: path.join(home, 'claude'),
       DEVHUB_PREMIUM_DIR: '/nonexistent-orkumo-modules',
     },
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
+  server.send({ type: 'renderer-secret', secret: SECRET });
   api = `http://127.0.0.1:${port}/api`;
   await waitFor(`${api}/orchestrator/reports`);
 }, 90_000);

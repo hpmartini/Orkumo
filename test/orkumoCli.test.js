@@ -106,6 +106,50 @@ async function cli(argv, routes = {}, extra = {}) {
   return { code, out: out.join('\n'), err: err.join('\n'), calls: api.calls };
 }
 
+describe('send removes the leftover withdraw-token directory', () => {
+  const sendRoutes = { 'POST /agents/job1/reply': () => [200, { id: 'm1', delivered: true }] };
+  let tmp;
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-tmpdir-'));
+  });
+  afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const uid = process.getuid();
+
+  it('removes <tmpdir>/orkumo-withdraw-<uid>/ when it is a real directory of this user', async () => {
+    const dir = path.join(tmp, `orkumo-withdraw-${uid}`);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'tok'), 'x');
+    const r = await cli(['send', 'job1', 'hi'], sendRoutes, { deps: { tmpdir: tmp } });
+    expect(r.code).toBe(0);
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it('leaves a symlink of that name alone and still sends', async () => {
+    const target = path.join(tmp, 'elsewhere');
+    fs.mkdirSync(target);
+    fs.writeFileSync(path.join(target, 'keep'), 'x');
+    const link = path.join(tmp, `orkumo-withdraw-${uid}`);
+    fs.symlinkSync(target, link);
+    const r = await cli(['send', 'job1', 'hi'], sendRoutes, { deps: { tmpdir: tmp } });
+    expect(r.code).toBe(0);
+    expect(fs.existsSync(path.join(target, 'keep'))).toBe(true);
+    expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+  });
+
+  it('cleans a given tmpdir once per process, not on every send', async () => {
+    const dir = path.join(tmp, `orkumo-withdraw-${uid}`);
+    await cli(['send', 'job1', 'hi'], sendRoutes, { deps: { tmpdir: tmp } });
+    fs.mkdirSync(dir); // reappears after the first send
+    await cli(['send', 'job1', 'hi'], sendRoutes, { deps: { tmpdir: tmp } });
+    expect(fs.existsSync(dir)).toBe(true);
+  });
+
+  it('does not fail when there is nothing to remove', async () => {
+    const r = await cli(['send', 'job1', 'hi'], sendRoutes, { deps: { tmpdir: tmp } });
+    expect(r.code).toBe(0);
+  });
+});
+
 describe('parseArgs', () => {
   it('reads commands, flags with and without "="', () => {
     expect(parseArgs(['agents', '--all', '--json'])).toEqual({
@@ -1090,119 +1134,45 @@ describe('delivery queue (orkumo send / orkumo queue)', () => {
     expect(out).toContain('delivered  2026-11-13T11:00:05.000Z  job1 (fix login)  done');
   });
 
-  describe('withdraw token', () => {
-    let tokens;
-    beforeEach(() => {
-      tokens = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-wt-'));
-    });
-    afterEach(() => fs.rmSync(tokens, { recursive: true, force: true }));
-    const withDir = (extra = {}) => ({ ...extra, deps: { withdrawDir: tokens } });
-
-    it('send: keeps the token of a queued message in a 0600 file, prints nothing of it', async () => {
-      const { code, out } = await cli(
-        ['send', 'job1', 'hello'],
-        {
-          'POST /agents/job1/reply': () => [
-            200,
-            {
-              id: 'm-7',
-              delivered: false,
-              queued: true,
-              position: 1,
-              withdrawToken: 'tok-secret-1',
-            },
-          ],
-        },
-        withDir()
+  describe('withdraw is UI only (agents cannot be told apart safely)', () => {
+    it('queue withdraw: says so, exits 1 and sends no request at all', async () => {
+      const { code, err, out, calls } = await cli(['queue', 'withdraw', 'm-7']);
+      expect(code).toBe(1);
+      expect(err).toContain(
+        'Withdrawing is only possible from the Orkumo UI for now (agents cannot be told apart safely).'
       );
+      expect(out).toBe('');
+      expect(calls).toEqual([]);
+    });
+
+    it('queue withdraw --json: the same, no request', async () => {
+      const { code, calls } = await cli(['queue', 'withdraw', '--json', 'm-7']);
+      expect(code).toBe(1);
+      expect(calls).toEqual([]);
+    });
+
+    it('send: keeps no token file and sends no withdraw header, whatever the server answers', async () => {
+      const before = new Set(
+        fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('orkumo-withdraw'))
+      );
+      const { code, out, calls } = await cli(['send', 'job1', 'hello'], {
+        'POST /agents/job1/reply': () => [
+          200,
+          { id: 'm-7', delivered: false, queued: true, position: 1, withdrawToken: 'tok-secret-1' },
+        ],
+      });
       expect(code).toBe(0);
       expect(out).not.toContain('tok-secret-1');
-      const file = path.join(tokens, 'm-7');
-      expect(fs.readFileSync(file, 'utf8')).toBe('tok-secret-1');
-      expect(fs.statSync(file).mode & 0o777).toBe(0o600);
-      expect(fs.statSync(tokens).mode & 0o777).toBe(0o700);
-    });
-
-    it('send --json: the token is not in the output', async () => {
-      const { out } = await cli(
-        ['send', '--json', 'job1', 'hello'],
-        {
-          'POST /agents/job1/reply': () => [
-            200,
-            {
-              id: 'm-8',
-              delivered: false,
-              queued: true,
-              position: 1,
-              withdrawToken: 'tok-secret-2',
-            },
-          ],
-        },
-        withDir()
-      );
-      expect(out).not.toContain('tok-secret-2');
-      expect(fs.existsSync(path.join(tokens, 'm-8'))).toBe(true);
-    });
-
-    it('send: a delivered message keeps no token', async () => {
-      await cli(
-        ['send', 'job1', 'hello'],
-        { 'POST /agents/job1/reply': () => [200, { id: 'm-9', delivered: true, queued: false }] },
-        withDir()
-      );
-      expect(fs.readdirSync(tokens)).toEqual([]);
-    });
-
-    it('queue withdraw: sends a DELETE with the kept token in a header, prints Withdrawn, drops the file', async () => {
-      fs.writeFileSync(path.join(tokens, 'm-7'), 'tok-secret-1');
-      const { code, out, calls } = await cli(
-        ['queue', 'withdraw', 'm-7'],
-        { 'DELETE /agents/delivery-queue/m-7': () => [200, { ok: true, state: 'withdrawn' }] },
-        withDir()
-      );
-      expect(code).toBe(0);
-      expect(out).toBe('Withdrawn m-7');
-      const call = calls.find((c) => c.method === 'DELETE');
-      expect(call.route).toBe('/agents/delivery-queue/m-7');
-      expect(call.body).toBeUndefined();
-      expect(call.headers['X-Orkumo-Withdraw-Token']).toBe('tok-secret-1');
-      expect(fs.existsSync(path.join(tokens, 'm-7'))).toBe(false);
-    });
-
-    it('queue withdraw: without a kept token it exits 1 and sends nothing', async () => {
-      const { code, err, calls } = await cli(['queue', 'withdraw', 'm-7'], {}, withDir());
-      expect(code).toBe(1);
-      expect(err).toMatch(/no withdraw token/);
-      expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
-    });
-
-    it('queue withdraw: an id that is no file name finds no token', async () => {
-      fs.writeFileSync(path.join(path.dirname(tokens), 'evil-token'), 'x');
-      const { code, calls } = await cli(['queue', 'withdraw', '../evil-token'], {}, withDir());
-      expect(code).toBe(1);
-      expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
-      fs.rmSync(path.join(path.dirname(tokens), 'evil-token'), { force: true });
-    });
-
-    it('queue withdraw: names the reason and exits 1 for 404, 409 and 403', async () => {
-      for (const [status, text] of [
-        [404, /unknown message id/],
-        [409, /already delivered or in flight/],
-        [403, /refused/],
-      ]) {
-        fs.writeFileSync(path.join(tokens, 'm-7'), 'tok');
-        const { code, err } = await cli(
-          ['queue', 'withdraw', 'm-7'],
-          { 'DELETE /agents/delivery-queue/m-7': () => [status, { ok: false, error: 'no' }] },
-          withDir()
-        );
-        expect(code).toBe(1);
-        expect(err).toMatch(text);
-      }
+      const created = fs
+        .readdirSync(os.tmpdir())
+        .filter((n) => n.startsWith('orkumo-withdraw') && !before.has(n));
+      expect(created).toEqual([]);
+      for (const call of calls)
+        expect(JSON.stringify(call.headers ?? {}).toLowerCase()).not.toContain('withdraw');
     });
   });
 
-  it('queue withdraw: needs exactly one id', async () => {
+  it('queue withdraw: still needs exactly one id', async () => {
     const { code, err } = await cli(['queue', 'withdraw']);
     expect(code).toBe(2);
     expect(err).toMatch(/one message id/);

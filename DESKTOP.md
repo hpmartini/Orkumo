@@ -327,7 +327,7 @@ None - the app works out of the box!
 
 The backend listens on `127.0.0.1` only (Docker: every interface; `DEVORBIT_LISTEN_HOST` opts in to another address) and answers browser requests from loopback origins (`localhost`, `127.0.0.1`, `[::1]`, any port). Add more with `CORS_ORIGINS=https://a.example,https://b.example`.
 
-The packaged app loads the UI via `file://`, which sends `Origin: null` (fetch) and `file://` (WebSocket). Those origins, which any sandboxed iframe or local file can send too, are accepted only with the per-launch secret the Electron main process adds as `X-Orkumo-Renderer` to the main and quick windows' top-frame requests (`electron/rendererSecret.js`, server env `DEVORBIT_RENDERER_SECRET`); the built-in browser and frames inside the app never get it.
+The packaged app loads the UI via `file://`, which sends `Origin: null` (fetch) and `file://` (WebSocket). Those origins, which any sandboxed iframe or local file can send too, are accepted only with the per-launch secret the Electron main process adds as `X-Orkumo-Renderer` to the main and quick windows' top-frame requests (`electron/rendererSecret.js`, handed to the server over the fork IPC channel, never through its environment); the built-in browser and frames inside the app never get it.
 
 ## Contributing
 
