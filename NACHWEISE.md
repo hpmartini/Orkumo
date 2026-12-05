@@ -25,3 +25,12 @@ Bericht: `~/MAGOS/system/runs/handoff/orkumo-session-host.md` · Spec: [docs/spe
 ## Stand
 
 AC-3 blockiert: wartet auf Hapes Wahl. AC-1, AC-2 erledigt; AC-4..AC-8 folgen nach der Wahl im selben Branch.
+
+## Review Runde 2/2
+
+0 blocker, 0 major. Offene minor (laut Vertrag nach Runde 2 nicht nachgebessert):
+
+- REVIEW-1 offen: [minor] `scripts/review/session-host-ac1.mjs` Aufräumen killt per SIGKILL auch früh gestorbene PIDs; bei PID-Wrap (Lauf verbraucht ~36 000 PIDs) könnte ein fremder Prozess getroffen werden. Abhilfe: PPID/Kommando vor dem Kill prüfen.
+- REVIEW-2 offen: [minor] ESRCH zwischen `alive()` und `process.kill` im `finally` verhindert das SIGTERM an den eigenen Dev-Server.
+- REVIEW-3 offen: [minor] Lebt der Server nach 20 s noch, geht seine PID verloren (`server = null`), `finally` räumt ihn nicht auf.
+- REVIEW-4 offen: [minor] Kopf des Messprotokolls nennt 530ba93; das gemessene Skript kam erst mit c95f045.
