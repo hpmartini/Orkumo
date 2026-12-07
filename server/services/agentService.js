@@ -19,7 +19,7 @@ import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { EventEmitter } from 'events';
-import { spawnPty } from './ptyFds.js';
+import { spawnHeldPty } from './heldPty.js';
 import { getConfig } from './configService.js';
 import { readBridgeEntry, appSessionUrl, fetchAppSessionInfo } from './appSessions.js';
 import {
@@ -1535,26 +1535,29 @@ export async function interruptSession(id) {
   triggerRefresh();
 }
 
-/** `raw`: write the keys as they are, without Enter (interrupt) */
-function replyViaAttach(id, cwd, message, { raw = false } = {}) {
+/**
+ * `raw`: write the keys as they are, without Enter (interrupt). The `claude attach` runs in a
+ * holder (kind `delivery`), so the server holds no PTY master; a restart ends a cut-off one.
+ */
+async function replyViaAttach(id, cwd, message, { raw = false } = {}) {
+  const bin = resolveClaudeBinary();
+  if (!bin) throw new Error('Claude CLI not found');
+  const proc = await spawnHeldPty({
+    id: `delivery-${id}-${Date.now()}`,
+    kind: 'delivery',
+    file: bin,
+    args: ['attach', id],
+    cols: 140,
+    rows: 40,
+    cwd: fs.existsSync(cwd || '') ? cwd : os.homedir(),
+    env: { ...process.env, TERM: 'xterm-256color' },
+  });
   return new Promise((resolve, reject) => {
-    const bin = resolveClaudeBinary();
-    if (!bin) {
-      reject(new Error('Claude CLI not found'));
-      return;
-    }
     let output = '';
     let settled = false;
     let quietTimer = null;
     let capTimer = null;
     let sent = false;
-    const proc = spawnPty(bin, ['attach', id], {
-      name: 'xterm-256color',
-      cols: 140,
-      rows: 40,
-      cwd: fs.existsSync(cwd || '') ? cwd : os.homedir(),
-      env: { ...process.env, TERM: 'xterm-256color' },
-    });
     const finish = (error) => {
       if (settled) return;
       settled = true;
@@ -1606,6 +1609,7 @@ function replyViaAttach(id, cwd, message, { raw = false } = {}) {
       if (!sent) finish(new Error(`attach exited before the prompt was ready (code ${exitCode})`));
       else finish();
     });
+    proc.start();
   });
 }
 

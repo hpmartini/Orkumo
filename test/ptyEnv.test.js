@@ -1,12 +1,26 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-// Fake PTY: only the spawn options matter here
-const spawn = vi.hoisted(() =>
-  vi.fn(() => ({ pid: 4242, write() {}, kill() {}, onData() {}, onExit() {} }))
-);
-vi.mock('node-pty', () => ({ spawn, default: { spawn } }));
+// Fake holder: only the spawn spec matters here
+const specs = vi.hoisted(() => []);
+vi.mock('../server/services/heldPty.js', () => ({
+  heldPtySockets: () => [],
+  removeStaleSocket: () => {},
+  connectHeldPty: async () => null,
+  spawnHeldPty: async (spec) => {
+    specs.push(spec);
+    return {
+      pid: 4242,
+      hello: { id: spec.id, kind: spec.kind, cwd: spec.cwd, file: spec.file, backlog: '' },
+      start() {},
+      onData() {},
+      onExit() {},
+      write() {},
+      kill() {},
+    };
+  },
+}));
 
-const { createPtySession, killPtySession } = await import('../server/services/ptyService.js');
+const { openTerminalPty, killPtySession } = await import('../server/services/ptyService.js');
 
 const LAUNCHER = {
   NO_COLOR: '1',
@@ -35,10 +49,10 @@ describe('PTY env when the server was launched from an agent or CI shell', () =>
     }
   });
 
-  it('keeps color-disabling launcher variables out of the terminal', () => {
+  it('keeps color-disabling launcher variables out of the terminal', async () => {
     Object.assign(process.env, LAUNCHER);
-    createPtySession('env-test', '/tmp', 80, 24, { command: 'claude', args: ['attach', 'x'] });
-    const { env } = spawn.mock.calls.at(-1)[2];
+    await openTerminalPty('env-test', '/tmp', 80, 24, { command: 'claude', args: ['attach', 'x'] });
+    const { env } = specs.at(-1);
     expect(env).not.toHaveProperty('NO_COLOR');
     expect(env).not.toHaveProperty('FORCE_COLOR');
     expect(env).not.toHaveProperty('CI');
@@ -46,19 +60,19 @@ describe('PTY env when the server was launched from an agent or CI shell', () =>
     expect(env.COLORTERM).toBe('truecolor');
   });
 
-  it('drops the launching terminal’s identity, so TUIs probe xterm.js instead (Kitty graphics)', () => {
+  it('drops the launching terminal’s identity, so TUIs probe xterm.js instead (Kitty graphics)', async () => {
     Object.assign(process.env, LAUNCHER);
-    createPtySession('env-test', '/tmp', 80, 24, { command: 'claude', args: ['attach', 'x'] });
-    const { env } = spawn.mock.calls.at(-1)[2];
+    await openTerminalPty('env-test', '/tmp', 80, 24, { command: 'claude', args: ['attach', 'x'] });
+    const { env } = specs.at(-1);
     for (const key of ['TERM_PROGRAM', 'TERMINFO', 'GHOSTTY_RESOURCES_DIR', 'PI_SESSION_ID'])
       expect(env).not.toHaveProperty(key);
     expect(env.HOME).toBeTruthy();
   });
 
-  it('drops the launching agent session, so `orkumo send` in a pane does not sign as it', () => {
+  it('drops the launching agent session, so `orkumo send` in a pane does not sign as it', async () => {
     Object.assign(process.env, LAUNCHER);
-    createPtySession('env-test', '/tmp', 80, 24, { command: 'claude', args: ['attach', 'x'] });
-    const { env } = spawn.mock.calls.at(-1)[2];
+    await openTerminalPty('env-test', '/tmp', 80, 24, { command: 'claude', args: ['attach', 'x'] });
+    const { env } = specs.at(-1);
     for (const key of [
       'PI_SESSION_ID',
       'CLAUDECODE',
@@ -69,14 +83,14 @@ describe('PTY env when the server was launched from an agent or CI shell', () =>
       expect(env).not.toHaveProperty(key);
   });
 
-  it('still passes them when the caller sets them explicitly', () => {
+  it('still passes them when the caller sets them explicitly', async () => {
     Object.assign(process.env, LAUNCHER);
-    createPtySession('env-test', '/tmp', 80, 24, {
+    await openTerminalPty('env-test', '/tmp', 80, 24, {
       command: 'claude',
       args: ['attach', 'x'],
       env: { NO_COLOR: '1' },
     });
-    expect(spawn.mock.calls.at(-1)[2].env.NO_COLOR).toBe('1');
+    expect(specs.at(-1).env.NO_COLOR).toBe('1');
   });
 });
 

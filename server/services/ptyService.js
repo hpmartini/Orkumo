@@ -1,11 +1,12 @@
 /**
  * PTY Service - Manages pseudo-terminal sessions for real terminal emulation.
  *
- * Shells run as PTYs of this process and end with it. Agent PTYs run in a holder process each
- * (`heldPty.js`), so closing their pane, reloading the page, restarting the server or quitting
- * Electron only detaches them.
+ * Every PTY runs in a holder process of its own (`heldPty.js`), so restarting the server, an
+ * update or quitting Electron only detaches it; the server holds no PTY master. `kind` says what
+ * ends it: an `agent` pane's PTY ends only when stopped, a `terminal` (shell, `claude attach`
+ * view) when no socket reclaims it (`index.js`), a `delivery` (`claude attach` typing a reply)
+ * when its reply is in.
  */
-import { spawnPty } from './ptyFds.js';
 import fs from 'fs';
 import { EventEmitter } from 'events';
 import { exec } from 'child_process';
@@ -14,7 +15,7 @@ import { connectHeldPty, heldPtySockets, removeStaleSocket, spawnHeldPty } from 
 
 // Store active PTY sessions
 const ptySessions = new Map();
-/** Output kept per agent PTY, replayed to a client that reattaches */
+/** Output kept per PTY, replayed to a client that reattaches */
 const BACKLOG_CHARS = 512 * 1024;
 
 // Event emitter for PTY events
@@ -205,10 +206,7 @@ function spawnErrorMessage(command, error) {
   );
 }
 
-/** Registers `session` (its `pty` local or held) and relays its output and exit as ptyEvents */
-/** The env of `spec` carries this PTY's pane id (recorded: whether the agent's env has it) */
-const paneEnvSetBy = (spec, sessionId) => spec.env.ORKUMO_PANE_ID === paneIdOf(sessionId);
-
+/** Registers held `session` and relays its output and exit as ptyEvents */
 function addSession(session) {
   const { id: sessionId, pty: ptyProcess } = session;
   // A reconnect reuses the sessionId and replaces this PTY; a replaced PTY must not
@@ -217,11 +215,9 @@ function addSession(session) {
 
   ptyProcess.onData((data) => {
     if (!isCurrent()) return;
-    if (session.held) {
-      session.backlog += data;
-      if (session.backlog.length > BACKLOG_CHARS)
-        session.backlog = session.backlog.slice(-BACKLOG_CHARS);
-    }
+    session.backlog += data;
+    if (session.backlog.length > BACKLOG_CHARS)
+      session.backlog = session.backlog.slice(-BACKLOG_CHARS);
     if (paneIdOf(sessionId)) noteOutput(session);
     ptyEvents.emit('data', { sessionId, data });
   });
@@ -236,73 +232,34 @@ function addSession(session) {
 }
 
 /**
- * Create a PTY session of this process (shells, `claude attach`): it ends with the server
- * @param {string} sessionId - Unique identifier for the session
- * @param {string} cwd - Working directory for the terminal
- * @param {number} cols - Terminal columns
- * @param {number} rows - Terminal rows
- * @param {object} options - Additional options
- * @param {string} options.command - Custom command to run (defaults to shell)
- * @param {string[]} options.args - Command arguments
- * @param {object} options.env - Additional environment variables
- * @returns {object} Session info
+ * Opens a terminal PTY (shell, `claude attach` view): reattaches to the one still running under
+ * `sessionId` (a shell pane's id is stable: `shell:<n>:<cwd>`), else starts it in a holder.
+ * @returns {Promise<object>} like `openAgentPty`
  */
-export function createPtySession(
+export async function openTerminalPty(
   sessionId,
   cwd = process.env.HOME,
   cols = 80,
   rows = 24,
   options = {}
 ) {
-  // Kill existing session if any
-  if (ptySessions.has(sessionId)) {
-    killPtySession(sessionId);
-  }
-
-  try {
-    const spec = spawnSpec(cwd, options, sessionId);
-    const ptyProcess = spawnPty(spec.file, spec.args, {
-      name: 'xterm-256color',
-      cols,
-      rows,
-      cwd: spec.cwd,
-      env: spec.env,
-    });
-    addSession({
-      id: sessionId,
-      pty: ptyProcess,
-      cwd: spec.cwd,
-      shell: spec.file,
-      type: spec.type,
-      createdAt: Date.now(),
-      held: false,
-      paneEnvSet: paneEnvSetBy(spec, sessionId),
-    });
-    return {
-      success: true,
-      sessionId,
-      pid: ptyProcess.pid,
-      shell: spec.file,
-      type: spec.type,
-    };
-  } catch (error) {
-    console.error(`[PTY] Failed to create session ${sessionId}:`, error);
-    console.error(`[PTY] PATH: ${process.env.PATH?.substring(0, 200)}...`);
-    return { success: false, error: spawnErrorMessage(options.command || defaultShell, error) };
-  }
+  const running = ptySessions.get(sessionId);
+  if (running?.kind === 'terminal')
+    return { success: true, reattached: true, ...sessionInfo(running) };
+  return startHeldSession(sessionId, cwd, cols, rows, options, 'terminal');
 }
 
-/** A held agent PTY as a session (`hello`: what its holder reported) */
+/** A held PTY as a session (`hello`: what its holder reported; an older holder ran agents only) */
 function addHeldSession(held) {
   const { hello } = held;
   addSession({
     id: hello.id,
     pty: held,
+    kind: hello.kind ?? 'agent',
     cwd: hello.cwd,
     shell: hello.file,
     type: 'custom',
     createdAt: hello.createdAt,
-    held: true,
     // the holder reports the pane id it started the agent with; an older holder says nothing
     paneEnvSet: hello.envPaneId === undefined ? undefined : hello.envPaneId === paneIdOf(hello.id),
     backlog: hello.backlog,
@@ -312,11 +269,12 @@ function addHeldSession(held) {
   held.start();
 }
 
-async function startHeldSession(sessionId, cwd, cols, rows, options) {
+async function startHeldSession(sessionId, cwd, cols, rows, options, kind = 'agent') {
   try {
     const spec = spawnSpec(cwd, options, sessionId);
     const held = await spawnHeldPty({
       id: sessionId,
+      kind,
       file: spec.file,
       args: spec.args,
       cwd: spec.cwd,
@@ -335,8 +293,8 @@ async function startHeldSession(sessionId, cwd, cols, rows, options) {
       cwd: spec.cwd,
     };
   } catch (error) {
-    console.error(`[PTY] Failed to start agent ${sessionId}:`, error);
-    return { success: false, error: spawnErrorMessage(options.command, error) };
+    console.error(`[PTY] Failed to start ${kind} ${sessionId}:`, error);
+    return { success: false, error: spawnErrorMessage(options.command || defaultShell, error) };
   }
 }
 
@@ -344,26 +302,27 @@ async function startHeldSession(sessionId, cwd, cols, rows, options) {
 function runningPanePty(paneId) {
   let found = null;
   for (const session of ptySessions.values()) {
-    if (!session.held || paneIdOf(session.id) !== paneId) continue;
+    if (session.kind !== 'agent' || paneIdOf(session.id) !== paneId) continue;
     if (!found || session.createdAt > found.createdAt) found = session;
   }
-  return (
-    found && {
-      sessionId: found.id,
-      pid: found.pty.pid,
-      cwd: found.cwd,
-      shell: found.shell,
-      type: found.type,
-      cols: found.cols,
-      rows: found.rows,
-      backlog: found.backlog,
-    }
-  );
+  return found && sessionInfo(found);
 }
 
+/** What a (re)attaching socket learns about a running PTY */
+const sessionInfo = (session) => ({
+  sessionId: session.id,
+  pid: session.pty.pid,
+  cwd: session.cwd,
+  shell: session.shell,
+  type: session.type,
+  cols: session.cols,
+  rows: session.rows,
+  backlog: session.backlog,
+});
+
 /**
- * Does pane `paneId` run an agent terminal the server can type into? Only the held agent PTY
- * counts (`runningPanePty`), not a plain terminal that carries the pane's name: typeIntoPanePty
+ * Does pane `paneId` run an agent terminal the server can type into? Only the agent PTY counts
+ * (`runningPanePty`), not a terminal (shell, attach view) that carries the pane's name: typeIntoPanePty
  * types into the former alone.
  */
 export function paneHasAgentPty(paneId) {
@@ -396,20 +355,33 @@ export async function openAgentPty(sessionId, cwd, cols, rows, options) {
   }
 }
 
-/** Reconnects to the agents whose holders outlived the previous server; await before serving */
+/**
+ * Reconnects to the PTYs whose holders outlived the previous server; await before serving. A
+ * delivery cut off by the restart ends (the queue retries it); terminals are returned, the caller
+ * ends those no socket reclaims.
+ * @returns {Promise<{ sessionId: string, pid: number }[]>} the restored terminals
+ */
 export async function restoreHeldPtys() {
+  const terminals = [];
   await Promise.all(
     heldPtySockets().map(async (socketPath) => {
       try {
         const held = await connectHeldPty(socketPath);
+        const kind = held.hello.kind ?? 'agent';
+        if (kind === 'delivery') {
+          held.kill();
+          return;
+        }
         addHeldSession(held);
-        console.log(`[PTY] Reconnected agent ${held.hello.id} (pid ${held.pid})`);
+        if (kind === 'terminal') terminals.push({ sessionId: held.hello.id, pid: held.pid });
+        console.log(`[PTY] Reconnected ${kind} ${held.hello.id} (pid ${held.pid})`);
       } catch (error) {
         if (error.code === 'ECONNREFUSED' || error.code === 'ENOENT') removeStaleSocket(socketPath);
-        else console.warn(`[PTY] Agent holder ${socketPath} not reachable:`, error.message);
+        else console.warn(`[PTY] PTY holder ${socketPath} not reachable:`, error.message);
       }
     })
   );
+  return terminals;
 }
 
 /**
@@ -612,10 +584,3 @@ export function detectClaudeCLI() {
     );
   });
 }
-
-// Shells end with the server; held agents keep running in their holders
-process.on('exit', () => {
-  for (const [sessionId, session] of ptySessions) {
-    if (!session.held) killPtySession(sessionId);
-  }
-});

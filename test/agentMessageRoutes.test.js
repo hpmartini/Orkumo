@@ -23,7 +23,7 @@ import {
 import { taggedText } from '../server/services/orchestratorThreads.js';
 import { createDeliveryQueue } from '../server/services/deliveryQueue.js';
 import {
-  createPtySession,
+  openTerminalPty,
   getAllPtySessions,
   killPtySession,
   paneHasAgentPty,
@@ -413,7 +413,7 @@ describe('source of a UI reply (B1, N2)', () => {
 
 describe('the agent terminal of a pane (m3)', () => {
   it('a plain terminal that carries the pane name is no agent terminal', async () => {
-    const shell = createPtySession(`agent-pm3-${Date.now()}`, os.tmpdir());
+    const shell = await openTerminalPty(`agent-pm3-${Date.now()}`, os.tmpdir());
     try {
       expect(paneHasAgentPty('pm3')).toBe(false);
     } finally {
@@ -421,10 +421,10 @@ describe('the agent terminal of a pane (m3)', () => {
     }
   });
 
-  it('R1: the sessions name the command they run', () => {
+  it('R1: the sessions name the command they run', async () => {
     // the probe reads the command of the terminal to know the harness of a pane whose row is
     // missing - so the listing has to name it
-    const shell = createPtySession(`agent-pm3-${Date.now()}`, os.tmpdir());
+    const shell = await openTerminalPty(`agent-pm3-${Date.now()}`, os.tmpdir());
     try {
       const session = getAllPtySessions().find((s) => s.id === shell.sessionId);
       expect(session?.shell).toBeTruthy();

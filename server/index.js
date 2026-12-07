@@ -27,7 +27,7 @@ import {
 } from './services/scannerService.js';
 import { migrateDirectorySpelling } from './services/directoryMigration.js';
 import {
-  createPtySession,
+  openTerminalPty,
   openAgentPty,
   restoreHeldPtys,
   writeToPty,
@@ -4879,10 +4879,23 @@ function handleDockerPtyConnection(clientWs, sessionId, cwd, cols, rows, options
   });
 }
 
+/** A terminal no socket reclaims within this time ends; longer than a quit or restart takes */
+const TERMINAL_ORPHAN_MS = 30000;
+
 /**
- * Handle PTY connection in local mode. Shells and `claude attach` are PTYs of this process and end
- * with their socket; agent panes (`options.detachOnClose`) open their held agent (`openAgentPty`):
- * a closed socket only detaches, and a new one for the pane reattaches.
+ * Ends terminal `sid` (pid `pid`) unless a socket reclaimed it meanwhile: the server cannot tell a
+ * closed shell pane from a quit (the page's sockets close first), so it waits.
+ */
+function endTerminalWhenOrphaned(sid, pid) {
+  setTimeout(() => {
+    if (![...wsSessionMap.values()].includes(sid)) killPtySession(sid, pid);
+  }, TERMINAL_ORPHAN_MS).unref();
+}
+
+/**
+ * Handle PTY connection in local mode. Every PTY runs in a holder process: agent panes
+ * (`options.detachOnClose`) open their agent (`openAgentPty`), a closed socket only detaches;
+ * shells and `claude attach` views (`openTerminalPty`) end once no socket reclaims them.
  */
 async function handleLocalPtyConnection(ws, sessionId, cwd, cols, rows, options = {}) {
   const send = (msg) => {
@@ -4930,11 +4943,8 @@ async function handleLocalPtyConnection(ws, sessionId, cwd, cols, rows, options 
     const sid = wsSessionMap.get(ws);
     if (!sid) return;
     wsSessionMap.delete(ws);
-    if (options.detachOnClose) console.log(`[PTY] Session ${sid} detached`);
-    else {
-      console.log(`[PTY] Session ${sid} closed`);
-      killPtySession(sid, ptyPid);
-    }
+    console.log(`[PTY] Session ${sid} detached`);
+    if (!options.detachOnClose) endTerminalWhenOrphaned(sid, ptyPid);
   };
   ws.on('close', release);
   ws.on('error', (err) => {
@@ -4946,7 +4956,7 @@ async function handleLocalPtyConnection(ws, sessionId, cwd, cols, rows, options 
   try {
     result = options.detachOnClose
       ? await openAgentPty(sessionId, cwd, cols, rows, options)
-      : createPtySession(sessionId, cwd, cols, rows, options);
+      : await openTerminalPty(sessionId, cwd, cols, rows, options);
   } catch (err) {
     result = { success: false, error: err.message };
   }
@@ -4959,8 +4969,8 @@ async function handleLocalPtyConnection(ws, sessionId, cwd, cols, rows, options 
   ptyPid = result.pid;
   const sid = result.sessionId;
   if (closed) {
-    // the socket went away while the PTY started: an agent runs on detached, a shell ends
-    if (!options.detachOnClose) killPtySession(sid, ptyPid);
+    // the socket went away while the PTY started: an agent runs on detached, a terminal ends
+    if (!options.detachOnClose) endTerminalWhenOrphaned(sid, ptyPid);
     return;
   }
   wsSessionMap.set(ws, sid);
@@ -5216,8 +5226,11 @@ async function startServer() {
   // Try to connect to database (non-blocking)
   const dbConnected = await initializeDatabase();
   const modules = await moduleHost.load(getModulesDir());
-  // Agents that outlived the previous server: back before a pane can ask for them
-  if (!isRunningInDocker) await restoreHeldPtys();
+  // PTYs that outlived the previous server: back before a pane can ask for them
+  if (!isRunningInDocker) {
+    for (const { sessionId, pid } of await restoreHeldPtys())
+      endTerminalWhenOrphaned(sessionId, pid);
+  }
   // The delivery queue pumps the messages that waited for an agent: only now, after the held
   // PTYs are back, so a pane is not read as "gone" while its terminal is still being restored
   deliveryQueue.start();

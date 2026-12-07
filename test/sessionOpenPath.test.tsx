@@ -53,8 +53,8 @@ describe('opening a background job (#236)', () => {
     const args = JSON.parse(url.searchParams.get('args') || '[]');
     expect(url.searchParams.get('command')).toBe('claude');
 
-    const { createPtySession, killPtySession } = await import('../server/services/ptyService.js');
-    const res = createPtySession('t236', tmp, 80, 24, { command: 'claude', args });
+    const { openTerminalPty, killPtySession } = await import('../server/services/ptyService.js');
+    const res = await openTerminalPty('t236', tmp, 80, 24, { command: 'claude', args });
     expect(res.success).toBe(true);
     await waitFor(() => fs.existsSync(argvLog));
     killPtySession('t236');
