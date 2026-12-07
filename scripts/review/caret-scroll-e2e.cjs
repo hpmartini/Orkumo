@@ -53,6 +53,7 @@ const check = (name, ok, detail = '') => {
         // the furthest a scroll needs to go to show the caret's line with the bottom padding
         need: Math.round(caretTop + lh + parseFloat(cs.paddingBottom) - el.clientHeight),
         lh,
+        value: el.value,
       };
     });
   const fmt = (g) =>
@@ -95,12 +96,16 @@ const check = (name, ok, detail = '') => {
     await box.press(key);
     await p.waitForTimeout(200);
     const after = await look();
+    after.edited = after.value !== before.value; // the list edit ran (Enter continued, Tab indented)
     console.log(`${name.padEnd(34)} before ${fmt(before)}`);
     console.log(`${''.padEnd(34)} after  ${fmt(after)}`);
     if (name.endsWith('(reference)')) continue;
     check(
       `${name}: caret stays in view, no jump`,
-      after.line > 0 && after.visible && after.top <= Math.max(before.top, after.need) + 1,
+      after.edited &&
+        after.line > 0 &&
+        after.visible &&
+        after.top <= Math.max(before.top, after.need) + 1,
       `scrollTop ${before.top} → ${after.top}, caret line ${before.line} → ${after.line}`
     );
     if (n++ === 0) await shot('caret-1-enter-at-top');
