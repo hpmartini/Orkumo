@@ -2580,9 +2580,15 @@ app.get(
 app.get('/api/orchestrator/projects', async (req, res) => {
   try {
     const sessions = await orchestratorSessions().catch(() => []);
+    const settings = settingsService.getAgentViewSettings();
     res.json({
-      projects: orchestrator.projectList(await scanAllDirectories(), sessions),
-      defaultHarness: settingsService.getAgentViewSettings().dispatch.harness,
+      projects: orchestrator.projectList(
+        await scanAllDirectories(),
+        sessions,
+        Date.now(),
+        settings.orchestrators
+      ),
+      defaultHarness: settings.dispatch.harness,
     });
   } catch (error) {
     sendAgentError(res, error);
