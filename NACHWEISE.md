@@ -2,7 +2,7 @@
 
 Vertrag: `~/MAGOS/briefings/2026-12-07-orkumo-thread-panel.md`
 
-Branches: Orkumo `feat/thread-panel` (Basis `origin/main` 531800b), PR hpmartini/Orkumo#389. agents-ui `feat/thread-panel` (Basis v0.4.67), PR hpmartini/agents-ui#32. Orkumo pinnt den agents-ui-Head `7f50131`.
+Branches: Orkumo `feat/thread-panel` (Basis `origin/main` 531800b), PR hpmartini/Orkumo#389. agents-ui `feat/thread-panel` (Basis v0.4.67), PR hpmartini/agents-ui#32. Orkumo pinnt den agents-ui-Head `48fdc13` (Panel auf agents-ui 0.4.68 inkl. Caret-Fix #31).
 
 Stand: 2026-12-07.
 
