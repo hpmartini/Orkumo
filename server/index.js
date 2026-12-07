@@ -41,7 +41,6 @@ import {
   getAllPtySessions,
 } from './services/ptyService.js';
 import { prunePtyMasters } from './services/ptyFds.js';
-import { forgetPane } from './services/paneResume.js';
 import { startQuickAgent } from './services/quickAgent.js';
 import { listOmpSessions } from './services/ompSessions.js';
 import { createDeliveryQueue, TargetNotConnectedError } from './services/deliveryQueue.js';
@@ -2368,7 +2367,6 @@ app.post(
   validateParams(z.string().regex(/^[\w.:-]{1,200}$/)),
   async (req, res) => {
     if (await refuseEnding(req, res, { paneId: req.params.paneId })) return;
-    forgetPane(req.params.paneId);
     res.json({ stopped: killPanePtys(req.params.paneId) });
   }
 );
@@ -4881,17 +4879,19 @@ function handleDockerPtyConnection(clientWs, sessionId, cwd, cols, rows, options
   });
 }
 
-/** A terminal no socket reclaims within this time ends; longer than a quit or restart takes */
+/** A terminal no socket reclaims within this time ends; longer than closing a pane's tab takes */
 const TERMINAL_ORPHAN_MS = 30000;
+/** After a restart: the page retries its shells at 1, 3, 8, 18 and 48 s after it lost them */
+const RESTORED_TERMINAL_ORPHAN_MS = 120000;
 
 /**
  * Ends terminal `sid` (pid `pid`) unless a socket reclaimed it meanwhile: the server cannot tell a
  * closed shell pane from a quit (the page's sockets close first), so it waits.
  */
-function endTerminalWhenOrphaned(sid, pid) {
+function endTerminalWhenOrphaned(sid, pid, ms = TERMINAL_ORPHAN_MS) {
   setTimeout(() => {
     if (![...wsSessionMap.values()].includes(sid)) killPtySession(sid, pid);
-  }, TERMINAL_ORPHAN_MS).unref();
+  }, ms).unref();
 }
 
 /**
@@ -5231,7 +5231,7 @@ async function startServer() {
   // PTYs that outlived the previous server: back before a pane can ask for them
   if (!isRunningInDocker) {
     for (const { sessionId, pid } of await restoreHeldPtys())
-      endTerminalWhenOrphaned(sessionId, pid);
+      endTerminalWhenOrphaned(sessionId, pid, RESTORED_TERMINAL_ORPHAN_MS);
   }
   // The delivery queue pumps the messages that waited for an agent: only now, after the held
   // PTYs are back, so a pane is not read as "gone" while its terminal is still being restored

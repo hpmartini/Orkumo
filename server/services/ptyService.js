@@ -423,6 +423,7 @@ export function killPanePtys(paneId) {
   for (const id of [...ptySessions.keys()]) {
     if (paneIdOf(id) === paneId && killPtySession(id)) killed += 1;
   }
+  ptyEvents.emit('pane-ended', paneId);
   return killed;
 }
 

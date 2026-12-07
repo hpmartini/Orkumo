@@ -3,7 +3,8 @@
  * A pane whose agent died with its holder (reboot, killed holder) comes back in the listing as a
  * row that names the pane and resumes the same session when the pane opens (agents-ui
  * `paneStandIns`). Written from the listing, which knows the current session id (also after
- * `/clear`); a pane leaves it when its agent exits on its own (exit code 0) or is stopped.
+ * `/clear`); a pane leaves it when its agent exits on its own (exit code 0; a shutdown's SIGTERM
+ * ends claude and omp with 143) or is stopped or removed.
  */
 import fs from 'fs';
 import path from 'path';
@@ -13,7 +14,7 @@ import { paneIdOf } from '../../config/ptyEnv.js';
 
 const file = () => path.join(getDataPath(), 'pane-sessions.json');
 
-/** paneId → `{ harness, sessionId, cwd, name }`; read once */
+/** paneId → `{ id, harness, sessionId, cwd, name }` (`id`: the listing row's); read once */
 let panes = null;
 
 function load() {
@@ -41,17 +42,24 @@ export function forgetPane(paneId) {
   save();
 }
 
+/** Session row `id` was stopped or removed: the pane that ran it has nothing to resume */
+export function forgetSession(id) {
+  for (const [paneId, entry] of Object.entries(load())) if (entry.id === id) forgetPane(paneId);
+}
+
 // An agent that exits on its own ends its pane; a holder that died (reboot) reports no exit code
 ptyEvents.on('exit', ({ sessionId, exitCode, signal }) => {
   const paneId = paneIdOf(sessionId);
   if (paneId && exitCode === 0 && !signal) forgetPane(paneId);
 });
+// a pane's agent was ended on purpose (Stop, quick agent or orchestrator pane replaced)
+ptyEvents.on('pane-ended', forgetPane);
 
 /** The row a pane stands in with when its agent is gone: opening the pane resumes the session */
-function resumeRow(paneId, { harness, sessionId, cwd, name }) {
+function resumeRow(paneId, { id, harness, sessionId, cwd, name }) {
   const omp = harness === 'omp';
   return {
-    id: omp ? `omp-${sessionId}` : `interactive-${sessionId}`,
+    id,
     sessionId,
     kind: 'interactive',
     ...(omp && { ptyCommand: 'omp' }),
@@ -73,13 +81,16 @@ function resumeRow(paneId, { harness, sessionId, cwd, name }) {
 /**
  * Records the session of every running pane in `rows` (the listing) and returns `rows` with a
  * resume row for each recorded pane that runs nothing now (`livePanes`: panes with an agent PTY).
+ * Only live panes are recorded: a listing that began before a Stop must not bring the pane back.
  */
 export function withResumablePanes(rows, livePanes) {
   const known = load();
   let changed = false;
   for (const row of rows) {
-    if (row.kind !== 'interactive' || !row.paneId || !row.sessionId || !row.pid) continue;
+    if (row.kind !== 'interactive' || !row.sessionId || !row.pid) continue;
+    if (!row.paneId || !livePanes.has(row.paneId)) continue;
     const entry = {
+      id: row.id,
       harness: row.ptyCommand === 'omp' ? 'omp' : 'claude',
       sessionId: row.sessionId,
       cwd: row.cwd,
