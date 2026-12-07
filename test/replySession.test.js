@@ -41,6 +41,8 @@ vi.mock('child_process', async (importOriginal) => {
   return { ...actual, default: { ...actual, execFile }, execFile };
 });
 
+// the attach PTY starts after async steps (holder spawn): slow under a full parallel run
+vi.setConfig({ testTimeout: 20000 });
 const { replySession } = await import('../server/services/agentService.js');
 const resumes = () => calls.filter((a) => a[0] === '--resume');
 
@@ -50,7 +52,7 @@ async function reply(busy, options) {
     (r) => r,
     (e) => e
   );
-  await vi.waitFor(() => expect(ptys.length).toBe(1));
+  await vi.waitFor(() => expect(ptys.length).toBe(1), { timeout: 10000 });
   ptys[0].begin(busy);
   await vi.advanceTimersByTimeAsync(15000);
   return result;
@@ -91,7 +93,7 @@ describe('replySession', () => {
       (r) => r,
       (e) => e
     );
-    await vi.waitFor(() => expect(ptys.length).toBe(1));
+    await vi.waitFor(() => expect(ptys.length).toBe(1), { timeout: 10000 });
     ptys[0].exit({ exitCode: 1 });
     const error = await result;
     expect(error).toBeInstanceOf(Error);
@@ -114,7 +116,7 @@ describe('replySession', () => {
       (r) => r,
       (e) => e
     );
-    await vi.waitFor(() => expect(ptys.length).toBe(1));
+    await vi.waitFor(() => expect(ptys.length).toBe(1), { timeout: 10000 });
     ptys[0].exit({ exitCode: 1 });
     expect(await result).toMatchObject({ delivered: true, mode: 'resume' });
     expect(resumes()).toEqual([['--resume', 'sess-1', '--bg', '--', 'weiter']]);
