@@ -1,0 +1,13 @@
+# T2 --answer --wait, stopped job (no process), PR code HEAD 8cdc3f7 (3391)
+target a7cf49fe state/tempo/ask: done idle - a7cf49fe-c276-468f-b4a5-bd6262f1d5d4 ~/.claude/jobs/556b28f3/tmp/t2answer
+warm 200 1.734716
+warm 200 1.648557
+warm 200 1.473929
+$ orkumo send --answer --wait --timeout 90 a7cf49fe <TCASE-t2-answer-1796644802>
+Sent to a7cf49fe (zustelltest-t2-answer) (mxd7y71x-3-sq26ym).
+exit=0
+$ orkumo queue a7cf49fe
+No held messages.
+History:
+  delivered  2026-12-07T12:00:47.893Z  a7cf49fe (zustelltest-t2-answer)  TCASE-t2-answer-1796644802 Testnachricht, bitte nur mit OK antworten.
+transcript hits for TCASE-t2-answer-1796644802: 1 (~/.claude/projects/-Users-<user>--claude-jobs-556b28f3-tmp-t2answer/a7cf49fe-c276-468f-b4a5-bd6262f1d5d4.jsonl exists: yes)

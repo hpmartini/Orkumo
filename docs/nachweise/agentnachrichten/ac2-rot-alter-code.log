@@ -1,0 +1,8 @@
+warm 000 0.000263
+warm 000 0.000392
+warm 200 718.399321
+{"label":"mxay87pg-0","bytes":1529,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-05T21:53:59.513Z"},"inTranscript":{"whole":1,"alone":0,"pieces":1},"ms":60422,"verdict":"MERGED: shares its prompt with another text"}
+{"label":"mxay87pg-1","bytes":325,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-05T21:54:48.718Z"},"inTranscript":{"whole":1,"alone":0,"pieces":1},"ms":49158,"verdict":"MERGED: shares its prompt with another text"}
+{"label":"mxay87pg-2","bytes":4049,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-05T21:55:34.152Z"},"inTranscript":{"whole":0,"alone":0,"pieces":0},"ms":45532,"verdict":"LOST: reported delivered, not in transcript"}
+RED: 3 message(s) not honest
+exit=1

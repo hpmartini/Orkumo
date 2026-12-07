@@ -1,0 +1,30 @@
+$ orkumo send --json bad78ca1 <AC5-Text>
+{
+  "id": "mxaywb6s-2-1euecw",
+  "delivered": false,
+  "queued": true,
+  "position": 1
+}
+$ claude stop bad78ca1
+stopped bad78ca1
+22:11:57 {"state":"held","position":1}
+22:12:08 {"state":"held","position":1}
+22:12:18 {"state":"held","position":1}
+22:12:29 {"state":"held","position":1}
+22:12:39 {"state":"held","position":1}
+22:12:49 {"state":"held","position":1}
+22:13:00 {"state":"held","position":1}
+22:13:11 {"state":"dropped","droppedAt":"2026-12-05T22:13:02.456Z","reason":"agent not running"}
+$ orkumo queue bad78ca1
+No held messages.
+
+History:
+  dropped  2026-12-05T22:13:02.456Z  bad78ca1 (zustelltest-busy)  agent not running
+$ orkumo inbox read mxaywb6s-2-1euecw
+mxaywb6s-2-1euecw · from <sender> · dropped · 2026-12-05T22:11:43.396Z · unknown · tokens unknown
+
+[from agent 556b28f3 "NACHR: Agentennachrichten-Zustellung" via orkumo send]
+
+AC5-Fehlerinjektion: Diese Nachricht wartet, weil das Ziel einen langen Turn läuft; dann wird das Ziel gestoppt. Volltext Zeile 1.
+Zeile 2: Ende der Nachricht AC5-ENDE
+exit=0

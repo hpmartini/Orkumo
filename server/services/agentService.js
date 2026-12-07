@@ -1534,6 +1534,44 @@ export async function replySession(id, text, options = {}) {
   return { delivered: true, mode: 'resume', output: result.stdout.trim() };
 }
 
+/** Enter through `claude attach`: submits what stands in the job's prompt (a typed text whose Enter got lost) */
+export async function submitPromptViaAttach(id) {
+  const session = await findSession(id);
+  if (!session) throw new Error('Session not found');
+  await replyViaAttach(id, session.cwd, '\r', { raw: true });
+}
+
+/** Bytes per write into the hidden attach PTY: well below the 1024-byte input buffer of a PTY */
+const ATTACH_PIECE_BYTES = 256;
+const ATTACH_PIECE_GAP_MS = 30;
+/** Enter waits for this much silence after the text, at most ATTACH_ENTER_CAP_MS */
+const ATTACH_ENTER_QUIET_MS = 700;
+const ATTACH_ENTER_CAP_MS = 4000;
+
+/**
+ * Cuts the keys of a message into writes of at most ATTACH_PIECE_BYTES bytes, never inside a
+ * character or a Shift+Enter sequence (`ESC[13;2u`).
+ */
+export function attachPieces(encoded, max = ATTACH_PIECE_BYTES) {
+  // eslint-disable-next-line no-control-regex -- ESC starts the Shift+Enter sequence we must not split
+  const units = encoded.match(/\x1b\[13;2u|[\s\S]/gu) ?? [];
+  const pieces = [];
+  let piece = '';
+  let bytes = 0;
+  for (const unit of units) {
+    const size = Buffer.byteLength(unit);
+    if (bytes + size > max && piece) {
+      pieces.push(piece);
+      piece = '';
+      bytes = 0;
+    }
+    piece += unit;
+    bytes += size;
+  }
+  if (piece) pieces.push(piece);
+  return pieces;
+}
+
 /** Esc through `claude attach`: interrupts the running turn like the key in the TUI */
 export async function interruptSession(id) {
   const session = await findSession(id);
@@ -1585,24 +1623,46 @@ async function replyViaAttach(id, cwd, message, { raw = false } = {}) {
     // the output to go quiet (1.2 s), type, press Enter, give the session 2.5 s to accept the
     // input and then detach. A running turn's spinner never goes quiet: 6 s after the first
     // output we type anyway, and the CLI queues the input until the turn ends.
+    // The text goes in in small pieces: one write of more than 1024 bytes into the PTY cut the
+    // text and lost its Enter (two lost messages on 05.12., docs/konzept-nachrichtenzustellung.md).
+    // Enter waits until the session stopped echoing the text, else it lands inside the paste.
+    let lastOutputAt = Date.now();
     const typeReply = () => {
       if (sent) return;
       sent = true;
       // Multi-line replies use Shift+Enter (CSI u) so they stay in one prompt
       const encoded = raw ? message : message.replace(/\r?\n/g, '\x1b[13;2u');
-      proc.write(encoded);
-      setTimeout(() => {
+      const pieces = raw ? [encoded] : attachPieces(encoded);
+      const typedAt = Date.now();
+      const pressEnter = () => {
+        if (settled) return;
+        const quiet = Date.now() - lastOutputAt >= ATTACH_ENTER_QUIET_MS;
+        if (!raw && !quiet && Date.now() - typedAt < ATTACH_ENTER_CAP_MS) {
+          setTimeout(pressEnter, 100);
+          return;
+        }
         if (!raw) proc.write('\r');
         // Give the session time to accept the input, then detach with Ctrl+Z
         setTimeout(() => {
           proc.write('\x1a');
           setTimeout(() => finish(), 1500);
         }, 2500);
-      }, 300);
+      };
+      const typePiece = (index) => {
+        if (settled) return;
+        if (index >= pieces.length) {
+          setTimeout(pressEnter, 300);
+          return;
+        }
+        proc.write(pieces[index]);
+        setTimeout(() => typePiece(index + 1), ATTACH_PIECE_GAP_MS);
+      };
+      typePiece(0);
     };
 
     proc.onData((data) => {
       output += data;
+      lastOutputAt = Date.now();
       if (sent) return;
       // Wait until output goes quiet (prompt rendered) before typing
       clearTimeout(quietTimer);
