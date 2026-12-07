@@ -1,0 +1,5 @@
+{"label":"mxaxiqad-0","bytes":1529,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-05T21:34:18.397Z","receipt":"transcript"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":68282,"verdict":"ok"}
+{"label":"mxaxiqad-1","bytes":325,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-05T21:35:29.724Z","receipt":"transcript"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":71280,"verdict":"ok"}
+{"label":"mxaxiqad-2","bytes":4049,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-05T21:37:01.178Z","receipt":"transcript"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":91453,"verdict":"ok"}
+GREEN: every message honest
+exit=0

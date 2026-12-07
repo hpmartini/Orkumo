@@ -1,0 +1,9 @@
+# T1 unit test test/deliveryT1.test.js
+## main 4fa64af: RED
+     × a text the blocked job swallows is not reported delivered 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected true to be false // Object.is equality
+      Tests  1 failed (1)
+## PR 8cdc3f7: GREEN
+ ✓ test/deliveryT1.test.js (1 test) 4ms
+      Tests  1 passed (1)

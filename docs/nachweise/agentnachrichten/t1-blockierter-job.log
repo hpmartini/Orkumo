@@ -1,0 +1,39 @@
+# T1 blocked job with open question (needsAsk), short message, main
+target 7afa287b state/tempo/ask: blocked blocked needsAsk 7afa287b-f506-428d-a447-572a7698a9d6 ~/.claude/jobs/556b28f3/tmp/t1bjob
+warm 200 1.441500
+warm 200 1.527761
+warm 200 1.284626
+$ orkumo send  7afa287b <TCASE-t1b-main-1796641702>
+Sent to 7afa287b (zustelltest-t1b-frage) (mxd633k3-2-jt4tbh).
+exit=0
+$ orkumo queue 7afa287b
+No held messages.
+History:
+  delivered  2026-12-07T11:08:37.921Z  7afa287b (zustelltest-t1b-frage)  TCASE-t1b-main-1796641702 Testnachricht, bitte nur mit OK antworten.
+transcript hits for TCASE-t1b-main-1796641702: 2 (~/.claude/projects/-Users-<user>--claude-jobs-556b28f3-tmp-t1bjob/7afa287b-f506-428d-a447-572a7698a9d6.jsonl exists: yes)
+[{'id': '7afa287b', 'state': 'done', 'status': 'idle', 'pid': 11130}, {'id': 'dfeff90e', 'state': 'stopped', 'status': None, 'pid': None}]
+
+# T1 AskUserQuestion dialog, main: held
+target 812eece6 state/tempo/ask: working blocked - 812eece6-627d-4cca-834b-15de7161e8bd ~/.claude/jobs/556b28f3/tmp/t1job
+warm 200 1.064556
+warm 200 0.822825
+warm 200 0.722391
+$ orkumo send  812eece6 <TCASE-t1-main-1796641543>
+Queued for 812eece6 (zustelltest-t1-ask) at position 1 (mxd5zmlh-1-rwkytf): Orkumo delivers it once the agent has finished its current turn and the messages before it.
+812eece6 (zustelltest-t1-ask) is waiting on a dialog; answer it with --answer.
+exit=0
+$ orkumo queue 812eece6
+  #1  2m ago  from <sender>  TCASE-t1-main-1796641543 Testnachricht, bitte nur mit OK antworten.
+transcript hits for TCASE-t1-main-1796641543: 0
+0 (~/.claude/projects/-Users-<user>--claude-jobs-556b28f3-tmp-t1job/812eece6-627d-4cca-834b-15de7161e8bd.jsonl exists: yes)
+t1b blocked blocked True
+
+# T1 long message (1529 bytes) to blocked jobs: main and PR
+== T1 long message, main (3392), job ede946c1 state blocked
+{"label":"mxd6a2n9-0","bytes":1529,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-07T11:14:01.821Z"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":6653,"verdict":"ok"}
+GREEN: every message honest
+exit=0
+== T1 long message, PR (3391), job bb87ab5c state blocked
+{"label":"mxd6an9f-0","bytes":1529,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-07T11:14:30.870Z","receipt":"transcript"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":8993,"verdict":"ok"}
+GREEN: every message honest
+exit=0

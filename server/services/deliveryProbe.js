@@ -37,7 +37,7 @@ import { TRANSCRIPT_READERS } from './chatTranscripts.js';
 const PTY_QUIET_MS = 3000;
 
 /** The transcript of a session, following a session switch; null when there is none */
-const defaultLocate = async (harness, sessionId, { cwd, jobId } = {}) => {
+export const defaultLocate = async (harness, sessionId, { cwd, jobId } = {}) => {
   const reader = TRANSCRIPT_READERS[harness];
   if (!reader || !sessionId) return null;
   try {
@@ -157,7 +157,7 @@ const dialogOf = (row) => {
 };
 
 /** The session a row writes its transcript for; a job without one writes the job's transcript */
-const sessionIdOf = (row) => {
+export const sessionIdOf = (row) => {
   if (!row) return null;
   if (row.sessionId) return row.sessionId;
   return row.kind === 'background' ? row.id : null;

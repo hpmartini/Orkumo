@@ -1,0 +1,5 @@
+# AC-2 real run, PR code HEAD 8cdc3f7 (3391), fresh job 1d385f59, serial
+{"label":"mxd7w0we-0","bytes":1529,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-07T11:59:14.305Z","receipt":"transcript"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":15357,"verdict":"ok"}
+{"label":"mxd7w0we-1","bytes":325,"http":200,"answer":{"delivered":false,"queued":true},"status":{"state":"delivered","deliveredAt":"2026-12-07T11:59:23.636Z","receipt":"transcript"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":1454,"verdict":"ok"}
+{"label":"mxd7w0we-2","bytes":4049,"http":200,"answer":{"delivered":false,"queued":true},"status":{"state":"delivered","deliveredAt":"2026-12-07T11:59:32.651Z","receipt":"transcript"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":8654,"verdict":"ok"}
+GREEN: every message honest

@@ -35,6 +35,7 @@ import { moduleIcon } from './components/moduleIcon';
 import { OrkumoAgentsProvider } from './components/AgentsHost';
 import { InstructDialog } from './components/InstructDialog';
 import { paneModeHost, usePaneModes } from './components/PaneModeActions';
+import { usePaneMailbox, withMailbox } from './components/PaneMailbox';
 import { BackendBar } from './components/BackendBar';
 import { ModuleMode, type ModeShell } from './components/ModuleMount';
 import { isAgentTarget, setAgentTarget } from './utils/agentTarget';
@@ -201,6 +202,7 @@ function AppContent() {
   const agentsHost = useHost();
   const agentsTransport = useTransport();
   const paneModes = usePaneModes(modes);
+  const paneMailbox = usePaneMailbox();
   const viewHost = useMemo<AgentsHost>(
     () => ({
       ...agentsHost,
@@ -208,9 +210,9 @@ function AppContent() {
         <ModeSwitcher modes={modes} onToggleRail={onToggleRail} />
       ),
       headerSlot: <AgentsRailSlot ids={railSlots} />,
-      ...paneModeHost(paneModes),
+      ...withMailbox(paneModeHost(paneModes), paneMailbox),
     }),
-    [agentsHost, modes, railSlots, paneModes]
+    [agentsHost, modes, railSlots, paneModes, paneMailbox]
   );
   const railModes = useMemo(() => modes.map((m) => ({ ...m, icon: moduleIcon(m.icon) })), [modes]);
   // `/agents?attach=<jobId>` (e.g. from the board): the view opens it once the session list has it

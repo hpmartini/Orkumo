@@ -1,0 +1,16 @@
+## transcript before:   643084 bytes,      159 lines, sha 300edc1e1bc7
+$ orkumo send --info bc23915a "Zwischenstand AC-4: …"
+Kept in the mailbox of bc23915a (zustelltest-676f) (m-mxay1uc5-bbf691): no turn, read it with "orkumo inbox read m-mxay1uc5-bbf691".
+exit=0
+## transcript 30 s after:   643084 bytes,      159 lines, sha 300edc1e1bc7
+$ orkumo inbox bc23915a
+m-mxay1uc5-bbf691 · from NACHR: Agentennachrichten-Zustellung · <sender> · working · 2026-12-05T21:48:01.878Z · 41 min · 50577 tokens · unread
+  Zwischenstand AC-4: Info-Meldung ohne Turn. Zeile zwei mit Details, die nur bei Bedarf gelesen werden.
+$ orkumo inbox read m-mxay1uc5-bbf691
+m-mxay1uc5-bbf691 · from NACHR: Agentennachrichten-Zustellung · <sender> · working · 2026-12-05T21:48:01.878Z · 41 min · 50577 tokens · unread
+
+[from agent 556b28f3 "NACHR: Agentennachrichten-Zustellung" via orkumo send]
+
+Zwischenstand AC-4: Info-Meldung ohne Turn. Zeile zwei mit Details, die nur bei Bedarf gelesen werden.
+$ orkumo inbox bc23915a --unread
+No unread info messages.
