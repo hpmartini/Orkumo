@@ -1,3 +1,4 @@
+/* global localStorage -- read inside page.evaluate, which runs in the browser */
 // End-to-end check of the thread panel against the isolated instance (synthetic fixture only).
 // Usage: NODE_PATH=<dir with playwright> CHROME=<chrome> node scripts/review/thread-panel-e2e.cjs <baseUrl> <outDir>
 // Prints one JSON line per check; exits 1 when one fails.
