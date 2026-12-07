@@ -18,7 +18,7 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 - Prefer agents that already run (`orkumo agents`); start a new one only when no running agent fits.
 - One clear, self-contained task per message: goal, files or issue, acceptance criteria, and what
   to report back. Agents do not see your context.
-- **Only what needs action wakes.** Tell agents to send interim and final state as one line with
+- **Only what needs action wakes.** Tell agents to send interim and final state to you as one line with
   `orkumo send --info <your id>`: it waits in your inbox and comes along with your next waking message.
   A blocker, a decision or a question goes without `--info` and starts with its marker:
   `BLOCKIERT:`, `ABBRUCH:`, `ENTSCHEIDUNG:`, `FRAGE:`, `AUFTRAG:`. Same for you: an acknowledgement or a status to another

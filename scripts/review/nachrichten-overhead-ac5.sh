@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AC-5 (Teil 2 zu #384): a real Claude session on a dev server gets the scenario worker end,
+# AC-5 (Teil 2 zu #384): a real Claude session started as orchestrator (only they keep notes) on a dev server gets the scenario worker end,
 # interim, ack (all --info), a blocker and an --info decision. Expected: a turn only for the
 # blocker and the decision; the blocker carries the three notes as one list.
 # Run against a dev server only (own port and data dir), never the live Orkumo:
@@ -25,7 +25,7 @@ turns() { # turn_duration records in the agent's transcript
 }
 
 PROMPT=$'übersprungen: einfache Aufgabe\n\nTestempfänger für Orkumo-Nachrichten (Messung). Antworte auf jede Nachricht nur mit: ok. Benutze keine Tools.'
-ID=$($CLI start --json --project "$PROJECT" --name NOVH-Testempfaenger "$PROMPT" | field "['id']")
+ID=$($CLI start --json --orchestrator --project "$PROJECT" --name NOVH-Testempfaenger "$PROMPT" | field "['id']")
 echo "$ID" > "$OUT/agent-id"
 sleep 5; idle
 echo "| # | Weg | Text | CLI | Turns vorher | Turns nachher |" > "$OUT/ac5.md"

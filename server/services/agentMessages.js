@@ -134,8 +134,13 @@ function digestFor(req, mailbox, to) {
  * @param {{ add: Function }|undefined} mailbox
  * @param {{ id: string, key: string }} to the target
  */
-async function keptInMailbox(req, res, mailbox, to, describeSender) {
+async function keptInMailbox(req, res, mailbox, to, describeSender, isOrchestrator) {
   if (req.body.level !== 'info' || !mailbox) return false;
+  if (isOrchestrator && !(await isOrchestrator(to.id))) {
+    // a worker gets no waking message that would carry its notes: it reads it after its turn
+    req.escalated = 'not-orchestrator';
+    return false;
+  }
   if (needsAction(req.body.text)) {
     // a blocker or question sent as a note would wait unseen: it wakes the target instead
     req.escalated = 'needs-action';
@@ -207,6 +212,8 @@ async function submittedText(req, tagPeerMessage) {
  * @param {object} [deps.mailbox] keeps a message of level 'info' without typing it (agentMailbox.js)
  * @param {(id: string) => Promise<object>} [deps.describeSender] name, status, duration and
  *   tokens of the sending agent, stored with an info message
+ * @param {(id: string) => boolean|Promise<boolean>} [deps.isOrchestrator] only an orchestrator keeps info messages;
+ *   to anyone else they are delivered like any message
  * @returns {(req: object, res: object) => Promise<void>}
  */
 export function createPaneMessageHandler({
@@ -218,10 +225,11 @@ export function createPaneMessageHandler({
   onUnreachable,
   mailbox,
   describeSender,
+  isOrchestrator,
 }) {
   return async (req, res) => {
     const to = { id: req.params.paneId, key: `pane:${req.params.paneId}` };
-    if (await keptInMailbox(req, res, mailbox, to, describeSender)) return;
+    if (await keptInMailbox(req, res, mailbox, to, describeSender, isOrchestrator)) return;
     if (guardEnding && (await guardEnding(req, res, { paneId: req.params.paneId }))) return;
     req.body.text = await submittedText(req, tagPeerMessage);
     // 404 only when the pane has no agent terminal at all: a pane whose agent is busy keeps the
@@ -269,6 +277,7 @@ export function createPaneMessageHandler({
  * @param {(res: object, error: Error) => void} deps.sendError answers a failed request
  * @param {object} [deps.mailbox] as for the pane route
  * @param {(id: string) => Promise<object>} [deps.describeSender] as for the pane route
+ * @param {(id: string) => boolean|Promise<boolean>} [deps.isOrchestrator] as for the pane route
  * @param {{ mark: Function, wait: Function }} [deps.confirm] the transcript receipt
  *   (deliveryConfirm.js) for a reply that `replySession` took: without it that reply is an error
  * @returns {(req: object, res: object) => Promise<void>}
@@ -284,11 +293,12 @@ export function createReplyHandler({
   mailbox,
   describeSender,
   confirm,
+  isOrchestrator,
 }) {
   return async (req, res) => {
     try {
       const to = { id: req.params.id, key: `job:${req.params.id}` };
-      if (await keptInMailbox(req, res, mailbox, to, describeSender)) return;
+      if (await keptInMailbox(req, res, mailbox, to, describeSender, isOrchestrator)) return;
       if (guardEnding && (await guardEnding(req, res, { ref: req.params.id }))) return;
       req.body.text = await submittedText(req, tagPeerMessage);
       const digest = digestFor(req, mailbox, to);

@@ -152,3 +152,37 @@ describe('AC-2 the seeded orchestrator files tell agents to send status with --i
     }
   });
 });
+
+describe('an --info note to a worker is delivered, not kept (APPOR 07.12.: THRD never saw it)', () => {
+  const setup = (orchestrators) => {
+    const mailbox = createAgentMailbox({ file: null });
+    const queue = { submit: vi.fn(async () => ({ id: 'q', delivered: false, queued: true })) };
+    const handler = createPaneMessageHandler({
+      queue,
+      paneHasPty: () => true,
+      mailbox,
+      isOrchestrator: (id) => orchestrators.includes(id),
+    });
+    const send = async (body) => {
+      const res = fakeRes();
+      await handler({ params: { paneId: 'p1' }, body }, res);
+      return res;
+    };
+    return { mailbox, queue, send };
+  };
+
+  it('a worker gets it with its next turn', async () => {
+    const { mailbox, queue, send } = setup(['other']);
+    const res = await send({ text: 'Zwischenstand: CI läuft', source: 'cli', level: 'info' });
+    expect(queue.submit).toHaveBeenCalledTimes(1);
+    expect(res.body).toMatchObject({ queued: true, escalated: 'not-orchestrator' });
+    expect(mailbox.list()).toHaveLength(0);
+  });
+
+  it('an orchestrator keeps it in the mailbox', async () => {
+    const { mailbox, queue, send } = setup(['p1']);
+    await send({ text: 'Zwischenstand: CI läuft', source: 'cli', level: 'info' });
+    expect(queue.submit).not.toHaveBeenCalled();
+    expect(mailbox.list()).toHaveLength(1);
+  });
+});

@@ -960,6 +960,9 @@ export async function run(argv, deps = {}) {
           );
         }
         if (flags.json) return json(result);
+        if (result?.escalated === 'not-orchestrator') {
+          out('Sent as a normal message, not as --info: only an orchestrator keeps info notes.');
+        }
         if (result?.escalated === 'needs-action') {
           out(
             'Sent as a waking message, not as --info: it asks for action (a blocker, an abort, a decision or a question).'
