@@ -1,4 +1,4 @@
-/* global document, getComputedStyle */
+/* global getComputedStyle */
 // e2e caret-scroll: in a composer holding a list taller than the field, Enter (list continues)
 // and Tab (list indents) keep the field's scroll at the caret instead of jumping to the end.
 // Real Orkumo (scroll-stick.sh with E2E=this file: isolated instance, stub agent), real keyboard.
