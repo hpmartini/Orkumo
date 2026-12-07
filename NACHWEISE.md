@@ -70,4 +70,4 @@ Frischer Opus-Reviewer, Head b2d395a: 0 blocker, 2 major, 5 minor. Korrekturen a
 - nicht geprüft (Hinweis): `keepMainAgentAlive` sieht die Zeilen vor `withResumablePanes`; nach einem Reboot könnte der Hauptagent neu starten, während seine Ersatz-Zeile noch steht.
 - ohne eigenen Test: Gegen-Sperre in `openAgentPty` (Agent-ID, die als Terminal läuft).
 
-AC-8 blockiert: wartet auf Hapes Merge-Wort (agents-ui#29 mergen + taggen, Pin in #386 auf den Tag = REVIEW-8, dann #386). Vertrag: höchstens 2 Review-Runden, beide durch; die Korrekturen nach Runde 2 sind durch Messläufe belegt, keine dritte Runde. APPOR 4193990b: bis zum Merge-Wort keine weitere Arbeit.
+AC-8 offen: frisches Review des Endstands nach Runde 2 durch den Vertrag ausgeschlossen (höchstens 2 Runden, Korrekturen per Messlauf belegt); Merge-Übergabe wartet auf Hapes Wort (agents-ui#29 mergen + taggen, Pin in #386 auf den Tag = REVIEW-8, dann #386). Vertrag: höchstens 2 Review-Runden, beide durch; die Korrekturen nach Runde 2 sind durch Messläufe belegt, keine dritte Runde. APPOR 4193990b: bis zum Merge-Wort keine weitere Arbeit.
