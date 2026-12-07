@@ -10,10 +10,13 @@ async function openOrchestrator(page, base) {
   const pane = page.locator('[data-chat-pane]').first();
   await pane.waitFor({ timeout: 10_000 }).catch(async () => {
     // opened as terminal: switch the pane to the UI view
-    await page.getByRole('button', { name: /UI view/i }).first().click();
+    await page
+      .getByRole('button', { name: /UI view/i })
+      .first()
+      .click();
     await pane.waitFor({ timeout: 10_000 });
   });
-  await page.locator('[data-thread-tabs], [data-thread-panel]').first().waitFor({ timeout: 15_000 });
+  await page.locator('[data-thread-tabs]').first().waitFor({ timeout: 15_000 });
   await page.waitForTimeout(1500);
   return pane;
 }

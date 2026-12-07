@@ -1016,7 +1016,7 @@ export const ALIVE_STATES = new Set([
 ]);
 
 /** What the agents of a thread show the list, the most pressing first */
-const AGENT_STATE_RANK = ['needs-input', 'waiting', 'blocked', 'failed', 'working', 'busy', 'loop'];
+const AGENT_STATE_RANK = ['needs-input', 'blocked', 'failed', 'working', 'busy', 'loop', 'waiting'];
 
 /** The most pressing state of the thread's agents (`stateOf(ref)`), or null when none is known */
 export function threadAgentState(thread, stateOf) {

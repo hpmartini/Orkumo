@@ -15,7 +15,7 @@ case "${1:-start}" in
     cd "$WT"
     HOME="$FX/home" PATH="$FX/bin:$PATH" DEVORBIT_DATA_PATH="$FX/data" SERVER_PORT=$SP \
       nohup node server/index.js > "$FX/server.log" 2>&1 & echo $! > "$FX/server.pid"
-    VITE_PORT=$VP SERVER_PORT=$SP nohup node_modules/.bin/vite --port $VP --strictPort > "$FX/vite.log" 2>&1 & echo $! > "$FX/vite.pid"
+    VITE_PORT=$VP SERVER_PORT=$SP nohup node_modules/.bin/vite --port $VP --strictPort --force > "$FX/vite.log" 2>&1 & echo $! > "$FX/vite.pid"
     for i in $(seq 1 60); do curl -sf "http://127.0.0.1:$SP/api/health" >/dev/null 2>&1 && curl -sf "http://127.0.0.1:$VP/" >/dev/null && break; sleep 1; done
     echo "server :$SP vite :$VP (fixture $FX)" ;;
 esac
