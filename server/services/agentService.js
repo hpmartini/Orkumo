@@ -37,6 +37,7 @@ import { QUESTION_MAX_CHARS } from './proseQuestion.js';
 import { getAllPtySessions, ptyEvents, PTY_ACTIVE_MS } from './ptyService.js';
 import { settingsService } from './settingsService.js';
 import { paneIdOf } from '../../config/ptyEnv.js';
+import { withResumablePanes } from './paneResume.js';
 import { keepMainAgentAlive } from './mainAgent.js';
 import { orchestratorDir, isOrchestratorSession } from './orchestratorService.js';
 import { chatsDir } from './orkumoChats.js';
@@ -1054,7 +1055,9 @@ export async function listSessions(options = {}) {
     listClaudeSessions(options, panes),
     listScopedOmpSessions(options, panes),
   ]);
-  return [...claude, ...omp];
+  const rows = [...claude, ...omp];
+  // the full listing records each pane's session and brings back panes a reboot ended
+  return options.cwd ? rows : withResumablePanes(rows, livePaneIds());
 }
 
 /** omp rows (never throws), limited to `options.cwd` and below */

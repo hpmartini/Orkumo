@@ -41,6 +41,7 @@ import {
   getAllPtySessions,
 } from './services/ptyService.js';
 import { prunePtyMasters } from './services/ptyFds.js';
+import { forgetPane } from './services/paneResume.js';
 import { startQuickAgent } from './services/quickAgent.js';
 import { listOmpSessions } from './services/ompSessions.js';
 import { createDeliveryQueue, TargetNotConnectedError } from './services/deliveryQueue.js';
@@ -2367,6 +2368,7 @@ app.post(
   validateParams(z.string().regex(/^[\w.:-]{1,200}$/)),
   async (req, res) => {
     if (await refuseEnding(req, res, { paneId: req.params.paneId })) return;
+    forgetPane(req.params.paneId);
     res.json({ stopped: killPanePtys(req.params.paneId) });
   }
 );
