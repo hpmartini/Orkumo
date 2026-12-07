@@ -23,7 +23,7 @@ Prüfweg:
 | AC-6 | Orkumo `test/orchestratorThreads.test.js` „AC-6: start tabs“; rot auf main `evidence/ac6-red-main.md`; E2E `AC-6 start tabs closed`; vorher `ac6-before-start-tabs-open.png`, nachher `ac6-after-start-tabs-closed.png`                                                                                                                                                                                            | ✅ Die Starttabs „Workspace · Main/App/Website orchestrator“ und der Thread eines fertigen Workers ohne Rückmeldung liegen unter „Geschlossen“ und lassen sich wieder öffnen. Threads gescheiterter Worker bleiben offen (Test „keeps the thread of a worker that failed“). Es wird nur das Flag `closed` gesetzt; Herkunft und Agents bleiben (Test prüft das). |
 | AC-7 | `ac7-loading.png`, `ac7-error.png`, `ac7-empty.png`; E2E `AC-7 console clean (panel)` und `AC-7 states rendered`                                                                                                                                                                                                                                                                                                   | ✅ Lade-, Fehler- (mit „Erneut versuchen“) und Leerzustand sind zu sehen. Die Konsole ist sauber; einzige Meldung ist der absichtlich erzwungene 500er.                                                                                                                                                                                                          |
 | AC-8 | agents-ui `NODE_ENV=test bunx vitest run` 1121/1121, `tsc` ok (agents-ui hat keine CI). Orkumo `bunx tsc --noEmit` ok, `bun run lint` 0 Fehler, `NODE_ENV=test bunx vitest run` 2240/2244: 4 Fehlschläge in `boardWriteRoutes`, `remoteSetting`, `ptyFds` hängen an der lokalen Shell-Umgebung bzw. FD-Timing, nicht an diesem Diff (3 davon grün mit leerer Umgebung). CI: `gh pr checks 389 -R hpmartini/Orkumo` | ✅ Woodpecker grün. PRs offen, Wort angefragt (Merge, danach agents-ui-Tag und Repin auf den Tag).                                                                                                                                                                                                                                                               |
-| AC-9 | Review-Runden, PR-Kommentar                                                                                                                                                                                                                                                                                                                                                                                        | ⏳ siehe unten                                                                                                                                                                                                                                                                                                                                                   |
+| AC-9 | Frischer Opus-`mw:reviewer` (nur Vertrag + Diff), PR-Kommentare hpmartini/Orkumo#389 (Runde 1: issuecomment-7497482091, Runde 2: siehe PR)                                                                                                                                                                                                                                                                         | ✅ Runde 1/2: 0 blocker / 1 major (behoben in 41b392a + agents-ui 7f50131). Runde 2/2: 0 blocker / 0 major. Offene Minors siehe unten.                                                                                                                                                                                                                           |
 
 ## Annahmen (benannt)
 
@@ -51,3 +51,20 @@ Prüfweg:
   - Review höchstens 2 Runden mit frischem Opus-Reviewer.
 - **Konflikt:** Die `/goal`-Bedingung sagt „Kein PR und kein `mw board`“, der Vertrag verlangt PRs (AC-8). Gelöst so: PRs sind offen, aber nicht gemergt („PR offen, Wort angefragt“); `mw board` wurde nicht benutzt.
 - **Hook-Fehlzündung:** Ein Hook meldet „Orchestrator: keine Delegation“, obwohl diese Session der Worker ist.
+
+## Offen nach Review (keine 3. Runde)
+
+- REVIEW-2 offen: [minor] Fehlt ein Agent in einer bekannten Session-Liste (gelöscht oder auf einer Peer-Instanz), gilt er als beendet. Sein Starttab schließt dann nach 1 h; gelöscht wird nichts.
+- REVIEW-2 offen: [minor] Die Vorprüfung ruft bei jedem Poll `routedEntries` für beendete Agent-Threads erneut auf. Kostet nur CPU.
+- REVIEW-2 offen: [minor] In der Seitenliste und im Popup fehlt bei gleichnamigen Threads die Startzeit, die die Tabs zeigen.
+- REVIEW-2 offen: [minor] a11y:
+  - Der Layout-Schalter wird doppelt angesagt (`aria-pressed` plus wechselndes Label).
+  - Das Popup ist `role=menu`, enthält aber eine Suche.
+  - Die Art (Agent/Thema) steht nur in `aria-description`.
+- REVIEW-2 offen: [minor] AC-6-Lesart: Ein Starttab bleibt offen, solange sein Orchestrator noch läuft. Bitte bestätigen.
+
+## Vorgezogen: AC-4 als eigener PR (Wunsch Hape über Orchestrator-Proxy)
+
+- PRs: agents-ui#33 (gestapelt auf #31 Caret-Fix) und Orkumo#390 (gestapelt auf #388, Pin `42a80e4`).
+- Test: rot 2/3, grün 3/3; agents-ui-Suite 1111/1111.
+- Stand: PR offen, Wort angefragt.
