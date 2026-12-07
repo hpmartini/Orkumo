@@ -42,7 +42,7 @@ describe('AC-3 an --info message that needs action still wakes', () => {
     ['PR #12 grün. Merge ok?'],
     ['ENTSCHEIDUNG: A oder B'],
     ['AUFTRAG: PR #12 mergen'],
-    ['Frage: A oder B'],
+    ['Abbruch: Hape stoppt'],
   ])('%s', async (text) => {
     const { mailbox, queue, send } = paneSetup();
     const res = await send({ text: head + text, source: 'cli', from: 'w1', level: 'info' });
@@ -55,6 +55,7 @@ describe('AC-3 an --info message that needs action still wakes', () => {
     ['fertig: PR #12 gemergt, CI grün'],
     ['Zwischenstand: AC-1 erledigt, AC-2 läuft'],
     ['Übernommen, danke.'],
+    ['Entscheidung: B gewählt (Annahme: kein Hape-Wort nötig)'],
     ['Link https://example.com/a?b=1 steht'],
   ])('a status note stays in the mailbox: %s', async (text) => {
     const { mailbox, queue, send } = paneSetup();

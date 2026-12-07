@@ -6,7 +6,7 @@
 #   ORKUMO_API_URL=http://127.0.0.1:3197/api bash scripts/review/nachrichten-overhead-ac5.sh <scratch-project> <out-dir>
 set -euo pipefail
 API=${ORKUMO_API_URL:?set ORKUMO_API_URL to the dev server}
-case "$API" in *:3099/*) echo "refusing the live Orkumo (3099)" >&2; exit 2 ;; esac
+case "$API" in *:3099 | *:3099/*) echo "refusing the live Orkumo (3099)" >&2; exit 2 ;; esac
 PROJECT=${1:?scratch project dir}
 OUT=${2:?output dir}
 mkdir -p "$OUT"

@@ -85,8 +85,9 @@ export function replySource(text) {
  * `--info` by mistake, never to keep back a message sent without the flag
  * (docs/konzept-nachrichtenzustellung.md, section 4).
  */
+// BLOCKIERT/ABBRUCH in any case; the other markers only in capitals, so "Entscheidung: B gewählt" stays a note
 const NEEDS_ACTION =
-  /^\s*(?:(?:BLOCKIERT|ABBRUCH|ENTSCHEIDUNG|FRAGE|AUFTRAG)\s*:|\S+ blockiert:)|\?\s*$/im;
+  /^\s*(?:(?:ENTSCHEIDUNG|FRAGE|AUFTRAG)\s*:|(?:[Bb][Ll][Oo][Cc][Kk][Ii][Ee][Rr][Tt]|[Aa][Bb][Bb][Rr][Uu][Cc][Hh])\s*:|\S+ blockiert:)|\?\s*$/m;
 
 /** @param {string} text @returns {boolean} */
 export const needsAction = (text) => NEEDS_ACTION.test(text);
