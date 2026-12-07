@@ -1,0 +1,4 @@
+     × typing in Main: a question of a thread leaves tab, draft, caret and focus alone 5004ms
+     × a pane opened while a thread asks stays on Main and hints 5002ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 1 passed (3)
