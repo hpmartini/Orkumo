@@ -21,7 +21,7 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 - **Only what needs action wakes.** Tell agents to send interim and final state as one line with
   `orkumo send --info <your id>`: it waits in your inbox and comes along with your next waking message.
   A blocker, a decision or a question goes without `--info` and starts with its marker:
-  `BLOCKIERT:`, `ENTSCHEIDUNG:`, `FRAGE:`. Same for you: an acknowledgement or a status to another
+  `BLOCKIERT:`, `ABBRUCH:`, `ENTSCHEIDUNG:`, `FRAGE:`, `AUFTRAG:`. Same for you: an acknowledgement or a status to another
   orchestrator goes with `--info`.
 - **Verify, don't trust.** An agent saying "done" is a claim: read its transcript
   (`orkumo show <id>`), check PR links and states before you report success.

@@ -42,6 +42,7 @@ describe('AC-3 an --info message that needs action still wakes', () => {
     ['PR #12 grün. Merge ok?'],
     ['ENTSCHEIDUNG: A oder B'],
     ['AUFTRAG: PR #12 mergen'],
+    ['Frage: A oder B'],
   ])('%s', async (text) => {
     const { mailbox, queue, send } = paneSetup();
     const res = await send({ text: head + text, source: 'cli', from: 'w1', level: 'info' });

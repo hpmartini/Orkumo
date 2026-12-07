@@ -86,7 +86,7 @@ export function replySource(text) {
  * (docs/konzept-nachrichtenzustellung.md, section 4).
  */
 const NEEDS_ACTION =
-  /^\s*(?:(?:BLOCKIERT|ABBRUCH|ENTSCHEIDUNG|FRAGE|AUFTRAG)\s*:|\S+ blockiert:)|\?\s*$/m;
+  /^\s*(?:(?:BLOCKIERT|ABBRUCH|ENTSCHEIDUNG|FRAGE|AUFTRAG)\s*:|\S+ blockiert:)|\?\s*$/im;
 
 /** @param {string} text @returns {boolean} */
 export const needsAction = (text) => NEEDS_ACTION.test(text);
@@ -114,7 +114,7 @@ function digestFor(req, mailbox, to) {
   const n = notes.length;
   const lines = shown.map(
     (m) =>
-      `- ${m.id} · ${[m.from?.id, m.from?.name].filter(Boolean).join(' ') || 'unknown'} · ${m.status || 'unknown'} · ${m.preview}`
+      `- ${m.id} · ${[m.from?.id, m.from?.name].filter(Boolean).join(' ') || 'unknown'} · ${m.status || 'unknown'} · ${String(m.preview).replace(/^\[/, '(')}`
   );
   if (n > shown.length) lines.unshift(`- ${n - shown.length} older: orkumo inbox --unread`);
   return {
@@ -237,8 +237,8 @@ export function createPaneMessageHandler({
       from: req.body.from ?? null,
     });
     if (result.delivered || result.queued) {
-      // shortcut: a held message withdrawn later takes its digest along; the notes stay readable
-      // in the inbox. Upgrade when withdraw is open to agents (then un-mark them on withdraw).
+      // shortcut: a held message withdrawn or dropped later takes its digest along; the notes stay
+      // readable with `orkumo inbox --unread`. Upgrade: mark in the queue's delivery callback.
       if (digest) mailbox.markDigested(digest.ids);
       await accepted(onAccepted, req);
     }

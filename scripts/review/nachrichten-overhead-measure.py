@@ -6,7 +6,8 @@ the turns they started and the tokens of those turns. Prints counts and roles on
 message text (docs/konzept-nachrichtenzustellung.md, section 5, same method).
 
   python3 -I nachrichten-overhead-measure.py --day 2026-12-07 \
-      --projects ~/.claude/projects --mailbox <data>/agent-mailbox.json [--records out.json]
+      --projects ~/.claude/projects --agents <orkumo agents --all --json> \
+      [--mailbox <data>/agent-mailbox.json] [--records out.json]
 
 --records writes one line per message with its first line, for a private check of the
 classification; keep it out of the repo.
@@ -20,7 +21,7 @@ CROSS = re.compile(r'<cross-session-message[^>]*from-name="(?P<from>[^"]*)"')
 SEND_CMD = re.compile(r'orkumo(?:\.mjs)?\s+send\b(?P<args>[^\n|;&]*)')
 REBUILD = 50000
 # The server's wake guard for an --info note (needsAction in server/services/agentMessages.js)
-GUARD = re.compile(r'^\s*(?:(?:BLOCKIERT|ABBRUCH|ENTSCHEIDUNG|FRAGE|AUFTRAG)\s*:|\S+ blockiert:)|\?\s*$', re.M)
+GUARD = re.compile(r'^\s*(?:(?:BLOCKIERT|ABBRUCH|ENTSCHEIDUNG|FRAGE|AUFTRAG)\s*:|\S+ blockiert:)|\?\s*$', re.M | re.I)
 
 # Needs action: what the contract calls a decision, a blocker, an order or a question.
 # The same markers the server checks before it keeps an --info message (needsAction in server/services/agentMessages.js), plus words without a marker
