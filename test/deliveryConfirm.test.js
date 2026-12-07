@@ -191,6 +191,7 @@ describe('matchPrompt', () => {
 
   it('a one-character message is not confirmed by any prompt', () => {
     expect(matchPrompt(['hallo'], 'x')).toBe('absent');
+    expect(matchPrompt(['was anderes'], 'ja')).toBe('absent');
   });
 
   it('folds whitespace and tolerates a lost first character', () => {

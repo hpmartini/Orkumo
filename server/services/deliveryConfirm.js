@@ -43,8 +43,10 @@ export function matchPrompt(prompts, text) {
   let partial = false;
   for (const prompt of prompts) {
     const got = fold(prompt);
-    if (got.includes(want) || (want.length > 1 && got.includes(want.slice(1)))) return 'confirmed';
-    if (head && got.includes(head)) partial = true;
+    // a lost first character is tolerated for the sender header only, never for a short answer
+    if (got.includes(want) || (want.startsWith('[') && got.includes(want.slice(1))))
+      return 'confirmed';
+    if (head.length >= 20 && got.includes(head)) partial = true;
   }
   return partial ? 'partial' : 'absent';
 }
