@@ -23,7 +23,7 @@ import { createPaneMessageHandler, PANE_MESSAGE_PATH } from '../server/services/
 import { createDeliveryQueue, TargetNotConnectedError } from '../server/services/deliveryQueue.js';
 import { createDeliveryProbe } from '../server/services/deliveryProbe.js';
 import {
-  createPtySession,
+  openTerminalPty,
   getAllPtySessions,
   killPanePtys,
   killPtySession,
@@ -294,14 +294,14 @@ describe('delivery over HTTP, queue, probe and a real PTY', () => {
     expect(messages()).toEqual([]);
 
     // a pane that runs no agent terminal cannot be typed into: the messages wait (Fix B)
-    const shell = createPtySession(`agent-${PANE}-${Date.now()}`, dir);
+    const shell = await openTerminalPty(`agent-${PANE}-${Date.now()}`, dir);
     await sleep(400);
     expect(queueB.status(first.id)).toMatchObject({ state: 'held' });
     expect(queueB.status(second.id)).toMatchObject({ state: 'held' });
     expect(messages()).toEqual([]);
     // the queue tried to type into the pane and kept the message (Fix B)
     expect(warnings.some((warning) => warning.includes('is not connected'))).toBe(true);
-    killPtySession(shell.id);
+    killPtySession(shell.sessionId);
 
     // the agent terminal comes back: the messages go out in the order they came in
     await startPane({ turnMs: 400 });

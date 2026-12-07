@@ -15,8 +15,8 @@ import { fileURLToPath } from 'url';
 import { getDataPath } from './dataPath.js';
 
 // Bundled (Electron), this module lives in dist-server/index.js next to dist-server/ptyHolder.js.
-// Resolved on use: under test runners import.meta.url need not be a file URL
-const holderScript = () => fileURLToPath(new URL('./ptyHolder.js', import.meta.url));
+// Resolved on use, without the global URL: under jsdom (tests) that is not the URL node checks
+const holderScript = () => path.join(path.dirname(fileURLToPath(import.meta.url)), 'ptyHolder.js');
 const START_TIMEOUT_MS = 10000;
 const HELLO_TIMEOUT_MS = 5000;
 // sockaddr_un.sun_path holds 104 bytes on macOS, 108 on Linux, including the terminating NUL
@@ -161,7 +161,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Starts `file args` in a new detached holder and connects to it.
- * @param {{ id: string, file: string, args: string[], cwd: string, cols: number, rows: number, env: object }} spec
+ * @param {{ id: string, kind: 'agent'|'terminal'|'delivery', file: string, args: string[], cwd: string, cols: number, rows: number, env: object }} spec
  * @returns {Promise<HeldPty>}
  */
 export async function spawnHeldPty(spec) {

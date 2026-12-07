@@ -43,8 +43,10 @@ export function buildAttachUrl(
 }
 
 /** PTY WebSocket URL for a plain shell in `cwd` (#207): no command, so the server starts its default shell */
-export function buildShellUrl(cwd: string, cols: number, rows: number): string {
-  return `${getWsUrl('/api/pty')}?sessionId=shell-${Date.now()}-${Math.random().toString(36).slice(2)}&cwd=${encodeURIComponent(cwd)}&cols=${cols}&rows=${rows}`;
+/** `id`: the shell pane's id (stable, never reused): the server hands back the shell still running under it */
+export function buildShellUrl(cwd: string, cols: number, rows: number, id?: string): string {
+  const sessionId = id ?? `shell-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `${getWsUrl('/api/pty')}?sessionId=${encodeURIComponent(sessionId)}&cwd=${encodeURIComponent(cwd)}&cols=${cols}&rows=${rows}`;
 }
 
 /** POST a local (never agent-targeted) endpoint; throws the server's `error` text */
@@ -75,7 +77,7 @@ export const orkumoTransport: AgentsTransport = {
     // Client-side sessions (harness starts, --session-id/--resume/--continue/--cloud)
     spawn: ({ id, cwd, cols, rows, command, args }) =>
       new WebSocket(buildAttachUrl(id, cwd, cols, rows, args, command)),
-    shell: ({ cwd, cols, rows }) => new WebSocket(buildShellUrl(cwd, cols, rows)),
+    shell: ({ cwd, cols, rows, id }) => new WebSocket(buildShellUrl(cwd, cols, rows, id)),
   },
   manage: {
     renameAgent: api.renameAgent,

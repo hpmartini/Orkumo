@@ -19,7 +19,7 @@ import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { EventEmitter } from 'events';
-import { spawnPty } from './ptyFds.js';
+import { spawnHeldPty } from './heldPty.js';
 import { getConfig } from './configService.js';
 import { readBridgeEntry, appSessionUrl, fetchAppSessionInfo } from './appSessions.js';
 import {
@@ -37,6 +37,7 @@ import { QUESTION_MAX_CHARS } from './proseQuestion.js';
 import { getAllPtySessions, ptyEvents, PTY_ACTIVE_MS } from './ptyService.js';
 import { settingsService } from './settingsService.js';
 import { paneIdOf } from '../../config/ptyEnv.js';
+import { withResumablePanes, forgetSession } from './paneResume.js';
 import { keepMainAgentAlive } from './mainAgent.js';
 import { orchestratorDir, isOrchestratorSession } from './orchestratorService.js';
 import { chatsDir } from './orkumoChats.js';
@@ -1054,7 +1055,9 @@ export async function listSessions(options = {}) {
     listClaudeSessions(options, panes),
     listScopedOmpSessions(options, panes),
   ]);
-  return [...claude, ...omp];
+  const rows = [...claude, ...omp];
+  // the full listing records each pane's session and brings back panes a reboot ended
+  return options.cwd ? rows : withResumablePanes(rows, livePaneIds());
 }
 
 /** omp rows (never throws), limited to `options.cwd` and below */
@@ -1355,12 +1358,14 @@ export async function stopSession(id) {
   jobDir(id);
   if (id.startsWith('omp-') && OMP_SESSION_ID_RE.test(id.slice(4))) {
     const { stopped } = await stopOmpSession(id.slice(4));
+    forgetSession(id);
     triggerRefresh();
     return { output: stopped ? `omp (PID ${stopped}) stopped` : 'Not running' };
   }
   const result = await runClaude(['stop', id], { timeout: 20000 });
   if (result.code !== 0)
     throw new Error(result.stderr.trim() || result.stdout.trim() || 'Stop failed');
+  forgetSession(id);
   triggerRefresh();
   return { output: result.stdout.trim() };
 }
@@ -1402,6 +1407,7 @@ export async function removeSession(id, options = {}) {
   jobDir(id);
   if (id.startsWith('omp-') && OMP_SESSION_ID_RE.test(id.slice(4))) {
     const { stopped } = await removeOmpSession(id.slice(4));
+    forgetSession(id);
     triggerRefresh();
     return {
       removed: true,
@@ -1421,6 +1427,7 @@ export async function removeSession(id, options = {}) {
       hints: parseRemoveHints(combined),
     };
   }
+  forgetSession(id);
   triggerRefresh();
   return { removed: true, message: combined };
 }
@@ -1573,26 +1580,29 @@ export async function interruptSession(id) {
   triggerRefresh();
 }
 
-/** `raw`: write the keys as they are, without Enter (interrupt) */
-function replyViaAttach(id, cwd, message, { raw = false } = {}) {
+/**
+ * `raw`: write the keys as they are, without Enter (interrupt). The `claude attach` runs in a
+ * holder (kind `delivery`), so the server holds no PTY master; a restart ends a cut-off one.
+ */
+async function replyViaAttach(id, cwd, message, { raw = false } = {}) {
+  const bin = resolveClaudeBinary();
+  if (!bin) throw new Error('Claude CLI not found');
+  const proc = await spawnHeldPty({
+    id: `delivery-${id}-${Date.now()}`,
+    kind: 'delivery',
+    file: bin,
+    args: ['attach', id],
+    cols: 140,
+    rows: 40,
+    cwd: fs.existsSync(cwd || '') ? cwd : os.homedir(),
+    env: { ...process.env, TERM: 'xterm-256color' },
+  });
   return new Promise((resolve, reject) => {
-    const bin = resolveClaudeBinary();
-    if (!bin) {
-      reject(new Error('Claude CLI not found'));
-      return;
-    }
     let output = '';
     let settled = false;
     let quietTimer = null;
     let capTimer = null;
     let sent = false;
-    const proc = spawnPty(bin, ['attach', id], {
-      name: 'xterm-256color',
-      cols: 140,
-      rows: 40,
-      cwd: fs.existsSync(cwd || '') ? cwd : os.homedir(),
-      env: { ...process.env, TERM: 'xterm-256color' },
-    });
     const finish = (error) => {
       if (settled) return;
       settled = true;
@@ -1666,6 +1676,7 @@ function replyViaAttach(id, cwd, message, { raw = false } = {}) {
       if (!sent) finish(new Error(`attach exited before the prompt was ready (code ${exitCode})`));
       else finish();
     });
+    proc.start();
   });
 }
 
@@ -2185,8 +2196,10 @@ async function refreshOmpSessions() {
 }
 
 /** Emits `sessions` when the list changed and the notifications of background state changes */
-function publishSessions(sessions) {
+function publishSessions(listed) {
   try {
+    // the rail of an open page lists from here: it records the panes and shows the ones a reboot ended
+    const sessions = withResumablePanes(listed, livePaneIds());
     latestSessions = sessions;
     // every listing, also when nothing the UI shows changed: a new session id in a pane is not in
     // snapshotKey, orchestrators follow it (orchestratorService.js createPaneFollower)

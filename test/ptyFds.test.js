@@ -2,7 +2,7 @@ import fs from 'fs';
 import { execFile } from 'child_process';
 import { describe, expect, it } from 'vitest';
 import { lsofHolders, prunePtyMasters, spawnPty } from '../server/services/ptyFds.js';
-import { createPtySession, killPtySession } from '../server/services/ptyService.js';
+import { openTerminalPty, killPtySession } from '../server/services/ptyService.js';
 
 // Real node-pty spawns (no mock): the PTY master fds this process holds, counted by the kernel.
 // Vitest runs each test file in its own process (pool forks), so the count is this file's alone.
@@ -58,18 +58,17 @@ describe('PTY masters', () => {
     expect(await mastersReach(before)).toBe(before);
   });
 
-  it('a stopped terminal (pane closed, agent stopped: killPtySession) leaves no master open', async () => {
+  it('a terminal of the server runs in its holder: the server opens no master for it', async () => {
     const before = openMasters();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       const id = `pty-leak-test-${i}`;
-      const started = createPtySession(id, '/tmp', 80, 24, {
+      const started = await openTerminalPty(id, '/tmp', 80, 24, {
         command: '/bin/sh',
         args: ['-c', 'sleep 30'],
       });
       expect(started.success).toBe(true);
-      expect(openMasters()).toBe(before + 1);
+      expect(openMasters()).toBe(before);
       expect(killPtySession(id)).toBe(true);
-      expect(await mastersReach(before)).toBe(before);
     }
   });
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Holds one agent PTY outside the Orkumo server, like dtach: the server connects over a Unix
+ * Holds one PTY (agent, shell, attach view) outside the Orkumo server, like dtach: the server connects over a Unix
  * socket, detaches and reattaches, also after it restarted or Electron quit. The agent ends only
  * when it exits or a client sends `kill`; then this process removes its socket and exits.
  * Started detached by `heldPty.js` (`spawnHeldPty`), one per agent.
  *
- * Spec: env ORKUMO_PTY_HOLDER, JSON { socketPath, logPath, id, file, args, cwd, cols, rows, env }.
+ * Spec: env ORKUMO_PTY_HOLDER, JSON { socketPath, logPath, id, kind, file, args, cwd, cols, rows, env }.
  * Protocol, one JSON object per line:
- *   holder → client  { t: 'hello', v, id, pid, file, args, cwd, cols, rows, createdAt, backlog, envPaneId }
+ *   holder → client  { t: 'hello', v, id, kind, pid, file, args, cwd, cols, rows, createdAt, backlog, envPaneId }
  *                    { t: 'out', d }   { t: 'exit', exitCode, signal }
  *   client → holder  { t: 'in', d }    { t: 'resize', cols, rows }   { t: 'kill' }
  */
@@ -63,6 +63,7 @@ const server = net.createServer((socket) => {
     t: 'hello',
     v: 1,
     id: spec.id,
+    kind: spec.kind,
     pid: term.pid,
     file: spec.file,
     args: spec.args,

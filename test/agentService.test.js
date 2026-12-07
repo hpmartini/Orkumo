@@ -3,8 +3,13 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-// node-pty is a native module - keep it out of the unit test
-vi.mock('node-pty', () => ({ spawn: vi.fn() }));
+// PTYs run in holder processes: keep those out of the unit test
+vi.mock('../server/services/heldPty.js', () => ({
+  heldPtySockets: () => [],
+  removeStaleSocket: () => {},
+  connectHeldPty: async () => null,
+  spawnHeldPty: vi.fn(),
+}));
 
 const mod = await import('../server/services/agentService.js');
 const {
@@ -192,10 +197,12 @@ describe('agentService - agent pane activity', () => {
 
   it('an agent PTY printing marks its pane active, its echo of input does not', async () => {
     vi.useFakeTimers({ now: 5_000_000 });
-    const { spawn } = await import('node-pty');
+    const { spawnHeldPty } = await import('../server/services/heldPty.js');
     let print = () => {};
-    spawn.mockReturnValueOnce({
+    spawnHeldPty.mockResolvedValueOnce({
       pid: 4242,
+      hello: { id: 'agent-pane7-1794214000000', cwd: os.tmpdir(), backlog: '' },
+      start: () => {},
       onData: (callback) => (print = callback),
       onExit: () => {},
       write: vi.fn(),
@@ -208,7 +215,8 @@ describe('agentService - agent pane activity', () => {
     pty.ptyEvents.on('activity', listener);
     const id = 'agent-pane7-1794214000000';
     try {
-      expect(pty.createPtySession(id, os.tmpdir(), 80, 24).success).toBe(true);
+      const opened = await pty.openAgentPty(id, os.tmpdir(), 80, 24, { command: 'claude' });
+      expect(opened.success).toBe(true);
       pty.writeToPty(id, 'x');
       print('x'); // the terminal echoes the keystroke
       expect(mod.agentPanes().get(4242)).toEqual({ paneId: 'pane7', active: false });

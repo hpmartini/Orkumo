@@ -4,7 +4,7 @@
 // The upgrades target an unknown module path, so an origin that passes the gate gets 404 from the
 // dispatcher and a refused one 403, without spawning a PTY.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { spawn } from 'child_process';
+import { spawn, execFileSync } from 'child_process';
 import fs from 'fs';
 import http from 'http';
 import net from 'net';
@@ -13,6 +13,21 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Ends the PTY holders a test server started (they outlive it by design) */
+function endHolders(dataDir) {
+  const dir = path.join(dataDir, 'pty');
+  if (!fs.existsSync(dir)) return;
+  const socks = fs.readdirSync(dir).filter((f) => f.endsWith('.sock'));
+  for (const sock of socks) {
+    try {
+      const pids = execFileSync('lsof', ['-t', path.join(dir, sock)], { encoding: 'utf8' });
+      for (const pid of pids.split('\n').filter(Boolean)) process.kill(Number(pid), 'SIGTERM');
+    } catch {
+      // no holder on it any more
+    }
+  }
+}
 
 const freePort = () =>
   new Promise((resolve) => {
@@ -96,6 +111,7 @@ describe('WebSocket upgrade origin gate', { timeout: 30_000 }, () => {
   afterAll(() => {
     for (const s of [electron, browser]) {
       s?.child.kill();
+      if (s) endHolders(s.dataDir);
       if (s) fs.rmSync(s.dataDir, { recursive: true, force: true });
     }
   });

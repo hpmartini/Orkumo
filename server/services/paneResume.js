@@ -1,0 +1,123 @@
+/**
+ * Reboot resume: the harness session each agent pane runs, kept in `<data>/pane-sessions.json`.
+ * A pane whose agent died with its holder (reboot, killed holder) comes back in the listing as a
+ * row that names the pane and resumes the same session when the pane opens (agents-ui
+ * `paneStandIns`). Written from the listing, which knows the current session id (also after
+ * `/clear`); a pane leaves it when its agent exits on its own (exit code 0; a shutdown's SIGTERM
+ * ends claude and omp with 143) or is stopped or removed.
+ */
+import fs from 'fs';
+import path from 'path';
+import { getDataPath } from './dataPath.js';
+import { ptyEvents } from './ptyService.js';
+import { paneIdOf } from '../../config/ptyEnv.js';
+
+const file = () => path.join(getDataPath(), 'pane-sessions.json');
+
+/** paneId → `{ id, harness, sessionId, cwd, name }` (`id`: the listing row's); read once */
+let panes = null;
+
+function load() {
+  if (!panes) {
+    try {
+      panes = JSON.parse(fs.readFileSync(file(), 'utf8'));
+    } catch {
+      panes = {};
+    }
+  }
+  return panes;
+}
+
+function save() {
+  // a crash mid-write must not lose every pane: write aside, then rename
+  const tmp = `${file()}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(panes), { mode: 0o600 });
+  fs.renameSync(tmp, file());
+}
+
+/**
+ * Panes ended on purpose whose PTY may still run: a listing taken before it exited must not
+ * record them again
+ */
+const ended = new Set();
+
+/** The pane's agent ended for good: nothing to resume */
+export function forgetPane(paneId) {
+  ended.add(paneId);
+  if (!load()[paneId]) return;
+  delete panes[paneId];
+  save();
+}
+
+/** Session row `id` was stopped or removed: the pane that ran it has nothing to resume */
+export function forgetSession(id) {
+  for (const [paneId, entry] of Object.entries(load())) if (entry.id === id) forgetPane(paneId);
+}
+
+// An agent that exits on its own ends its pane; a holder that died (reboot) reports no exit code
+ptyEvents.on('exit', ({ sessionId, exitCode, signal, kind }) => {
+  const paneId = paneIdOf(sessionId);
+  // a `claude attach` view in the pane is no agent of it
+  if (paneId && kind === 'agent' && exitCode === 0 && !signal) forgetPane(paneId);
+});
+// a pane's agent was ended on purpose (Stop, quick agent or orchestrator pane replaced)
+ptyEvents.on('pane-ended', forgetPane);
+
+/** The row a pane stands in with when its agent is gone: opening the pane resumes the session */
+function resumeRow(paneId, { id, harness, sessionId, cwd, name }) {
+  const omp = harness === 'omp';
+  return {
+    id,
+    sessionId,
+    kind: 'interactive',
+    ...(omp && { ptyCommand: 'omp' }),
+    ptyArgs: omp ? ['-r', sessionId] : ['--resume', sessionId],
+    paneId,
+    cwd,
+    name,
+    pid: null,
+    status: null,
+    state: 'done',
+    detail: 'ended with its process, resumes when opened',
+    pinned: false,
+    order: null,
+    links: [],
+    displayState: 'completed',
+  };
+}
+
+/**
+ * Records the session of every running pane in `rows` (the listing) and returns `rows` with a
+ * resume row for each recorded pane that runs nothing now (`livePanes`: panes with an agent PTY).
+ * Only live panes are recorded: a listing that began before a Stop must not bring the pane back.
+ */
+export function withResumablePanes(rows, livePanes) {
+  const known = load();
+  let changed = false;
+  for (const row of rows) {
+    if (row.kind !== 'interactive' || !row.sessionId || !row.pid) continue;
+    if (!row.paneId || !livePanes.has(row.paneId) || ended.has(row.paneId)) continue;
+    const entry = {
+      id: row.id,
+      harness: row.ptyCommand === 'omp' ? 'omp' : 'claude',
+      sessionId: row.sessionId,
+      cwd: row.cwd,
+      name: row.name,
+    };
+    if (JSON.stringify(known[row.paneId]) === JSON.stringify(entry)) continue;
+    known[row.paneId] = entry;
+    changed = true;
+  }
+  if (changed) save();
+  // its PTY is gone: a new agent in the pane is recorded again
+  for (const paneId of ended) if (!livePanes.has(paneId)) ended.delete(paneId);
+  const out = [...rows];
+  for (const [paneId, entry] of Object.entries(known)) {
+    if (livePanes.has(paneId) || out.some((row) => row.paneId === paneId)) continue;
+    // omp lists its ended sessions: that row names the pane; Claude lists live ones only
+    const ended = out.findIndex((row) => row.sessionId === entry.sessionId && !row.pid);
+    if (ended >= 0) out[ended] = { ...out[ended], paneId };
+    else out.push(resumeRow(paneId, entry));
+  }
+  return out;
+}

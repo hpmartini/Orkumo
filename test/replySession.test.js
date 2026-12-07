@@ -6,21 +6,24 @@ import path from 'path';
 // `orkumo send` to a busy job must not fork it with `--resume` (a second job in the same worktree)
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'reply-session-'));
 process.env.CLAUDE_CONFIG_DIR = home;
-process.env.CLAUDE_CLI_PATH = '/bin/sh'; // any executable: execFile and node-pty are mocked
+process.env.CLAUDE_CLI_PATH = '/bin/sh'; // any executable: execFile and the PTY holder are mocked
 
 let job = {};
 const calls = [];
 const ptys = [];
 
-vi.mock('node-pty', () => ({
-  spawn: vi.fn((bin, args) => {
-    const pty = { args, written: '', data: null, exit: null };
+vi.mock('../server/services/heldPty.js', () => ({
+  heldPtySockets: () => [],
+  removeStaleSocket: () => {},
+  connectHeldPty: async () => null,
+  spawnHeldPty: vi.fn(async ({ args, kind }) => {
+    const pty = { args, kind, written: '', data: null, exit: null, start() {} };
     pty.onData = (cb) => (pty.data = cb);
     pty.onExit = (cb) => (pty.exit = cb);
     pty.write = (s) => (pty.written += s);
     pty.kill = () => clearInterval(pty.spinner);
     // A running turn's spinner redraws every 0.5 s and never goes quiet
-    pty.start = (busy) => {
+    pty.begin = (busy) => {
       pty.data('prompt');
       if (busy) pty.spinner = setInterval(() => pty.data('✻'), 500);
     };
@@ -38,6 +41,8 @@ vi.mock('child_process', async (importOriginal) => {
   return { ...actual, default: { ...actual, execFile }, execFile };
 });
 
+// the attach PTY starts after async steps (holder spawn): slow under a full parallel run
+vi.setConfig({ testTimeout: 20000 });
 const { replySession } = await import('../server/services/agentService.js');
 const resumes = () => calls.filter((a) => a[0] === '--resume');
 
@@ -47,8 +52,8 @@ async function reply(busy, options) {
     (r) => r,
     (e) => e
   );
-  await vi.waitFor(() => expect(ptys.length).toBe(1));
-  ptys[0].start(busy);
+  await vi.waitFor(() => expect(ptys.length).toBe(1), { timeout: 10000 });
+  ptys[0].begin(busy);
   await vi.advanceTimersByTimeAsync(15000);
   return result;
 }
@@ -70,7 +75,7 @@ describe('replySession', () => {
     job = { id: 'job12345', state: 'working', status: 'busy', pid: 4242 };
     const result = await reply(true);
     expect(result).toEqual({ delivered: false, queued: true, mode: 'attach' });
-    expect(ptys[0].args).toEqual(['attach', 'job12345']);
+    expect(ptys[0]).toMatchObject({ args: ['attach', 'job12345'], kind: 'delivery' });
     // multi-line stays one prompt (Shift+Enter), then Enter and detach
     expect(ptys[0].written).toBe('line one\x1b[13;2uline two\r\x1a');
     expect(resumes()).toEqual([]);
@@ -88,7 +93,7 @@ describe('replySession', () => {
       (r) => r,
       (e) => e
     );
-    await vi.waitFor(() => expect(ptys.length).toBe(1));
+    await vi.waitFor(() => expect(ptys.length).toBe(1), { timeout: 10000 });
     ptys[0].exit({ exitCode: 1 });
     const error = await result;
     expect(error).toBeInstanceOf(Error);
@@ -111,7 +116,7 @@ describe('replySession', () => {
       (r) => r,
       (e) => e
     );
-    await vi.waitFor(() => expect(ptys.length).toBe(1));
+    await vi.waitFor(() => expect(ptys.length).toBe(1), { timeout: 10000 });
     ptys[0].exit({ exitCode: 1 });
     expect(await result).toMatchObject({ delivered: true, mode: 'resume' });
     expect(resumes()).toEqual([['--resume', 'sess-1', '--bg', '--', 'weiter']]);
