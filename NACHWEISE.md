@@ -86,3 +86,11 @@ Auftrag: APPOR-Folgeauftrag 07.12. (Hape-Wort), Thema `orkumo-scroll-bug` · Ber
 | CARET-4 kein Rückschritt | `scripts/review/scroll-stick.sh` (Log-Ende/Position) mit Pin 772b5b1 → [Ausgabe](docs/review/scroll-stick-green.txt); Orkumo `tsc --noEmit -p .`                                                                                             | ALL PASS, Lücke/Drift 0; tsc grün                                                                                                                                                                                                                                                                                                                               |
 
 Offen: Pin auf Commit 772b5b1 statt Tag (APPOR: kein Tag auf PR-Head; nach agents-ui-Merge `v0.4.68` setzen, Pin umstellen, im Merge-Schritt). Review R1: Lint-Fehler behoben (Pipeline 473 grün); Minor behoben: Caret-Folgen nur nach Wertwechsel (Wheel-Position bleibt bei Resize), Präfix bis Wortende, ohne Placeholder, Rückwärts-Auswahl. DispatchInput Ctrl+J setzt das Caret per rAF (gleiche Fehlerklasse, nicht Teil dieses Auftrags).
+
+Review: Runde 1/2 2 major (Lint behoben, Pin per APPOR-Entscheid), Runde 2/2 0 blocker/major. Grüne Ausgaben stammen aus dem Lauf mit Pin 772b5b1 (Commit c84684f). Orkumo-CI grün: Pipeline 475 @1c65db0. agents-ui PR #31 ohne CI (Repo hat keine).
+
+- REVIEW-1 offen: [minor] `fit(true)` läuft auch bei Änderung von `pinned`/`min`/`max` (Griff ziehen bei fokussiertem Feld scrollt zum Caret); Caret-Folgen also nach Wertwechsel und Höhen-Pin.
+- REVIEW-2 offen: [minor] Wort ohne Leerzeichen länger als die Feldhöhe (URL, base64): Caret im vorderen Teil bleibt ggf. außer Sicht.
+- REVIEW-3 offen: [minor] e2e-Ausgabe druckt weder agents-ui-SHA noch `edited`; Pin nur über Commit-Historie belegt.
+- REVIEW-4 offen: [minor] agents-ui `chatPane.test.tsx` „an unchanged poll keeps the same list“ flaky (2/4 rot beim Reviewer), ohne Bezug zum Diff.
+- REVIEW-5 offen: [minor] Kopie-Breite = border-box; bei klassischen Scrollbalken (Windows/Linux) anderer Umbruch.
