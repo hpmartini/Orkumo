@@ -1,0 +1,9 @@
+# RC-Messung (agents-ui v0.4.67): Setter-Falle auf textarea.scrollTop + scroll-Events, je Taste
+# Lauf: caret-scroll-e2e.cjs, vor `box.press(key)` eine Falle per Object.defineProperty(el, 'scrollTop', …),
+# die jeden Schreibzugriff mit Wert, selectionEnd, value.length und Aufrufer protokolliert.
+# Format: ["set", Wert, selectionEnd, value.length, Aufrufer] / ["scroll", scrollTop, selectionEnd]
+Enter Zeile 3:  [["set",1000,393,393,"at chunk-S7OYJW5S.js:217:20 (fit) < at commitHookEffectListMount (react-dom)"]]
+Tab Zeile 3:    [["set",976,392,392,"at chunk-S7OYJW5S.js:217:20 (fit) < at commitHookEffectListMount (react-dom)"],["scroll",665,28],["scroll",665,28]]
+Enter Zeile 20: [["set",1000,393,393,"at chunk-S7OYJW5S.js:217:20 (fit) < at commitHookEffectListMount (react-dom)"],["scroll",689,193],["scroll",689,193],["scroll",689,193]]
+# Lesart: genau ein Schreibzugriff je Taste, aus fit() im Layout-Effekt, mit Caret am Textende
+# (selectionEnd = Länge); danach steht das Caret wieder bei 28/193 (Restore-Effekt), scrollTop bleibt am Ende.
