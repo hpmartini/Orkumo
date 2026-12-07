@@ -1,39 +1,39 @@
-start scrollTop=4142 scrollHeight=4754 clientHeight=612 gap=0 input=42
-key a           scrollTop=4142 scrollHeight=4754 clientHeight=612 gap=0 input=42
-key Shift+Enter scrollTop=4166 scrollHeight=4754 clientHeight=588 gap=0 input=66
-key b           scrollTop=4166 scrollHeight=4754 clientHeight=588 gap=0 input=66
-key Shift+Enter scrollTop=4190 scrollHeight=4754 clientHeight=564 gap=0 input=90
-key c           scrollTop=4190 scrollHeight=4754 clientHeight=564 gap=0 input=90
-key Shift+Enter scrollTop=4214 scrollHeight=4754 clientHeight=540 gap=0 input=114
-key d           scrollTop=4214 scrollHeight=4754 clientHeight=540 gap=0 input=114
-key Shift+Enter scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
-key e           scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
-key f           scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
+start scrollTop=4312 scrollHeight=4924 clientHeight=612 gap=0 input=42
+key a           scrollTop=4312 scrollHeight=4924 clientHeight=612 gap=0 input=42
+key Shift+Enter scrollTop=4336 scrollHeight=4924 clientHeight=588 gap=0 input=66
+key b           scrollTop=4336 scrollHeight=4924 clientHeight=588 gap=0 input=66
+key Shift+Enter scrollTop=4360 scrollHeight=4924 clientHeight=564 gap=0 input=90
+key c           scrollTop=4360 scrollHeight=4924 clientHeight=564 gap=0 input=90
+key Shift+Enter scrollTop=4384 scrollHeight=4924 clientHeight=540 gap=0 input=114
+key d           scrollTop=4384 scrollHeight=4924 clientHeight=540 gap=0 input=114
+key Shift+Enter scrollTop=4408 scrollHeight=4924 clientHeight=516 gap=0 input=138
+key e           scrollTop=4408 scrollHeight=4924 clientHeight=516 gap=0 input=138
+key f           scrollTop=4408 scrollHeight=4924 clientHeight=516 gap=0 input=138
 PASS at the end: typing and multi-line input keep the end: worst gap 0px
-wheel to end   scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
+wheel to end   scrollTop=4408 scrollHeight=4924 clientHeight=516 gap=0 input=138
 PASS back at the end before the resizes: gap 0px
-resize 1200x900 scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
-resize 1400x800 scrollTop=4338 scrollHeight=4754 clientHeight=416 gap=0 input=138
-resize 1100x700 scrollTop=4438 scrollHeight=4754 clientHeight=316 gap=0 input=138
-resize 1400x900 scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
+resize 1200x900 scrollTop=4408 scrollHeight=4924 clientHeight=516 gap=0 input=138
+resize 1400x800 scrollTop=4508 scrollHeight=4924 clientHeight=416 gap=0 input=138
+resize 1100x700 scrollTop=4608 scrollHeight=4924 clientHeight=316 gap=0 input=138
+resize 1400x900 scrollTop=4408 scrollHeight=4924 clientHeight=516 gap=0 input=138
 PASS at the end: window resize keeps the end: worst gap 0px
-new output     scrollTop=4329 scrollHeight=4845 clientHeight=516 gap=0 input=138
+new output     scrollTop=4499 scrollHeight=5015 clientHeight=516 gap=0 input=138
 PASS at the end: new output keeps the end: gap 0px
-scrolled up    scrollTop=2733 scrollHeight=4845 clientHeight=612 gap=1500 input=42 row=u32 offset=-33
+scrolled up    scrollTop=2903 scrollHeight=5015 clientHeight=612 gap=1500 input=42 row=msg_32 offset=-51
 PASS scrolled up by the wheel: gap 1500px
-key x          scrollTop=2733 scrollHeight=4845 clientHeight=612 gap=1500 input=42 row=u32 offset=-33
-key Shift+Enter scrollTop=2733 scrollHeight=4845 clientHeight=588 gap=1524 input=66 row=u32 offset=-33
-key y          scrollTop=2733 scrollHeight=4845 clientHeight=588 gap=1524 input=66 row=u32 offset=-33
-key Shift+Enter scrollTop=2733 scrollHeight=4845 clientHeight=564 gap=1548 input=90 row=u32 offset=-33
-key z          scrollTop=2733 scrollHeight=4845 clientHeight=564 gap=1548 input=90 row=u32 offset=-33
-key Shift+Enter scrollTop=2733 scrollHeight=4845 clientHeight=540 gap=1572 input=114 row=u32 offset=-33
-key w          scrollTop=2733 scrollHeight=4845 clientHeight=540 gap=1572 input=114 row=u32 offset=-33
+key x          scrollTop=2903 scrollHeight=5015 clientHeight=612 gap=1500 input=42 row=msg_32 offset=-51
+key Shift+Enter scrollTop=2903 scrollHeight=5015 clientHeight=588 gap=1524 input=66 row=msg_32 offset=-51
+key y          scrollTop=2903 scrollHeight=5015 clientHeight=588 gap=1524 input=66 row=msg_32 offset=-51
+key Shift+Enter scrollTop=2903 scrollHeight=5015 clientHeight=564 gap=1548 input=90 row=msg_32 offset=-51
+key z          scrollTop=2903 scrollHeight=5015 clientHeight=564 gap=1548 input=90 row=msg_32 offset=-51
+key Shift+Enter scrollTop=2903 scrollHeight=5015 clientHeight=540 gap=1572 input=114 row=msg_32 offset=-51
+key w          scrollTop=2903 scrollHeight=5015 clientHeight=540 gap=1572 input=114 row=msg_32 offset=-51
 PASS scrolled up: typing keeps the first visible row: drift 0,0,0,0,0,0,0
-resize 1400x820 scrollTop=2733 scrollHeight=4845 clientHeight=460 gap=1652 input=114 row=u32 offset=-33
-resize 1100x900 scrollTop=2733 scrollHeight=4845 clientHeight=540 gap=1572 input=114 row=u32 offset=-33
-resize 1400x900 scrollTop=2733 scrollHeight=4845 clientHeight=540 gap=1572 input=114 row=u32 offset=-33
+resize 1400x820 scrollTop=2903 scrollHeight=5015 clientHeight=460 gap=1652 input=114 row=msg_32 offset=-51
+resize 1100x900 scrollTop=2903 scrollHeight=5015 clientHeight=540 gap=1572 input=114 row=msg_32 offset=-51
+resize 1400x900 scrollTop=2903 scrollHeight=5015 clientHeight=540 gap=1572 input=114 row=msg_32 offset=-51
 PASS scrolled up: resize (height and width) keeps the first visible row: drift 0,0,0
-new output     scrollTop=2733 scrollHeight=4890 clientHeight=540 gap=1617 input=114 row=u32 offset=-33
+new output     scrollTop=2903 scrollHeight=5060 clientHeight=540 gap=1617 input=114 row=msg_32 offset=-51
 PASS scrolled up: new output keeps the first visible row: drift 0
 PASS no page errors
 ALL PASS

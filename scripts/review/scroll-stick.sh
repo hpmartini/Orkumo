@@ -57,4 +57,4 @@ PIDS+=($!)
 SERVER_PORT=$S npx vite --port "$V" --strictPort --host 127.0.0.1 >"$TMP/vite.log" 2>&1 &
 PIDS+=($!)
 for _ in $(seq 60); do curl -sf "http://127.0.0.1:$V/" >/dev/null && curl -sf "http://127.0.0.1:$S/api/agents" >/dev/null && break; sleep 1; done
-node scripts/review/scroll-stick-e2e.cjs "http://127.0.0.1:$V" "$TRANSCRIPT" "${OUT:-./review-scroll-shots}"
+node "${E2E:-scripts/review/scroll-stick-e2e.cjs}" "http://127.0.0.1:$V" "$TRANSCRIPT" "${OUT:-./review-scroll-shots}"

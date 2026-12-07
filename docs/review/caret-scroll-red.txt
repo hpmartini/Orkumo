@@ -1,0 +1,20 @@
+PASS field holds more than it shows: scrollTop=32 scrollHeight=976 clientHeight=311 caretLine=2 caretTop=56 visible=true
+Enter at line 3, field at its top  before scrollTop=32 scrollHeight=976 clientHeight=311 caretLine=2 caretTop=56 visible=true
+                                   after  scrollTop=689 scrollHeight=1000 clientHeight=311 caretLine=3 caretTop=80 visible=false
+FAIL Enter at line 3, field at its top: caret stays in view, no jump: scrollTop 32 → 689, caret line 2 → 3
+Tab at line 3, field at its top    before scrollTop=32 scrollHeight=976 clientHeight=311 caretLine=2 caretTop=56 visible=true
+                                   after  scrollTop=665 scrollHeight=976 clientHeight=311 caretLine=2 caretTop=56 visible=false
+FAIL Tab at line 3, field at its top: caret stays in view, no jump: scrollTop 32 → 665, caret line 2 → 2
+Enter at line 20, mid-list         before scrollTop=440 scrollHeight=976 clientHeight=311 caretLine=19 caretTop=464 visible=true
+                                   after  scrollTop=689 scrollHeight=1000 clientHeight=311 caretLine=20 caretTop=488 visible=false
+FAIL Enter at line 20, mid-list: caret stays in view, no jump: scrollTop 440 → 689, caret line 19 → 20
+Tab at line 20, mid-list           before scrollTop=440 scrollHeight=976 clientHeight=311 caretLine=19 caretTop=464 visible=true
+                                   after  scrollTop=665 scrollHeight=976 clientHeight=311 caretLine=19 caretTop=464 visible=false
+FAIL Tab at line 20, mid-list: caret stays in view, no jump: scrollTop 440 → 665, caret line 19 → 19
+Enter on the last visible line     before scrollTop=9 scrollHeight=976 clientHeight=311 caretLine=12 caretTop=296 visible=true
+                                   after  scrollTop=689 scrollHeight=1000 clientHeight=311 caretLine=13 caretTop=320 visible=false
+FAIL Enter on the last visible line: caret stays in view, no jump: scrollTop 9 → 689, caret line 12 → 13
+native Enter on the last visible line (reference) before scrollTop=9 scrollHeight=976 clientHeight=311 caretLine=12 caretTop=296 visible=true
+                                   after  scrollTop=30 scrollHeight=1000 clientHeight=311 caretLine=13 caretTop=320 visible=false
+PASS no page errors
+5 FAILED
