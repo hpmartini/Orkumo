@@ -68,3 +68,12 @@ Prüfweg:
 - PRs: agents-ui#33 (gestapelt auf #31 Caret-Fix) und Orkumo#390 (gestapelt auf #388, Pin `42a80e4`).
 - Test: rot 2/3, grün 3/3; agents-ui-Suite 1111/1111.
 - Stand: PR offen, Wort angefragt.
+
+## Abschluss
+
+- AC-1: Der Handoff `~/MAGOS/system/runs/handoff/orkumo-thread-panel.md` (Bericht) verlinkt die Vorher-Screenshots `docs/nachweise/thread-panel/before-01-tabs.png` und `before-02-all-threads-dropdown.png` und nennt die Commits `8bd5c40` und `d7e9099` (agents-ui) sowie `cdfc56f` (Orkumo, rc.88).
+- AC-8 CI (2026-12-07):
+  - Woodpecker ist grün auf Orkumo#389 Head `cf18591` (Pipeline 482) und auf Orkumo#390 (Pipeline 481).
+  - agents-ui hat keine CI (#32, #33). Ersatz ist der lokale Lauf: 1121/1121 und 1111/1111.
+- Merge: **PR offen, Wort angefragt** (agents-ui#31 → #33 → #32, Orkumo#388/#390 → #389; danach agents-ui-Tag und Repin).
+- AC-6-Lesart (Starttab bleibt offen, solange sein Orchestrator läuft): Übergabepunkt, wartet auf Hape.
