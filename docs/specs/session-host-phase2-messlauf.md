@@ -199,3 +199,25 @@ OK   cleanup: 0 own processes left
 
 ALL OK
 ```
+
+## Nach Review-Runde 2 (38803d2): `update` gebündelt → Quelle
+
+```
+# session host update 2026-12-07T12:20:32.604Z
+worktree <wt> @ 38803d2
+
+## SIGTERM of the server
+OK   before: ptmx masters in the server: 0
+  queue: second message {"queued":true,"delivered":false}
+server SIGTERM: gone after 10.1 s
+OK   SIGTERM: claude shclaude1mxd8nrhy pid 15873 → 15873, reattached=true
+OK   SIGTERM: claude shclaude1mxd8nrhy listed with pane and session bed351e9
+OK   SIGTERM: omp shomp1mxd8nrhz pid 15898 → 15898, reattached=true
+OK   SIGTERM: shell shshell1mxd8nrhz pid 15921 → 15921, reattached=true
+OK   SIGTERM: shell shshell1mxd8nrhz scrollback kept
+OK   after: ptmx masters in the server: 0
+OK   SIGTERM: queued message delivered after the restart (state delivered, in transcript: true)
+OK   cleanup: 0 own processes left
+
+ALL OK
+```
