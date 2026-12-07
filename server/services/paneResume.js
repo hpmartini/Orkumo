@@ -55,9 +55,10 @@ export function forgetSession(id) {
 }
 
 // An agent that exits on its own ends its pane; a holder that died (reboot) reports no exit code
-ptyEvents.on('exit', ({ sessionId, exitCode, signal }) => {
+ptyEvents.on('exit', ({ sessionId, exitCode, signal, kind }) => {
   const paneId = paneIdOf(sessionId);
-  if (paneId && exitCode === 0 && !signal) forgetPane(paneId);
+  // a `claude attach` view in the pane is no agent of it
+  if (paneId && kind === 'agent' && exitCode === 0 && !signal) forgetPane(paneId);
 });
 // a pane's agent was ended on purpose (Stop, quick agent or orchestrator pane replaced)
 ptyEvents.on('pane-ended', forgetPane);

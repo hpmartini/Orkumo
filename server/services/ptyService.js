@@ -224,7 +224,7 @@ function addSession(session) {
 
   ptyProcess.onExit(({ exitCode, signal }) => {
     if (!isCurrent()) return;
-    ptyEvents.emit('exit', { sessionId, exitCode, signal });
+    ptyEvents.emit('exit', { sessionId, exitCode, signal, kind: session.kind });
     ptySessions.delete(sessionId);
   });
 
@@ -359,6 +359,9 @@ export async function openAgentPty(sessionId, cwd, cols, rows, options) {
   // no await from here until the start is registered
   const running = runningPanePty(paneId);
   if (running) return { success: true, reattached: true, ...running };
+  // a second holder would take the terminal's socket over
+  if (ptySessions.get(sessionId)?.kind === 'terminal')
+    return { success: false, error: 'This id runs a terminal, not an agent' };
   const start = startHeldSession(sessionId, cwd, cols, rows, options);
   startingPanes.set(paneId, start);
   try {

@@ -64,10 +64,17 @@ describe('pane resume after a reboot', () => {
   });
 
   it('a holder that died or a SIGTERM (143) keeps the pane; exit 0, Stop and remove end it', () => {
-    ptyEvents.emit('exit', { sessionId: 'agent-p1-1', exitCode: null, signal: null });
-    ptyEvents.emit('exit', { sessionId: 'agent-p1-1', exitCode: 143, signal: 0 });
+    ptyEvents.emit('exit', {
+      sessionId: 'agent-p1-1',
+      exitCode: null,
+      signal: null,
+      kind: 'agent',
+    });
+    ptyEvents.emit('exit', { sessionId: 'agent-p1-1', exitCode: 143, signal: 0, kind: 'agent' });
+    // a `claude attach` view in the pane that exits 0 is no agent of it
+    ptyEvents.emit('exit', { sessionId: 'agent-p1-2', exitCode: 0, signal: 0, kind: 'terminal' });
     expect(stored()).toHaveProperty('p1');
-    ptyEvents.emit('exit', { sessionId: 'agent-p1-1', exitCode: 0, signal: 0 });
+    ptyEvents.emit('exit', { sessionId: 'agent-p1-1', exitCode: 0, signal: 0, kind: 'agent' });
     expect(stored()).not.toHaveProperty('p1');
 
     withResumablePanes([claudeRow], new Set(['p1']));

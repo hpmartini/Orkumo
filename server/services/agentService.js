@@ -2136,8 +2136,10 @@ async function refreshOmpSessions() {
 }
 
 /** Emits `sessions` when the list changed and the notifications of background state changes */
-function publishSessions(sessions) {
+function publishSessions(listed) {
   try {
+    // the rail of an open page lists from here: it records the panes and shows the ones a reboot ended
+    const sessions = withResumablePanes(listed, livePaneIds());
     latestSessions = sessions;
     // every listing, also when nothing the UI shows changed: a new session id in a pane is not in
     // snapshotKey, orchestrators follow it (orchestratorService.js createPaneFollower)

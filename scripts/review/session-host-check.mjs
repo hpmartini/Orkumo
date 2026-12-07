@@ -124,6 +124,43 @@ const api = async (p, init = {}) => {
   return { status: r.status, body: await r.json().catch(() => null) };
 };
 
+/**
+ * Subscribes to the agents stream like an open page: the rail lists from its `sessions` events.
+ * `rows()` is the last list it got, `until(fn)` waits for a list that `fn` accepts.
+ */
+function subscribe() {
+  const ctl = new AbortController();
+  let last = null;
+  const done = fetch(`http://127.0.0.1:${port}/api/agents/stream`, {
+    signal: ctl.signal,
+    headers: { Origin: `http://localhost:${port}` },
+  })
+    .then(async (r) => {
+      let buf = '';
+      for await (const chunk of r.body) {
+        buf += Buffer.from(chunk).toString('utf8');
+        let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const block = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          if (!block.startsWith('event: sessions\n')) continue;
+          const data = JSON.parse(block.slice(block.indexOf('data: ') + 6));
+          last = Array.isArray(data) ? data : (data.sessions ?? []);
+        }
+      }
+    })
+    .catch(() => {});
+  return {
+    rows: () => last ?? [],
+    async until(fn, ms = 30000) {
+      for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(500))
+        if (last && fn(last)) break;
+      return last ?? [];
+    },
+    stop: () => (ctl.abort(), done),
+  };
+}
+
 /** Opens a PTY socket like a pane does; resolves on `connected` with the socket and its output */
 function open(params) {
   const q = new URLSearchParams({ cwd, cols: '100', rows: '30', ...params });
@@ -264,7 +301,7 @@ async function restartScenario(signal, wtNext = wtA) {
   const panes = [pane('claude', 1), pane('omp', 1), pane('shell', 1)];
   const before = await openPanes(panes);
   serverMasters('before');
-  const queued = signal === 'SIGTERM' ? await queueOverRestart(panes[0]) : null;
+  const queued = await queueOverRestart(panes[0]);
   // sockets stay open like a page's: the signal, not a closed socket, is what ends or spares a session
   await stopServer(signal);
   closeAll([...before.values()]);
@@ -277,7 +314,8 @@ async function restartScenario(signal, wtNext = wtA) {
 }
 
 async function reboot() {
-  log('\n## simulated reboot: agents, holders and server end together');
+  log('\n## simulated reboot: agents, holders and server end together (a page stays subscribed)');
+  let page = subscribe();
   const claude = pane('claude', 1);
   const omp = pane('omp', 1);
   const shell = pane('shell', 1);
@@ -288,7 +326,8 @@ async function reboot() {
     body: JSON.stringify({ text: 'Antworte nur mit dem Wort ok.' }),
   });
   await sleep(20000);
-  const rows = (await api('/agents')).body?.sessions ?? []; // records the panes' sessions
+  // the page's stream records the panes' sessions
+  const rows = await page.until((all) => all.some((r) => r.paneId === claude.paneId && r.pid));
   const ompRow = rows.find((r) => r.paneId === omp.paneId);
   log(`  omp pane runs session ${ompRow?.sessionId?.slice(0, 8) ?? '-'} (never prompted)`);
   const record = JSON.parse(fs.readFileSync(path.join(data, 'pane-sessions.json'), 'utf8'));
@@ -304,8 +343,11 @@ async function reboot() {
   for (const pid of [server.pid, ...holders, ...pids]) if (pid) killOwn(pid, 'SIGKILL');
   check(![...holders, ...pids].some(alive), 'after the "reboot" no agent, shell or holder runs');
   server = null;
+  await page.stop();
   await startServer(wtA, 'reboot');
-  const listed = (await api('/agents')).body?.sessions ?? [];
+  // the page reconnects: its rail lists from the stream, not from a plain GET
+  page = subscribe();
+  const listed = await page.until((rows) => rows.some((r) => r.paneId === claude.paneId));
   const standIn = listed.find((r) => r.paneId === claude.paneId);
   check(
     standIn && !standIn.pid && standIn.ptyArgs?.join(' ') === `--resume ${claude.args[1]}`,
@@ -317,10 +359,9 @@ async function reboot() {
     ts: Date.now(),
     params: () => ({ command: 'claude', args: JSON.stringify(standIn?.ptyArgs ?? []) }),
   });
-  await sleep(12000);
-  const again = ((await api('/agents')).body?.sessions ?? []).find(
-    (r) => r.paneId === claude.paneId
-  );
+  const again = (
+    await page.until((all) => all.some((r) => r.paneId === claude.paneId && r.pid === resumed.pid))
+  ).find((r) => r.paneId === claude.paneId);
   check(
     again?.pid === resumed.pid && again?.sessionId === claude.args[1],
     `resumed claude runs (pid ${resumed.pid}) with the same session id: listed ${again?.sessionId?.slice(0, 8)} pid ${again?.pid}`
@@ -345,6 +386,7 @@ async function reboot() {
   check(sh2.pid && !sh2.reattached, `shell pane: a new shell in the same folder (pid ${sh2.pid})`);
   resumed.ws?.terminate();
   sh2.ws?.terminate();
+  await page.stop();
 }
 
 async function count() {
