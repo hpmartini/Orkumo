@@ -75,9 +75,9 @@ export function isLocalRequest(req) {
 }
 
 // Per-launch secret Electron main adds to its own windows' requests (electron/rendererSecret.js);
-// server/index.js hands it over at boot and drops it from the env.
+// it reaches the server over the fork IPC channel (server/services/rendererSecretChannel.js).
 let rendererSecret = Buffer.alloc(0);
-/** @param {string} value DEVORBIT_RENDERER_SECRET; shorter than 32 bytes disables it */
+/** @param {string} value the secret main sent; shorter than 32 bytes disables it */
 export function setRendererSecret(value) {
   rendererSecret = Buffer.from(value ?? '');
 }

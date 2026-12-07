@@ -16,6 +16,7 @@ import path from 'path';
 import { fork } from 'child_process';
 import * as fs from 'fs';
 import { createServer } from 'net';
+import { serverExecArgv, serverForkEnv, sendSecretWhenReady } from './serverFork.js';
 import dotenv from 'dotenv';
 import { isValidExternalUrl, validateDialogOptions, windowOpenRoute } from './validation.js';
 import { APP_NAME, LEGACY_USER_DATA_DIR } from './constants.js';
@@ -584,17 +585,21 @@ async function startBackendServer() {
     ELECTRON_MODE: 'true',
     NODE_PATH: nodePaths,
     DEVORBIT_DATA_PATH: dataPath, // Pass userData path to server for persistent storage
-    DEVORBIT_RENDERER_SECRET: RENDERER_SECRET,
   };
 
   // Store server output for debugging
   let serverOutput = '';
 
   serverProcess = fork(serverPath, [], {
-    env,
+    env: serverForkEnv(env),
+    // no inspector for the server: it holds the secret (see serverFork.js)
+    execArgv: serverExecArgv(process.execArgv),
     stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
     cwd: serverCwd,
   });
+  // The secret goes over the IPC channel, not the env (any process of the same user reads the env),
+  // and only once the server has installed its listener
+  sendSecretWhenReady(serverProcess, RENDERER_SECRET);
 
   // Capture stdout
   serverProcess.stdout?.on('data', (data) => {

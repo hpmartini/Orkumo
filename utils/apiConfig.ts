@@ -46,6 +46,24 @@ const SERVER_ORIGIN = serverOrigin(isNativeApp, pairing, isElectron);
 // Backend target (docs/MODULES.md): another instance relayed by a module route of this server
 const BACKEND_PREFIX = getBackend()?.prefix ?? '';
 
+/**
+ * Whether this client can prove to the server that it is the app itself: only the local Electron
+ * renderer, whose requests main marks with the renderer secret. A browser (dev UI, the page served
+ * through `tailscale serve`), the iOS app, an Electron paired to another machine (pairing token
+ * only) and a relayed backend target cannot, and the server refuses their owner-only requests.
+ */
+export const canProveOwner = (client: {
+  electron: boolean;
+  paired: boolean;
+  backendPrefix: string;
+}): boolean => client.electron && !client.paired && !client.backendPrefix;
+
+export const isOwnerClient = canProveOwner({
+  electron: isElectron,
+  paired: pairing !== null,
+  backendPrefix: BACKEND_PREFIX,
+});
+
 // Base URL for API requests
 export const API_BASE_URL = `${SERVER_ORIGIN}/api${BACKEND_PREFIX}`;
 
