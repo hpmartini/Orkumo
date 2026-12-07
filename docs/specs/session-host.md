@@ -1,6 +1,6 @@
 # Spec: Session-Host – Agent-Sessions überleben Beenden, Update, Absturz und Reboot
 
-Stand 2026-12-05 · Branch `feat/session-host` · Phase 1 (Ist-Aufnahme + Optionen). Phase 2 setzt die von Hape gewählte Option um.
+Stand 2026-12-07 · Branch `feat/session-host` · Phase 1 (Ist-Aufnahme + Optionen), Phase 2: Option A umgesetzt (§5).
 
 ## 1. Ist-Aufnahme (AC-1)
 
@@ -97,3 +97,12 @@ Ein Daemon (LaunchAgent, `KeepAlive`) hält alle PTYs; der Server ist Client.
 1. Option A / B / C (Empfehlung A).
 2. Reboot-Fortsetzen einer Shell = neue Shell im selben Ordner + alter Scrollback (Annahme; ein laufendes Programm in der Shell ist nach Reboot weg).
 3. Speicher ≈ 46 MB je Holder akzeptiert, nativer Holder nur bei Bedarf.
+
+## 5. Umsetzung (Phase 2, Option A, Hape 07.12.)
+
+- **Jede PTY im Holder.** `ptyHolder.js` meldet eine Art (`kind`): `agent` (Agent-Pane: Socket zu = nur lösen), `terminal` (Shell, `claude attach`-Ansicht: `openTerminalPty`), `delivery` (`replyViaAttach`). Alte v1-Holder ohne `kind` gelten als `agent`. Der Server öffnet keinen PTY-Master mehr (`createPtySession` entfällt).
+- **Shell schließen vs. App beenden.** Der Server sieht beides als geschlossenen Socket. Ein Terminal ohne erneuten Socket endet nach 30 s; nach einem Server-Neustart haben wiederhergestellte Terminals 2 min. Shell-Panes tragen eine nie wiederverwendete ID (`shell:<Zeitstempel base36>:<cwd>`, agents-ui) und verbinden sich nach Socket-Abbruch selbst neu (1/3/8/18/48 s), wie Agent-Panes.
+- **Zustellungen.** `delivery`-Holder werden beim Wiederherstellen beendet; die Queue (`delivery-queue.json`) stellt neu zu.
+- **Reboot.** `<data>/pane-sessions.json` hält je laufender Agent-Pane Harness, Session-ID (aktuelle, auch nach `/clear`), cwd, Zeilen-ID, geschrieben aus dem Listing. Eine erfasste Pane ohne PTY erscheint als Zeile mit `--resume <id>` (claude) bzw. `-r <id>` (omp); die Seite öffnet sie wie jede Stellvertreter-Pane. Austrag: Exit-Code 0, Stop/Entfernen, `killPanePtys`. SIGTERM beim Herunterfahren beendet claude und omp mit 143 (gemessen) und bleibt damit erfasst.
+- **Grenzen.** Shells kommen nach einem Reboot neu im selben Ordner (Hape ok). Der erste Update vom alten Build verliert Shells einmal (der alte Server hält ihren Master). omp ohne Prompt hat keine Session, nach Reboot also nichts fortzusetzen.
+- Nachweise: [NACHWEISE.md](../../NACHWEISE.md), Messläufe [session-host-phase2-messlauf.md](session-host-phase2-messlauf.md).
