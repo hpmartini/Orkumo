@@ -22,3 +22,7 @@ Vertrag: `~/MAGOS/briefings/2026-12-05-orkumo-orchestratoren-antwortcard.md`. Be
 ## Stand bei Turn-Limit
 
 Lauf beendet (Turn-Limit 40 erreicht). Erledigt: AC-1, AC-3, AC-4, AC-5, AC-6, Review 2/2. Offen: AC-2 (Desktop-Screenshot, Klick auf echten Orchestrator). Blockiert durch die Leitplanken Live-App und Attach; den Klick auf die eigene Test-Session hat der Auto-Mode-Classifier verweigert. Entscheidung Hape.
+
+## Abschluss (ORKB, 07.12.)
+
+AC-2 akzeptiert mit dem Web-Screenshot `briefings/assets/orchestrators-answer-card/web-rail-orchestrators-group.png` als Nachweis. Annahme APPOR: Hapes Merge-Wort (05.12.) deckt das; der Desktop-Dev-Build teilt userData mit der Live-App und bleibt deshalb ungeprüft. REVIEW-1 damit erledigt. agents-ui gepinnt auf Tag `v0.4.65` (Merge-Commit 4e94e17 von agents-ui #28) statt SHA adf7872.

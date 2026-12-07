@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { spawn, spawnSync } from 'child_process';
+import { fork, spawnSync } from 'child_process';
 import fs from 'fs';
 import net from 'net';
 import path from 'path';
@@ -89,7 +89,8 @@ beforeAll(async () => {
     })
   );
   const port = await freePort();
-  server = spawn(process.execPath, ['server/index.js'], {
+  // the renderer secret comes over the fork IPC channel like from Electron main, never the env
+  server = fork('server/index.js', [], {
     cwd: ROOT,
     env: {
       ...process.env,
@@ -97,14 +98,14 @@ beforeAll(async () => {
       CLAUDE_CONFIG_DIR: path.join(home, '.claude'),
       SERVER_PORT: String(port),
       DEVORBIT_DATA_PATH: data,
-      DEVORBIT_RENDERER_SECRET: SECRET,
       ORKUMO_PANE_ID: '',
       ORKUMO_GITHUB_POLL: '0',
       CLAUDE_CLI_PATH: path.join(home, 'claude'),
       DEVHUB_PREMIUM_DIR: '/nonexistent-orkumo-modules',
     },
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
+  server.send({ type: 'renderer-secret', secret: SECRET });
   api = `http://127.0.0.1:${port}/api`;
   await waitFor(`${api}/orchestrator/reports`);
 }, 90_000);
