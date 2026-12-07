@@ -146,3 +146,56 @@ OK   cleanup: 0 own processes left
 
 ALL OK
 ```
+
+## Nach Review-Runde 2 (8ec385b): `reboot` mit abonnierter Seite (SSE)
+
+```
+# session host reboot 2026-12-07T12:13:24.001Z
+worktree <wt> @ 8ec385b
+
+## simulated reboot: agents, holders and server end together (a page stays subscribed)
+  omp pane runs session - (never prompted)
+OK   record holds the claude pane and its session
+OK   after the "reboot" no agent, shell or holder runs
+OK   claude pane listed after the reboot, resumes 54f84ae5: ["--resume","54f84ae5-808b-40fd-9d47-5d975d151e5a"]
+OK   resumed claude runs (pid 61914) with the same session id: listed 54f84ae5 pid 61914
+  omp pane after the reboot: no row
+OK   shell pane: a new shell in the same folder (pid 64051)
+OK   cleanup: 0 own processes left
+
+ALL OK
+```
+
+## Nach Review-Runde 2 (8ec385b): `restart`, Queue auch nach kill -9
+
+```
+# session host restart 2026-12-07T12:14:39.523Z
+worktree <wt> @ 8ec385b
+
+## SIGTERM of the server
+OK   before: ptmx masters in the server: 0
+  queue: second message {"queued":true,"delivered":false}
+server SIGTERM: gone after 10.1 s
+OK   SIGTERM: claude shclaude1mxd8g7ga pid 64580 → 64580, reattached=true
+OK   SIGTERM: claude shclaude1mxd8g7ga listed with pane and session cd1897b3
+OK   SIGTERM: omp shomp1mxd8g7ga pid 64792 → 64792, reattached=true
+OK   SIGTERM: shell shshell1mxd8g7ga pid 64836 → 64836, reattached=true
+OK   SIGTERM: shell shshell1mxd8g7ga scrollback kept
+OK   after: ptmx masters in the server: 0
+OK   SIGTERM: queued message delivered after the restart (state delivered, in transcript: true)
+
+## kill -9 of the server
+OK   before: ptmx masters in the server: 0
+  queue: second message {"queued":true,"delivered":false}
+server SIGKILL: gone after 0.1 s
+OK   SIGKILL: claude shclaude1mxd8hehv pid 74741 → 74741, reattached=true
+OK   SIGKILL: claude shclaude1mxd8hehv listed with pane and session 6eb308fd
+OK   SIGKILL: omp shomp1mxd8hehv pid 74813 → 74813, reattached=true
+OK   SIGKILL: shell shshell1mxd8hehv pid 74824 → 74824, reattached=true
+OK   SIGKILL: shell shshell1mxd8hehv scrollback kept
+OK   after: ptmx masters in the server: 0
+OK   SIGKILL: queued message delivered after the restart (state delivered, in transcript: true)
+OK   cleanup: 0 own processes left
+
+ALL OK
+```

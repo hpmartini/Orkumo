@@ -50,3 +50,15 @@ Frischer Opus-Reviewer (`mw:reviewer`, nur Vertrag + Diff), Läufe AC-4/AC-6 auf
 - REVIEW-6 offen: [minor] (5) Der Update-Lauf A→B misst gebündelt→Quelle desselben Commits; der echte Übergang vom alten Build verliert Shells und offene `claude attach`-Ansichten einmal. Hinweis an Hape: Shell-Arbeit vor dem ersten Update mit diesem Stand sichern.
 - REVIEW-7 offen: [minor] (6) Lücken in der Messung: kill -9 ohne Queue-Prüfung, omp nach dem Neustart nur PID/reattached, Threads nicht, omp-Reboot-Resume und `claude attach`-Ansicht nur über Code-Pfad und Unit-Test.
 - REVIEW-8 offen: [minor] (7) `package.json` pinnt agents-ui auf den Head von agents-ui#29; vor dem Merge von #386 muss #29 gemergt und getaggt sein, dann den Pin auf den Tag umstellen.
+
+## Review Phase 2, Runde 2/2
+
+Frischer Opus-Reviewer, Head b2d395a: 0 blocker, 2 major, 5 minor. Korrekturen aus Runde 1 tragen (Waisen-Timer live geprüft).
+
+- behoben, major (1): Reboot-Fortsetzung kam bei offener Seite nicht an. Die Seite liest aus dem veröffentlichten Listing (SSE), nur `listSessions` lief durch `withResumablePanes`. Jetzt läuft auch `publishSessions` hindurch. Nachweis: `reboot` mit abonnierter Seite ALL OK auf 8ec385b (Messlauf, letzter Abschnitt). Damit erledigt sich auch minor (1): Der Grabstein wird bei jeder Veröffentlichung geprüft.
+- behoben, major (2) teilweise: Die Queue wird jetzt auch nach kill -9 geprüft, zugestellt (Messlauf).
+- behoben, minor (3): Eine Agent-ID, die als Terminal läuft, bekommt keinen zweiten Holder. minor (4): Nur ein Agent-PTY mit Exit 0 trägt die Pane aus, eine `claude attach`-Ansicht nicht (Test).
+- REVIEW-9 offen: [major] (2) „Threads da“ (AC-4) ohne eigene Messung. Threads liegen auf Platte im Datenordner, und die Session- und Pane-IDs bleiben gleich (gemessen). Eine Thread-Zählung vorher und nachher fehlt.
+- REVIEW-10 offen: [minor] (2) Eine Ersatz-Zeile trägt die alte Zeilen-ID. Stop oder Entfernen per `claude stop/rm` kann nach dem Reboot fehlschlagen, bevor `forgetSession` läuft. Die Zeile lässt sich dann nur über den Pane-Stop (`killPanePtys`) austragen.
+- REVIEW-8 (Pin auf Commit statt Tag) gilt weiter, siehe oben; agents-ui#29 hat kein CI.
+- Hinweis des Reviewers: `boardWriteRoutes` (2) und `remoteSetting` (1) sind lokal nur rot, weil `DEVORBIT_REMOTE`/`ORKUMO_PANE_ID` der Shell durchschlagen (mit `env -u …` 9/9 grün). `ptyFds` „prune …“ ist auf `main` rot und läuft im CI nicht (nur darwin).
