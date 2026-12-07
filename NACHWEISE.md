@@ -15,7 +15,7 @@ Echter Pfad: `scripts/review/scroll-stick.sh` startet ein isoliertes Orkumo (eig
 
 ## Offen
 
-- AC-5 (agents-ui) offen: Repo hpmartini/agents-ui hat keine CI (PR #30 ohne Checks); Nachweis dort nur lokal: `tsc --noEmit` grün, `vitest run` 1102/1102. Orkumo-CI grün (Pipeline 441).
+- AC-5 offen: nur für agents-ui, Repo hpmartini/agents-ui hat keine CI (PR #30 ohne Checks); Nachweis dort nur lokal: `tsc --noEmit` grün, `vitest run` 1102/1102. Orkumo-CI grün (Pipeline 442 @2fe26e8).
 
 - REVIEW-1 offen: [minor] Breiten-Resize beim Hochscrollen löst keinen Umbruch aus (Chat-Spalte hat max-width); Breite unter der Spaltengrenze oder Split-Resize mit `scrollHeight`-Änderung ergänzen.
 - REVIEW-2 offen: [minor] Pin auf Branch-SHA 89b5889 von agents-ui `fix/scroll-stick-bottom`; vor Merge agents-ui mergen/taggen und auf main-SHA/Tag pinnen.
