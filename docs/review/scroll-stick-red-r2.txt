@@ -1,0 +1,39 @@
+start scrollTop=4142 scrollHeight=4754 clientHeight=612 gap=0 input=42
+key a           scrollTop=4142 scrollHeight=4754 clientHeight=612 gap=0 input=42
+key Shift+Enter scrollTop=4166 scrollHeight=4754 clientHeight=588 gap=0 input=66
+key b           scrollTop=4142 scrollHeight=4754 clientHeight=588 gap=24 input=66
+key Shift+Enter scrollTop=4190 scrollHeight=4754 clientHeight=564 gap=0 input=90
+key c           scrollTop=4142 scrollHeight=4754 clientHeight=564 gap=48 input=90
+key Shift+Enter scrollTop=4214 scrollHeight=4754 clientHeight=540 gap=0 input=114
+key d           scrollTop=4142 scrollHeight=4754 clientHeight=540 gap=72 input=114
+key Shift+Enter scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
+key e           scrollTop=4142 scrollHeight=4754 clientHeight=516 gap=96 input=138
+key f           scrollTop=4142 scrollHeight=4754 clientHeight=516 gap=96 input=138
+FAIL at the end: typing and multi-line input keep the end: worst gap 96px
+wheel to end   scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
+PASS back at the end before the resizes: gap 0px
+resize 1200x900 scrollTop=4142 scrollHeight=4754 clientHeight=516 gap=96 input=138
+resize 1400x800 scrollTop=4142 scrollHeight=4754 clientHeight=416 gap=196 input=138
+resize 1100x700 scrollTop=4142 scrollHeight=4754 clientHeight=316 gap=296 input=138
+resize 1400x900 scrollTop=4142 scrollHeight=4754 clientHeight=516 gap=96 input=138
+FAIL at the end: window resize keeps the end: worst gap 296px
+new output     scrollTop=4142 scrollHeight=4845 clientHeight=516 gap=187 input=138
+FAIL at the end: new output keeps the end: gap 187px
+scrolled up    scrollTop=2642 scrollHeight=4845 clientHeight=612 gap=1591 input=42 row=msg_31 offset=-136
+PASS scrolled up by the wheel: gap 1591px
+key x          scrollTop=2642 scrollHeight=4845 clientHeight=612 gap=1591 input=42 row=msg_31 offset=-136
+key Shift+Enter scrollTop=2642 scrollHeight=4845 clientHeight=588 gap=1615 input=66 row=msg_31 offset=-136
+key y          scrollTop=2642 scrollHeight=4845 clientHeight=588 gap=1615 input=66 row=msg_31 offset=-136
+key Shift+Enter scrollTop=2642 scrollHeight=4845 clientHeight=564 gap=1639 input=90 row=msg_31 offset=-136
+key z          scrollTop=2642 scrollHeight=4845 clientHeight=564 gap=1639 input=90 row=msg_31 offset=-136
+key Shift+Enter scrollTop=2642 scrollHeight=4845 clientHeight=540 gap=1663 input=114 row=msg_31 offset=-136
+key w          scrollTop=2642 scrollHeight=4845 clientHeight=540 gap=1663 input=114 row=msg_31 offset=-136
+PASS scrolled up: typing keeps the first visible row: drift 0,0,0,0,0,0,0
+resize 1400x820 scrollTop=2642 scrollHeight=4845 clientHeight=460 gap=1743 input=114 row=msg_31 offset=-136
+resize 1100x900 scrollTop=2642 scrollHeight=4845 clientHeight=540 gap=1663 input=114 row=msg_31 offset=-136
+resize 1400x900 scrollTop=2642 scrollHeight=4845 clientHeight=540 gap=1663 input=114 row=msg_31 offset=-136
+PASS scrolled up: resize (height and width) keeps the first visible row: drift 0,0,0
+new output     scrollTop=2642 scrollHeight=4845 clientHeight=540 gap=1663 input=114 row=msg_31 offset=-136
+PASS scrolled up: new output keeps the first visible row: drift 0
+PASS no page errors
+3 FAILED
