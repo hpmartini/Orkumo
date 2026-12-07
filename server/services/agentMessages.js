@@ -208,6 +208,8 @@ export function createPaneMessageHandler({
  * @param {(res: object, error: Error) => void} deps.sendError answers a failed request
  * @param {object} [deps.mailbox] as for the pane route
  * @param {(id: string) => Promise<object>} [deps.describeSender] as for the pane route
+ * @param {{ mark: Function, wait: Function }} [deps.confirm] the transcript receipt
+ *   (deliveryConfirm.js) for a reply that `replySession` took: without it that reply is an error
  * @returns {(req: object, res: object) => Promise<void>}
  */
 export function createReplyHandler({
@@ -220,6 +222,7 @@ export function createReplyHandler({
   sendError,
   mailbox,
   describeSender,
+  confirm,
 }) {
   return async (req, res) => {
     try {
@@ -238,7 +241,21 @@ export function createReplyHandler({
         respondDelivery(res, result);
         return;
       }
+      // No queue here: a stopped job is resumed, and only its transcript proves the text arrived
+      const target = { via: 'reply', id: req.params.id };
+      const marked = confirm ? await confirm.mark(target).catch(() => null) : null;
       const result = await replySession(req.params.id, req.body.text, { mode });
+      if (confirm && !/^\s*[!/]/.test(req.body.text)) {
+        const outcome = await confirm.wait(target, marked, req.body.text, { ms: 60000 });
+        if (outcome !== 'confirmed') {
+          res.status(502).json({
+            delivered: false,
+            error: `Not delivered: ${req.params.id} has no process and its transcript does not show the message (${outcome})`,
+          });
+          return;
+        }
+        result.receipt = 'transcript';
+      }
       await accepted(onAccepted, req);
       res.json(result);
     } catch (error) {

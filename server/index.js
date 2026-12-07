@@ -1542,6 +1542,7 @@ function sendAgentError(res, error) {
 // when the target runs no turn and waits for nothing, so the harness reads one message per turn
 // instead of a block of text (briefings/2026-11-30-einzelzustellung.md).
 // ---------------------------------------------------------------------------
+const replyConfirm = createDeliveryConfirm({ listRows: () => agentService.currentSessions() });
 const deliveryQueue = createDeliveryQueue({
   file: path.join(getDataPath(), 'delivery-queue.json'),
   probe: createDeliveryProbe({
@@ -1578,7 +1579,7 @@ const deliveryQueue = createDeliveryQueue({
   // never arrived). An answer for a dialog, a `!` shell line and a slash command write no plain
   // prompt, so they go without a receipt like before.
   confirm: {
-    ...createDeliveryConfirm({ listRows: () => agentService.currentSessions() }),
+    ...replyConfirm,
     applies: (target, record) =>
       target.via !== 'pane' && record.source !== 'answer' && !/^\s*[!/]/.test(record.text),
     resubmit: (target) => agentService.submitPromptViaAttach(target.id),
@@ -2400,6 +2401,7 @@ app.post(
     sendError: sendAgentError,
     mailbox: agentMailbox,
     describeSender,
+    confirm: replyConfirm,
   })
 );
 
