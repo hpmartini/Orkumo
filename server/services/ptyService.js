@@ -243,11 +243,24 @@ export async function openTerminalPty(
   rows = 24,
   options = {}
 ) {
+  while (startingTerminals.has(sessionId)) await startingTerminals.get(sessionId);
+  // no await from here until the start is registered
   const running = ptySessions.get(sessionId);
   if (running?.kind === 'terminal')
     return { success: true, reattached: true, ...sessionInfo(running) };
-  return startHeldSession(sessionId, cwd, cols, rows, options, 'terminal');
+  // a second holder would take the agent's socket over
+  if (running) return { success: false, error: 'This id runs an agent, not a terminal' };
+  const start = startHeldSession(sessionId, cwd, cols, rows, options, 'terminal');
+  startingTerminals.set(sessionId, start);
+  try {
+    return await start;
+  } finally {
+    startingTerminals.delete(sessionId);
+  }
 }
+
+/** Terminals whose holder is starting: a second socket for the id waits for it */
+const startingTerminals = new Map();
 
 /** A held PTY as a session (`hello`: what its holder reported; an older holder ran agents only) */
 function addHeldSession(held) {

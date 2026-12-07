@@ -4889,15 +4889,21 @@ function handleDockerPtyConnection(clientWs, sessionId, cwd, cols, rows, options
 const TERMINAL_ORPHAN_MS = 30000;
 /** After a restart: the page retries its shells at 1, 3, 8, 18 and 48 s after it lost them */
 const RESTORED_TERMINAL_ORPHAN_MS = 120000;
+/** sid → its pending orphan timer */
+const orphanTimers = new Map();
 
 /**
  * Ends terminal `sid` (pid `pid`) unless a socket reclaimed it meanwhile: the server cannot tell a
  * closed shell pane from a quit (the page's sockets close first), so it waits.
  */
 function endTerminalWhenOrphaned(sid, pid, ms = TERMINAL_ORPHAN_MS) {
-  setTimeout(() => {
+  // an earlier detach's timer must not end a terminal that was reclaimed and lost again since
+  clearTimeout(orphanTimers.get(sid));
+  const timer = setTimeout(() => {
+    orphanTimers.delete(sid);
     if (![...wsSessionMap.values()].includes(sid)) killPtySession(sid, pid);
   }, ms).unref();
+  orphanTimers.set(sid, timer);
 }
 
 /**

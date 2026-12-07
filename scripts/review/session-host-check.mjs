@@ -87,7 +87,13 @@ async function startServer(wt, tag) {
   const entry = (!server && !restarted && process.env.ENTRY_A) || 'server/index.js';
   server = spawn(process.execPath, [entry], {
     cwd: wt,
-    env: { ...process.env, SERVER_PORT: port, DEVORBIT_DATA_PATH: data, NODE_ENV: 'development' },
+    env: {
+      ...process.env,
+      SERVER_PORT: port,
+      DEVORBIT_DATA_PATH: data,
+      NODE_ENV: 'development',
+      ORKUMO_GITHUB_POLL: '0',
+    },
     stdio: ['ignore', out, out],
   });
   for (let i = 0; i < 120; i++) {

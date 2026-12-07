@@ -64,4 +64,24 @@ describe('terminal reuse (a shell pane reconnects with its stable id)', () => {
     expect(killPtySession(SHELL, second.pid)).toBe(true);
     expect(spawned.at(-1).killed).toBe(true);
   });
+
+  it('two sockets opening the same shell at once share one holder (two windows)', async () => {
+    const before = spawned.length;
+    const [a, b] = await Promise.all([
+      openTerminalPty(SHELL, '/tmp'),
+      openTerminalPty(SHELL, '/tmp'),
+    ]);
+    expect(spawned.length - before).toBe(1);
+    expect(b.pid).toBe(a.pid);
+    expect(killPtySession(SHELL, a.pid)).toBe(true);
+  });
+
+  it('a terminal url naming an agent id gets no holder of its own', async () => {
+    const { openAgentPty } = await import('../server/services/ptyService.js');
+    const agent = await openAgentPty('agent-p9-1', '/tmp', 80, 24, { command: 'claude' });
+    const before = spawned.length;
+    expect(await openTerminalPty('agent-p9-1', '/tmp')).toMatchObject({ success: false });
+    expect(spawned.length).toBe(before);
+    expect(killPtySession('agent-p9-1', agent.pid)).toBe(true);
+  });
 });

@@ -35,8 +35,15 @@ function save() {
   fs.renameSync(tmp, file());
 }
 
+/**
+ * Panes ended on purpose whose PTY may still run: a listing taken before it exited must not
+ * record them again
+ */
+const ended = new Set();
+
 /** The pane's agent ended for good: nothing to resume */
 export function forgetPane(paneId) {
+  ended.add(paneId);
   if (!load()[paneId]) return;
   delete panes[paneId];
   save();
@@ -88,7 +95,7 @@ export function withResumablePanes(rows, livePanes) {
   let changed = false;
   for (const row of rows) {
     if (row.kind !== 'interactive' || !row.sessionId || !row.pid) continue;
-    if (!row.paneId || !livePanes.has(row.paneId)) continue;
+    if (!row.paneId || !livePanes.has(row.paneId) || ended.has(row.paneId)) continue;
     const entry = {
       id: row.id,
       harness: row.ptyCommand === 'omp' ? 'omp' : 'claude',
@@ -101,6 +108,8 @@ export function withResumablePanes(rows, livePanes) {
     changed = true;
   }
   if (changed) save();
+  // its PTY is gone: a new agent in the pane is recorded again
+  for (const paneId of ended) if (!livePanes.has(paneId)) ended.delete(paneId);
   const out = [...rows];
   for (const [paneId, entry] of Object.entries(known)) {
     if (livePanes.has(paneId) || out.some((row) => row.paneId === paneId)) continue;

@@ -76,6 +76,20 @@ describe('pane resume after a reboot', () => {
 
     forgetSession('omp-O1');
     expect(stored()).toEqual({});
+  });
+
+  it('a pane stopped on purpose is not recorded again while its PTY still exits', () => {
+    withResumablePanes([claudeRow], new Set(['p1']));
+    forgetSession('interactive-1');
+    // a listing taken after the stop, before the PTY exited: the pane still looks live
+    withResumablePanes([claudeRow], new Set(['p1']));
+    expect(stored()).not.toHaveProperty('p1');
+    // the PTY is gone; a new agent in the pane is recorded again
+    withResumablePanes([], new Set());
+    withResumablePanes([claudeRow], new Set(['p1']));
+    expect(stored()).toHaveProperty('p1');
+    ptyEvents.emit('pane-ended', 'p1');
+    withResumablePanes([], new Set());
     expect(withResumablePanes([], new Set())).toEqual([]);
   });
 });
