@@ -1015,6 +1015,9 @@ export const ALIVE_STATES = new Set([
   'app',
 ]);
 
+/** States that keep a start tab open: a running agent, or one whose failure waits for the user */
+export const KEEP_STATES = new Set([...ALIVE_STATES, 'failed']);
+
 /** What the agents of a thread show the list, the most pressing first */
 const AGENT_STATE_RANK = ['needs-input', 'blocked', 'failed', 'working', 'busy', 'loop', 'waiting'];
 

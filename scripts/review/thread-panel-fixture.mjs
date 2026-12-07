@@ -29,7 +29,13 @@ const thread = (n, project, task, extra = {}) => ({
 const worker = (n, project, task, agent) =>
   thread(n, project, task, {
     agents: [agent],
-    origin: { text: `/goal ${task}: contract in briefings/${task.toLowerCase().replace(/\W+/g, '-')}.md`, at: BASE - n * H, agentId: agent, from: 'agent' },
+    autoName: true,
+    origin: {
+      text: `/goal ${task}: contract in briefings/${task.toLowerCase().replace(/\W+/g, '-')}.md`,
+      at: BASE - n * H,
+      agentId: agent,
+      from: 'agent',
+    },
   });
 const startTab = (n, role, agent) =>
   thread(n, 'Workspace', `${role} orchestrator`, {
@@ -70,11 +76,17 @@ const extra = [
   ].map(([p, t], i) =>
     thread(30 + i, p, t, {
       createdBy: 'user',
-      origin: { text: `${t}: what is the state?`, at: BASE - (30 + i) * H, agentId: null, from: 'user' },
+      origin: {
+        text: `${t}: what is the state?`,
+        at: BASE - (30 + i) * H,
+        agentId: null,
+        from: 'user',
+      },
     })
   ),
 ];
-const known = new Set(doc.threads.map((t) => t.id));
-doc.threads.push(...extra.filter((t) => !known.has(t.id)));
+// a rerun resets these threads (open again, current shape)
+const mine = new Set(extra.map((t) => t.id));
+doc.threads = [...doc.threads.filter((t) => !mine.has(t.id)), ...extra];
 fs.writeFileSync(file, JSON.stringify(doc, null, 2));
 console.log(`${file}: ${doc.threads.length} threads`);

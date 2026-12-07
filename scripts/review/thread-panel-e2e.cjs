@@ -49,7 +49,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(out, name) });
   const tabKinds = await page
     .locator('[data-thread-tab] [data-thread-kind]')
     .evaluateAll((els) => [...new Set(els.map((e) => e.dataset.threadKind))]);
-  check('AC-3 kinds in tabs', tabKinds.length >= 1, tabKinds);
+  check('AC-3 kinds in tabs', tabKinds.length === 2, tabKinds);
   const times = await side.locator('[data-thread-row] .tabular-nums').allTextContents();
   check('AC-2 last activity', times.length > 0 && times.every((x) => x.trim()), times.slice(0, 5));
   await shot(page, 'ac2-side-list.png');
@@ -96,8 +96,9 @@ const shot = (page, name) => page.screenshot({ path: path.join(out, name) });
     await page.evaluate(() => localStorage.getItem('agents-ui.threadLayout'))
   );
   await page.locator('[data-thread-overflow]').click();
-  await page.locator('[data-thread-overflow-menu] [data-thread-search]').waitFor();
-  check('AC-5 popup has search', true, null);
+  const popupSearch = page.locator('[data-thread-overflow-menu] [data-thread-search]');
+  await popupSearch.waitFor({ timeout: 5_000 }).catch(() => {});
+  check('AC-5 popup has search', (await popupSearch.count()) === 1, null);
   await shot(page, 'ac5-layout-tabs.png');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');

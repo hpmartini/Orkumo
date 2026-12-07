@@ -3587,9 +3587,10 @@ async function threadList(owner) {
   // there, or a scan that failed, says nothing. Threads the role still keeps are unproven for this
   // session (another holder may have their content): they are never closed from here
   const stateOf = (ref) => orchestrator.findSessionByRef(owner.sessions ?? [], ref)?.displayState;
-  // a start tab is empty only while none of its agents runs: unknown sessions say nothing
+  // a start tab is empty only while none of its agents runs or failed (a failure waits for the
+  // user). No sessions at all says nothing; an agent missing from a known list is gone
   const alive = owner.sessions?.length
-    ? (ref) => orchestratorThreads.ALIVE_STATES.has(stateOf(ref))
+    ? (ref) => orchestratorThreads.KEEP_STATES.has(stateOf(ref))
     : undefined;
   if (
     transcripts.length &&

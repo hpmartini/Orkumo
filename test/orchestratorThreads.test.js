@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { describe, expect, it } from 'vitest';
 import { threadOwnerKey } from '../server/services/orchestratorService.js';
 import {
+  KEEP_STATES,
   threadAgentState,
   createThreadStore,
   agentThreadName,
@@ -1067,6 +1068,20 @@ describe('threads with nothing in them', () => {
       startTab(s);
       s.closeEmpty('lead', [], later, (ref) => ref === 'a1');
       expect(s.list('lead')[0].closed).toBe(false);
+    });
+
+    it('keeps the thread of a worker that failed: its failure waits for the user', () => {
+      const s = store();
+      startTab(s, {
+        name: { project: 'Shop', task: 'Worker' },
+        origin: { text: '/goal fix it', at: T0, agentId: 'a1', from: 'agent' },
+      });
+      const states = { a1: 'failed' };
+      s.closeEmpty('lead', [], later, (ref) => KEEP_STATES.has(states[ref]));
+      expect(s.list('lead')[0].closed).toBe(false);
+      states.a1 = 'done';
+      s.closeEmpty('lead', [], later, (ref) => KEEP_STATES.has(states[ref]));
+      expect(s.list('lead')[0].closed).toBe(true);
     });
 
     it('keeps it when the sessions are unknown (no alive check)', () => {
