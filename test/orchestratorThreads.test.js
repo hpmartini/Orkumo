@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { describe, expect, it } from 'vitest';
 import { threadOwnerKey } from '../server/services/orchestratorService.js';
 import {
+  threadAgentState,
   createThreadStore,
   agentThreadName,
   cleanName,
@@ -1033,6 +1034,79 @@ describe('threads with nothing in them', () => {
     s.update('lead', made.id, { closed: false, now: T0 + 3 * DRAFT_GRACE_MS });
     s.closeEmpty('lead', [], T0 + 5 * DRAFT_GRACE_MS);
     expect(s.list('lead').map((t) => t.closed)).toEqual([false]);
+  });
+
+  describe('AC-6: start tabs (only the start message of a started agent)', () => {
+    const startTab = (s, extra = {}) =>
+      s.create('lead', {
+        name: { project: 'Workspace', task: 'App orchestrator' },
+        agents: ['a1'],
+        origin: { text: 'You are the App orchestrator.', at: T0, agentId: 'a1', from: 'agent' },
+        now: T0,
+        autoName: true,
+        ...extra,
+      });
+    const later = T0 + 2 * DRAFT_GRACE_MS;
+    const dead = () => false;
+
+    it('closes a start tab whose agents no longer run, once the grace is over; data stays', () => {
+      const s = store();
+      const made = startTab(s);
+      s.closeEmpty('lead', [], T0 + 1000, dead);
+      expect(s.list('lead')[0].closed).toBe(false);
+      s.closeEmpty('lead', [], later, dead);
+      const [after] = s.list('lead');
+      expect(after.closed).toBe(true);
+      // a plain close: origin and agents are still there, the owner can open it again
+      expect(after.origin.text).toBe(made.origin.text);
+      expect(after.agents).toEqual(['a1']);
+    });
+
+    it('keeps a start tab while one of its agents runs', () => {
+      const s = store();
+      startTab(s);
+      s.closeEmpty('lead', [], later, (ref) => ref === 'a1');
+      expect(s.list('lead')[0].closed).toBe(false);
+    });
+
+    it('keeps it when the sessions are unknown (no alive check)', () => {
+      const s = store();
+      startTab(s);
+      s.closeEmpty('lead', [], later);
+      expect(s.list('lead')[0].closed).toBe(false);
+    });
+
+    it('keeps a start tab with an entry, a bound task, a user origin or a manual name', () => {
+      const s = store();
+      const used = startTab(s);
+      startTab(s, { binding: { project: 'shop', task: 'login' } });
+      startTab(s, {
+        origin: { text: 'mine', at: T0, agentId: null, from: 'user' },
+      });
+      const named = startTab(s);
+      s.update('lead', named.id, { name: { project: 'Mine', task: 'Kept' } });
+      s.closeEmpty('lead', [used.id], later, dead);
+      expect(s.list('lead').map((t) => t.closed)).toEqual([false, false, false, false]);
+    });
+
+    it('a start tab the owner opened again stays open', () => {
+      const s = store();
+      const made = startTab(s);
+      s.closeEmpty('lead', [], later, dead);
+      s.update('lead', made.id, { closed: false, now: later + 1 });
+      s.closeEmpty('lead', [], later + 2 * DRAFT_GRACE_MS, dead);
+      expect(s.list('lead')[0].closed).toBe(false);
+    });
+  });
+
+  it('threadAgentState: the most pressing state of the linked agents', () => {
+    const states = { a: 'done', b: 'working', c: 'needs-input' };
+    const of = (ref) => states[ref];
+    expect(threadAgentState({ agents: ['a', 'b'] }, of)).toBe('working');
+    expect(threadAgentState({ agents: ['a', 'b', 'c'] }, of)).toBe('needs-input');
+    expect(threadAgentState({ agents: ['a'] }, of)).toBe('done');
+    expect(threadAgentState({ agents: ['x'] }, of)).toBe(null);
+    expect(threadAgentState({ agents: [] }, of)).toBe(null);
   });
 
   it('shows the thread in the closed list', () => {

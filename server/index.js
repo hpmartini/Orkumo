@@ -3586,7 +3586,15 @@ async function threadList(owner) {
   // list). Only when the chat of the orchestrator is known and read: a transcript that is not
   // there, or a scan that failed, says nothing. Threads the role still keeps are unproven for this
   // session (another holder may have their content): they are never closed from here
-  if (transcripts.length && orchestratorThreads.emptyThreads(threadStore.list(owner.id)).length) {
+  const stateOf = (ref) => orchestrator.findSessionByRef(owner.sessions ?? [], ref)?.displayState;
+  // a start tab is empty only while none of its agents runs: unknown sessions say nothing
+  const alive = owner.sessions?.length
+    ? (ref) => orchestratorThreads.ALIVE_STATES.has(stateOf(ref))
+    : undefined;
+  if (
+    transcripts.length &&
+    orchestratorThreads.emptyThreads(threadStore.list(owner.id), [], Date.now(), alive).length
+  ) {
     const items = await entries();
     if (items) {
       // what the chat shows in a thread: a tag-only answer is no content
@@ -3594,11 +3602,14 @@ async function threadList(owner) {
         .routedEntries(items, threads, threadStore.state(owner.id).overrides)
         .map((entry) => entry.thread)
         .filter(Boolean);
-      threadStore.closeEmpty(owner.id, content);
+      threadStore.closeEmpty(owner.id, content, Date.now(), alive);
       threads = ownerThreads(owner);
     }
   }
-  return threads.map((thread) => orchestratorThreads.threadView(thread, report));
+  return threads.map((thread) => ({
+    ...orchestratorThreads.threadView(thread, report),
+    agentState: orchestratorThreads.threadAgentState(thread, stateOf),
+  }));
 }
 
 /** Tasks of the orchestrator's latest report: what "New thread" offers */
