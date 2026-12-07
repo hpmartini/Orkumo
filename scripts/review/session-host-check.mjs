@@ -57,7 +57,9 @@ const OWN = /claude|omp|ptyHolder|server\/index\.js|dist-server|zsh|bash|\bsh\b/
 function killOwn(pid, signal) {
   try {
     if (OWN.test(sh('ps', ['-o', 'command=', '-p', String(pid)]))) process.kill(pid, signal);
-  } catch {} // gone meanwhile (ESRCH) or ps found nothing
+  } catch {
+    // gone meanwhile (ESRCH) or ps found nothing
+  }
 }
 const ppid = (pid) => Number(sh('ps', ['-o', 'ppid=', '-p', String(pid)]).trim()) || null;
 const ptmx = (pid) =>
@@ -75,7 +77,6 @@ const cwd = wtA; // a trusted folder: claude asks no trust question
 // omp may only start in a project dir or the chats dir of the (fresh) data dir
 const chats = path.join(data, 'chats');
 fs.mkdirSync(chats, { recursive: true });
-const claudeBin = path.join(os.homedir(), '.local/bin/claude');
 const started = new Set(); // every pid this run started (holders, agents, shells): cleanup
 
 let server = null;
@@ -93,7 +94,9 @@ async function startServer(wt, tag) {
     await sleep(500);
     try {
       if ((await fetch(`http://127.0.0.1:${port}/api/health`)).status < 500) return;
-    } catch {}
+    } catch {
+      // not up yet: retry
+    }
   }
   throw new Error('server did not start');
 }
@@ -212,7 +215,7 @@ function serverMasters(label) {
   check(n === 0, `${label}: ptmx masters in the server: ${n}`);
 }
 
-async function queueOverRestart(claude, signal) {
+async function queueOverRestart(claude) {
   // turn one keeps claude busy, so turn two waits in the queue over the restart
   const send = (text) =>
     api(`/agents/panes/${claude.paneId}/message`, {
@@ -255,7 +258,7 @@ async function restartScenario(signal, wtNext = wtA) {
   const panes = [pane('claude', 1), pane('omp', 1), pane('shell', 1)];
   const before = await openPanes(panes);
   serverMasters('before');
-  const queued = signal === 'SIGTERM' ? await queueOverRestart(panes[0], signal) : null;
+  const queued = signal === 'SIGTERM' ? await queueOverRestart(panes[0]) : null;
   // sockets stay open like a page's: the signal, not a closed socket, is what ends or spares a session
   await stopServer(signal);
   closeAll([...before.values()]);

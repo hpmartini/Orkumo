@@ -47,7 +47,9 @@ async function startServer(tag) {
     try {
       const r = await fetch(`http://127.0.0.1:${port}/api/health`);
       if (r.status < 500) return server.pid;
-    } catch {}
+    } catch {
+      // not up yet: retry
+    }
   }
   throw new Error('server did not start');
 }
