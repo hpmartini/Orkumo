@@ -24,3 +24,13 @@ Vertrag: `~/MAGOS/briefings/2026-12-05-orkumo-agentnachrichten-vertrag.md` (inkl
 - REVIEW-4 offen: [minor] Postfach: Die Obergrenze von 500 gilt global: Ungelesenes ruhiger Agenten fällt still heraus. Unbekannte Ziele werden angenommen. `GET ?read=1` hat eine Nebenwirkung.
 - REVIEW-5 offen: [minor] Queue: Die serielle Pumpe hält bis ~36 s alle Ziele auf. `record.marked` wird nicht persistiert: nach einem Neustart droht eine Dublette.
 - REVIEW-6 offen: [minor] Belege: Die AC-4-Konsole ist nur als Ausgabe des Screenshot-Skripts belegt, kein Artefakt committet.
+
+## Lauf-Ende
+
+- **Abbruchgrund:** Turn-Limit 40 erreicht; der Lauf hat über zwei Sessions mit Kontext-Zusammenfassung weit mehr als 40 Turns gebraucht.
+- **Erledigt:** AC-1 bis AC-8.
+- **Offen:** REVIEW-1 bis REVIEW-6, Stretch-Ziel.
+- **Blockiert:** nichts.
+- **Keine dritte Review-Runde:** Der Vertrag erlaubt höchstens 2.
+  - Seit Runde 2 (bd4026a) hat sich kein Produktionscode geändert, nur Tests, Logs und Doku.
+- **Merge:** wartet auf Hapes Wort.
