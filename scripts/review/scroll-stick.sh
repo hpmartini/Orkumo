@@ -50,7 +50,7 @@ chmod +x "$TMP/bin/claude"
 
 S=$(free_port)
 V=$(free_port)
-env PATH="$TMP/bin:$PATH" SERVER_PORT="$S" DEVORBIT_DATA_PATH="$TMP/data" CLAUDE_CLI_PATH="$TMP/bin/claude" \
+env -u DEVORBIT_REMOTE -u DEVORBIT_LISTEN_HOST -u DEVORBIT_REMOTE_URL -u DEVORBIT_TRUST_LOOPBACK -u ORKUMO_PANE_ID PATH="$TMP/bin:$PATH" SERVER_PORT="$S" DEVORBIT_DATA_PATH="$TMP/data" CLAUDE_CLI_PATH="$TMP/bin/claude" \
   CLAUDE_CONFIG_DIR="$HOME_C" DEVHUB_PREMIUM_DIR="$TMP/no-modules" \
   node server/index.js >"$TMP/server.log" 2>&1 &
 PIDS+=($!)

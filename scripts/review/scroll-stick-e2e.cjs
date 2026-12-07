@@ -104,6 +104,15 @@ const append = (text) => {
   }
   check('at the end: typing and multi-line input keep the end', worst <= 2, `worst gap ${worst}px`);
   await shot('2-end-after-typing');
+  // resize on its own: back to the end by the reader's wheel, the 5-line input stays
+  const lb0 = await p.locator('[data-chat-pane] [role=log]').first().boundingBox();
+  await p.mouse.move(lb0.x + lb0.width / 2, lb0.y + lb0.height / 2);
+  await p.mouse.wheel(0, 5000);
+  await p.waitForTimeout(800);
+  const base = await look();
+  console.log('wheel to end  ', fmt(base));
+  check('back at the end before the resizes', base.gap <= 2, `gap ${base.gap}px`);
+  await box.click();
   worst = 0;
   for (const [w, h] of [
     [1200, 900],
@@ -161,6 +170,7 @@ const append = (text) => {
   drift.length = 0;
   for (const [w, h] of [
     [1400, 820],
+    [1100, 900],
     [1400, 900],
   ]) {
     await p.setViewportSize({ width: w, height: h });
@@ -168,7 +178,7 @@ const append = (text) => {
     await same(`resize ${w}x${h}`);
   }
   check(
-    'scrolled up: height resize keeps the first visible row',
+    'scrolled up: resize (height and width) keeps the first visible row',
     Math.max(...drift) <= 2,
     `drift ${drift.join(',')}`
   );

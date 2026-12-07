@@ -10,6 +10,8 @@ key Shift+Enter scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=13
 key e           scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
 key f           scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
 PASS at the end: typing and multi-line input keep the end: worst gap 0px
+wheel to end   scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
+PASS back at the end before the resizes: gap 0px
 resize 1200x900 scrollTop=4238 scrollHeight=4754 clientHeight=516 gap=0 input=138
 resize 1400x800 scrollTop=4338 scrollHeight=4754 clientHeight=416 gap=0 input=138
 resize 1100x700 scrollTop=4438 scrollHeight=4754 clientHeight=316 gap=0 input=138
@@ -28,8 +30,9 @@ key Shift+Enter scrollTop=2733 scrollHeight=4845 clientHeight=540 gap=1572 input
 key w          scrollTop=2733 scrollHeight=4845 clientHeight=540 gap=1572 input=114 row=u32 offset=-33
 PASS scrolled up: typing keeps the first visible row: drift 0,0,0,0,0,0,0
 resize 1400x820 scrollTop=2733 scrollHeight=4845 clientHeight=460 gap=1652 input=114 row=u32 offset=-33
+resize 1100x900 scrollTop=2733 scrollHeight=4845 clientHeight=540 gap=1572 input=114 row=u32 offset=-33
 resize 1400x900 scrollTop=2733 scrollHeight=4845 clientHeight=540 gap=1572 input=114 row=u32 offset=-33
-PASS scrolled up: height resize keeps the first visible row: drift 0,0
+PASS scrolled up: resize (height and width) keeps the first visible row: drift 0,0,0
 new output     scrollTop=2733 scrollHeight=4890 clientHeight=540 gap=1617 input=114 row=u32 offset=-33
 PASS scrolled up: new output keeps the first visible row: drift 0
 PASS no page errors

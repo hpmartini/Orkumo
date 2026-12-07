@@ -34,4 +34,3 @@ new output     scrollTop=2733 scrollHeight=4890 clientHeight=540 gap=1617 input=
 PASS scrolled up: new output keeps the first visible row: drift 0
 PASS no page errors
 2 FAILED
-[2]+  Terminated: 15          SERVER_PORT=$S npx vite --port "$V" --strictPort --host 127.0.0.1 > "$TMP/vite.log" 2>&1
