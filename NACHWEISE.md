@@ -43,6 +43,8 @@ Blockade aufgehoben 07.12.: Hape wählt Option A (über APPOR 4193990b).
 
 ## Review Phase 2, Runde 1/2
 
+Review-Runde 1/2: 0 blocker/major (7 minor).
+
 Frischer Opus-Reviewer (`mw:reviewer`, nur Vertrag + Diff), Läufe AC-4/AC-6 auf 54f1693 selbst wiederholt: 0 blocker, 0 major, 7 minor.
 
 - behoben: (2) Waisen-Timer je Shell-ID, ein erneutes Lösen ersetzt den alten; (3) gleichzeitiges Öffnen derselben Shell teilt einen Holder, eine Shell-URL mit Agent-ID wird abgelehnt (Test); (4) eine absichtlich beendete Pane wird bis zum Ende ihrer PTY nicht neu erfasst (Test); (1, Tests) `upgradeOrigin` beendet die Holder seiner Server; (6 teilweise) Skript setzt `ORKUMO_GITHUB_POLL=0`.
@@ -52,6 +54,8 @@ Frischer Opus-Reviewer (`mw:reviewer`, nur Vertrag + Diff), Läufe AC-4/AC-6 auf
 - REVIEW-8 offen: [minor] `package.json` pinnt agents-ui auf den Head von agents-ui#29; vor dem Merge von #386 muss #29 gemergt und getaggt sein, dann den Pin auf den Tag umstellen.
 
 ## Review Phase 2, Runde 2/2
+
+Review-Runde 2/2: 2 blocker/major (0 blocker, 2 major; beide behoben und nachgemessen, siehe unten). Vertrag: höchstens 2 Runden, daher keine dritte; Reste als REVIEW-k offen.
 
 Frischer Opus-Reviewer, Head b2d395a: 0 blocker, 2 major, 5 minor. Korrekturen aus Runde 1 tragen (Waisen-Timer live geprüft).
 
