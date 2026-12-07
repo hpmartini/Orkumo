@@ -90,9 +90,19 @@ beforeAll(async () => {
   const sessions = [
     { kind: 'background', id: ORCH, sessionId: SID, cwd: tmp, name: 'orch', status: 'idle' },
   ];
+  // a resume writes its prompt into the transcript (the reply route waits for that receipt)
+  fs.writeFileSync(
+    path.join(home, 'record.cjs'),
+    `const fs = require('fs');
+const next = ${JSON.stringify(path.join(home, 'next-uuid'))};
+const uuid = fs.existsSync(next) ? fs.readFileSync(next, 'utf8') : 'bg-' + process.pid;
+fs.rmSync(next, { force: true });
+fs.appendFileSync(${JSON.stringify(transcript)}, JSON.stringify({ type: 'user', uuid, timestamp: new Date().toISOString(), message: { role: 'user', content: process.argv[2] } }) + '\\n');
+`
+  );
   fs.writeFileSync(
     path.join(home, 'claude'),
-    `#!/bin/sh\ncase " $* " in\n  *" --bg "*) for last; do :; done; printf '%s\\0' "$last" >> "${home}/typed.log"; echo "backgrounded · ${ORCH} · orch" ;;\n  *" attach "*) exit 1 ;;\n  *) echo '${JSON.stringify(sessions)}' ;;\nesac\n`,
+    `#!/bin/sh\ncase " $* " in\n  *" --bg "*) for last; do :; done; printf '%s\\0' "$last" >> "${home}/typed.log"; "${process.execPath}" "${home}/record.cjs" "$last"; echo "backgrounded · ${ORCH} · orch" ;;\n  *" attach "*) exit 1 ;;\n  *) echo '${JSON.stringify(sessions)}' ;;\nesac\n`,
     { mode: 0o755 }
   );
   fs.writeFileSync(
@@ -142,16 +152,11 @@ describe('R2-3: the request that opened a thread', () => {
     });
     const { thread } = await made.json();
     const text = 'Fix the login.\n\nAlso the logout.';
+    fs.writeFileSync(path.join(home, 'next-uuid'), 'u-free-1');
     const sent = await post(`/agents/${ORCH}/reply`, { text: `${thread.tag}\n${text}` });
     expect(sent.status).toBe(200);
-    let free = (await listed()).find((t) => t.id === thread.id);
-    expect(free.origin).toMatchObject({ text, from: 'user' });
-    // the message is not in the transcript yet (queued): no key to point at
-    expect(free.origin.entryKey).toBeUndefined();
-
-    typed('u-free-1', `${thread.tag}\n${text}`);
     typed('u-free-2', `${thread.tag}\nAnd one more thing.`);
-    free = (await listed()).find((t) => t.id === thread.id);
+    const free = (await listed()).find((t) => t.id === thread.id);
     expect(free.origin).toMatchObject({ text, entryKey: 'u-free-1' });
     // stays: a later poll serves the same key
     expect((await listed()).find((t) => t.id === thread.id).origin.entryKey).toBe('u-free-1');
@@ -159,6 +164,7 @@ describe('R2-3: the request that opened a thread', () => {
 
   it('a Status instruction is the request: a later composer message is not', async () => {
     const task = { project: 'beispiel-shop', task: 'rabatt-codes' };
+    fs.writeFileSync(path.join(home, 'next-uuid'), 'u-instr-1');
     const sent = await post('/orchestrator/reports/release/instruct', {
       task,
       text: 'Go and build the codes',
@@ -169,9 +175,8 @@ describe('R2-3: the request that opened a thread', () => {
     expect(opened.origin).toMatchObject({ from: 'user' });
     expect(opened.origin.text).toContain('Go and build the codes');
 
+    fs.writeFileSync(path.join(home, 'next-uuid'), 'u-instr-2');
     await post(`/agents/${ORCH}/reply`, { text: `${opened.tag}\nA later question.` });
-    typed('u-instr-1', `${opened.tag}\n${opened.origin.text}`);
-    typed('u-instr-2', `${opened.tag}\nA later question.`);
     const after = (await listed()).find((t) => t.id === id);
     expect(after.origin.text).toBe(opened.origin.text);
     expect(after.origin.entryKey).toBe('u-instr-1');

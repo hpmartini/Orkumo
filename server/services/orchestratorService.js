@@ -275,9 +275,17 @@ export function mainRepoPath(dir) {
 const isFinished = (session) => FINISHED.has(session.state);
 const activityMs = (session) => session.updatedAt || session.startedAt || 0;
 
-/** Listed without `all`: what the rail shows by default, minus finished agents older than a day */
-export function isListedAgent(session, now = Date.now()) {
-  if (session.kind === 'interactive' && !session.paneId) return false;
+/**
+ * Listed without `all`: what the rail shows by default, minus finished agents older than a day.
+ * A marked orchestrator that still runs is listed wherever its terminal runs (Orkumo #370).
+ */
+export function isListedAgent(session, now = Date.now(), orchestrators = []) {
+  if (
+    session.kind === 'interactive' &&
+    !session.paneId &&
+    !(isOrchestratorSession(session, orchestrators) && !isFinished(session))
+  )
+    return false;
   return !(isFinished(session) && activityMs(session) < now - DAY_MS);
 }
 
@@ -361,9 +369,9 @@ export async function buildOverview({
   workspace = orchestratorDir(),
 }) {
   // A copy: `sessions` is the agent watcher's cached list
-  const listed = (all ? [...sessions] : sessions.filter((s) => isListedAgent(s, now))).sort(
-    (a, b) => activityMs(b) - activityMs(a)
-  );
+  const listed = (
+    all ? [...sessions] : sessions.filter((s) => isListedAgent(s, now, orchestrators))
+  ).sort((a, b) => activityMs(b) - activityMs(a));
   const texts = await Promise.all(
     listed.map((session, i) =>
       withText && readTranscript && i < OVERVIEW_TEXT_LIMIT
@@ -435,15 +443,16 @@ const isUnder = (dir, root) =>
   dir === root || dir.startsWith(root.endsWith('/') ? root : `${root}/`);
 
 /** GET /api/orchestrator/projects: scanned projects with the number of listed agents in them */
-export function projectList(apps, sessions, now = Date.now()) {
+export function projectList(apps, sessions, now = Date.now(), orchestrators = []) {
   const seen = new Set();
   return apps
     .filter((app) => app.path && !seen.has(app.path) && seen.add(app.path))
     .map((app) => ({
       name: app.name,
       path: app.path,
-      agents: sessions.filter((s) => s.cwd && isUnder(s.cwd, app.path) && isListedAgent(s, now))
-        .length,
+      agents: sessions.filter(
+        (s) => s.cwd && isUnder(s.cwd, app.path) && isListedAgent(s, now, orchestrators)
+      ).length,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

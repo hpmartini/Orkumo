@@ -348,6 +348,38 @@ describe('overview', () => {
     expect(isListedAgent(s({ state: 'done', updatedAt: NOW - 3600_000 }), NOW)).toBe(true);
   });
 
+  it('lists a marked orchestrator wherever it runs: pane, background job, external terminal', async () => {
+    const marks = ['bg-orch', 'ext-uuid', 'pane-orch', 'old-uuid'];
+    const sessions = [
+      s({ id: 'pane-orch-row', kind: 'interactive', paneId: 'pane-orch' }),
+      s({ id: 'bg-orch', kind: 'background' }),
+      // started outside Orkumo (no pane), marked by its transcript uuid (Orkumo #370)
+      s({ id: 'omp-ext', sessionId: 'ext-uuid', kind: 'interactive', harness: 'omp' }),
+      s({ id: 'omp-plain', sessionId: 'plain-uuid', kind: 'interactive', harness: 'omp' }),
+      s({ id: 'bg-worker', kind: 'background' }),
+      // a marked external session that ended: an earlier run of an orchestrator, not listed
+      s({ id: 'omp-old', sessionId: 'old-uuid', kind: 'interactive', state: 'done' }),
+    ];
+    expect(isListedAgent(sessions[2], NOW, marks)).toBe(true);
+    expect(isListedAgent(sessions[3], NOW, marks)).toBe(false);
+    const { agents } = await buildOverview({
+      sessions,
+      orchestrators: marks,
+      withText: false,
+      now: NOW,
+    });
+    const byId = Object.fromEntries(agents.map((a) => [a.id, a]));
+    expect(Object.keys(byId).sort()).toEqual(['bg-orch', 'bg-worker', 'omp-ext', 'pane-orch-row']);
+    expect(
+      agents
+        .filter((a) => a.orchestrator)
+        .map((a) => a.id)
+        .sort()
+    ).toEqual(['bg-orch', 'omp-ext', 'pane-orch-row']);
+    expect(byId['bg-worker'].orchestrator).toBe(false);
+    expect(byId['omp-ext'].role).toBeNull();
+  });
+
   it('builds newest first with last answers, and everything with all', async () => {
     const sessions = [
       s({ id: 'old', updatedAt: NOW - 50_000 }),
@@ -472,6 +504,14 @@ describe('projectList', () => {
       { name: 'Alpha', path: '/p/alpha', agents: 2 },
       { name: 'Beta', path: '/p/beta', agents: 0 },
     ]);
+  });
+  it('counts a marked external orchestrator that still runs', () => {
+    const apps = [{ id: 'a', name: 'Alpha', path: '/p/alpha' }];
+    const ext = s({ id: 'omp-x', sessionId: 'x-uuid', cwd: '/p/alpha', kind: 'interactive' });
+    expect(projectList(apps, [ext], NOW)[0].agents).toBe(0);
+    expect(projectList(apps, [ext], NOW, ['x-uuid'])[0].agents).toBe(1);
+    const ended = { ...ext, state: 'done' };
+    expect(projectList(apps, [ended], NOW, ['x-uuid'])[0].agents).toBe(0);
   });
 });
 
