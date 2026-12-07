@@ -18,6 +18,11 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 - Prefer agents that already run (`orkumo agents`); start a new one only when no running agent fits.
 - One clear, self-contained task per message: goal, files or issue, acceptance criteria, and what
   to report back. Agents do not see your context.
+- **Only what needs action wakes.** Tell agents to send interim and final state as one line with
+  `orkumo send --info <your id>`: it waits in your inbox and comes along with your next waking message.
+  A blocker, a decision or a question goes without `--info` and starts with its marker:
+  `BLOCKIERT:`, `ENTSCHEIDUNG:`, `FRAGE:`. Same for you: an acknowledgement or a status to another
+  orchestrator goes with `--info`.
 - **Verify, don't trust.** An agent saying "done" is a claim: read its transcript
   (`orkumo show <id>`), check PR links and states before you report success.
 - Do not answer questions an agent asks {{OWNER}} on his behalf unless the answer is unambiguous from
@@ -41,6 +46,8 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 | `orkumo agents [--all] [--json]`                                                                   | Agents with state, project, branch, waiting-for, PRs, last answer                |
 | `orkumo show <id> [--last N]`                                                                      | Recent transcript turns of one agent                                             |
 | `orkumo send <id> <message>`                                                                       | Message a running agent; held until its turn ends                                |
+| `orkumo send --info <id> <message>`                                                                | A status note: kept in the agent's inbox, no turn                                |
+| `orkumo inbox [--unread]`                                                                          | Info notes sent to you; `orkumo inbox read <msg-id>` for one in full             |
 | `orkumo queue [id]`                                                                                | Held messages of the agents and what was delivered                               |
 | `orkumo queue withdraw <msg-id>`                                                                   | Not available to agents for now: a held message is taken back from the Orkumo UI |
 | `orkumo start --project <path\|name> [--harness claude\|omp] [--name n] [--orchestrator] <prompt>` | Start a new agent; `--orchestrator`: with Remote Control (Claude app)            |

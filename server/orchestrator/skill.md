@@ -39,7 +39,16 @@ orkumo send <id> <message…>
 orkumo send <id> -          # message from stdin (long or multi-line)
 orkumo send --answer <id> <message…>   # answer a dialog the agent waits in
 orkumo send --wait <id> <message…>     # wait until the message was delivered
+orkumo send --info <id> <message…>     # a status note: no turn, waits in the inbox
 ```
+
+Only what needs action wakes an agent. Interim state, final state and acknowledgements go with
+`--info`: Orkumo keeps them in the receiver's inbox (`orkumo inbox`) and appends them as one compact
+list (id, sender, status, one line) to the receiver's next waking message. A blocker, a decision or a
+question goes without `--info` and starts with its marker: `BLOCKIERT:`, `ENTSCHEIDUNG:`, `FRAGE:`.
+An `--info` note with a line that starts with `BLOCKIERT:`, `ABBRUCH:`, `ENTSCHEIDUNG:`, `FRAGE:`,
+`AUFTRAG:`, `<ID> blockiert:`
+or ends a line with `?` is delivered as a waking message anyway.
 
 Orkumo hands a message to one agent at a time: while the agent runs a turn, the message waits
 ("Queued for … at position N") and is delivered when that turn ended, one message per turn.

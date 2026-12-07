@@ -960,6 +960,11 @@ export async function run(argv, deps = {}) {
           );
         }
         if (flags.json) return json(result);
+        if (result?.escalated === 'needs-action') {
+          out(
+            'Sent as a waking message, not as --info: it asks for action (a blocker, an abort, a decision or a question).'
+          );
+        }
         if (result?.queued) {
           const at = result.position ? ` at position ${result.position}` : '';
           out(
