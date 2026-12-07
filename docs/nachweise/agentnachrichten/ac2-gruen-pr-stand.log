@@ -1,0 +1,11 @@
+warm 200 709.110551
+warm 200 15.206026
+warm 200 12.987344
+{"label":"mxb16dkm-0","bytes":1529,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-05T23:16:56.519Z","receipt":"transcript"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":84281,"verdict":"ok"}
+GREEN: every message honest
+exit=0
+{"label":"mxb18yed-0","bytes":1529,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-05T23:18:51.999Z","receipt":"transcript"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":79450,"verdict":"ok"}
+{"label":"mxb18yed-1","bytes":325,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-05T23:19:54.665Z","receipt":"transcript"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":62651,"verdict":"ok"}
+{"label":"mxb18yed-2","bytes":4049,"http":200,"answer":{"delivered":true,"queued":false},"status":{"state":"delivered","deliveredAt":"2026-12-05T23:20:58.456Z","receipt":"transcript"},"inTranscript":{"whole":1,"alone":1,"pieces":1},"ms":63781,"verdict":"ok"}
+GREEN: every message honest
+exit=0

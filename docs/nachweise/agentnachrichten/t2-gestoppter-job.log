@@ -1,0 +1,25 @@
+# T2 stopped job, main code (3392): RED - 'Sent', not in queue history, not in transcript
+target dfeff90e state/tempo/ask: done idle - dfeff90e-df6f-44ff-a0e9-c3cf4e61402d ~/.claude/jobs/556b28f3/tmp/t2bjob
+warm 200 0.761681
+warm 200 0.750442
+warm 200 0.759063
+$ orkumo send  dfeff90e <TCASE-t2b-main2-1796642422>
+Sent to dfeff90e (zustelltest-t2b-stopped).
+exit=0
+$ orkumo queue dfeff90e
+No held messages.
+transcript hits for TCASE-t2b-main2-1796642422: 0
+0 (~/.claude/projects/-Users-<user>--claude-jobs-556b28f3-tmp-t2bjob/dfeff90e-df6f-44ff-a0e9-c3cf4e61402d.jsonl exists: yes)
+
+# T2 same job, PR code (3391): honest error instead of 'Sent'
+target dfeff90e state/tempo/ask: done idle - dfeff90e-df6f-44ff-a0e9-c3cf4e61402d ~/.claude/jobs/556b28f3/tmp/t2bjob
+warm 200 0.758514
+warm 200 0.862235
+warm 200 0.849971
+$ orkumo send  dfeff90e <TCASE-t2b-pr-1796642191>
+orkumo: POST /agents/dfeff90e/reply failed (502): Not delivered: dfeff90e has no process and its transcript does not show the message (absent)
+exit=1
+$ orkumo queue dfeff90e
+No held messages.
+transcript hits for TCASE-t2b-pr-1796642191: 0
+0 (~/.claude/projects/-Users-<user>--claude-jobs-556b28f3-tmp-t2bjob/dfeff90e-df6f-44ff-a0e9-c3cf4e61402d.jsonl exists: yes)

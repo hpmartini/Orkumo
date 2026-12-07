@@ -38,11 +38,12 @@ export function promptTextOf(record) {
 export function matchPrompt(prompts, text) {
   const want = fold(text);
   if (!want) return 'confirmed';
-  const head = want.slice(1, 61);
+  // the sender header is the same for every message of a sender: the head is taken after it
+  const head = want.replace(/^\[from agent [^\]]*\]\s*/, '').slice(1, 61);
   let partial = false;
   for (const prompt of prompts) {
     const got = fold(prompt);
-    if (got.includes(want) || got.includes(want.slice(1))) return 'confirmed';
+    if (got.includes(want) || (want.length > 1 && got.includes(want.slice(1)))) return 'confirmed';
     if (head && got.includes(head)) partial = true;
   }
   return partial ? 'partial' : 'absent';

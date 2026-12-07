@@ -241,11 +241,12 @@ export function createReplyHandler({
         respondDelivery(res, result);
         return;
       }
-      // No queue here: a stopped job is resumed, and only its transcript proves the text arrived
+      // No queue here: a stopped job is resumed, and only its transcript proves the text arrived.
+      // A job whose transcript cannot be found is answered as before (nothing to check against).
       const target = { via: 'reply', id: req.params.id };
       const marked = confirm ? await confirm.mark(target).catch(() => null) : null;
       const result = await replySession(req.params.id, req.body.text, { mode });
-      if (confirm && !/^\s*[!/]/.test(req.body.text)) {
+      if (marked && !/^\s*[!/]/.test(req.body.text)) {
         const outcome = await confirm.wait(target, marked, req.body.text, { ms: 60000 });
         if (outcome !== 'confirmed') {
           res.status(502).json({

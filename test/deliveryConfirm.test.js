@@ -182,6 +182,17 @@ describe('deliveryQueue - receipt from the target transcript (AC-2)', () => {
 });
 
 describe('matchPrompt', () => {
+  it('another message of the same sender is no partial arrival', () => {
+    const hdr = '[from agent w1 "Worker: Login und Logout überarbeiten" via orkumo send]\n\n';
+    expect(
+      matchPrompt([`${hdr}Erste Meldung zum Stand`], `${hdr}Zweite Meldung, ganz anders`)
+    ).toBe('absent');
+  });
+
+  it('a one-character message is not confirmed by any prompt', () => {
+    expect(matchPrompt(['hallo'], 'x')).toBe('absent');
+  });
+
   it('folds whitespace and tolerates a lost first character', () => {
     expect(matchPrompt(['a  b\nc'], 'a b c')).toBe('confirmed');
     expect(matchPrompt(['from agent x] hallo'], '[from agent x] hallo')).toBe('confirmed');
