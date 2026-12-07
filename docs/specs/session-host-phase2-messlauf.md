@@ -221,3 +221,61 @@ OK   cleanup: 0 own processes left
 
 ALL OK
 ```
+
+## Nach Review-Runde 2 (Threads): `restart` (SIGTERM + kill -9) und `update` mit Thread-Prüfung
+
+```
+# session host restart 2026-12-07T12:24:13.952Z
+worktree <wt> @ 47fe56d
+
+## SIGTERM of the server
+OK   before: ptmx masters in the server: 0
+  queue: second message {"queued":true,"delivered":false}
+  thread: settings 200, opened 201 81507ebe-ac3c-4105-bf55-b335719f4a84
+server SIGTERM: gone after 10.0 s
+OK   SIGTERM: claude shclaude1mxd8siod pid 44599 → 44599, reattached=true
+OK   SIGTERM: claude shclaude1mxd8siod listed with pane and session 153e6f87
+OK   SIGTERM: omp shomp1mxd8siod pid 44614 → 44614, reattached=true
+OK   SIGTERM: shell shshell1mxd8siod pid 44636 → 44636, reattached=true
+OK   SIGTERM: shell shshell1mxd8siod scrollback kept
+OK   after: ptmx masters in the server: 0
+OK   SIGTERM: queued message delivered after the restart (state delivered, in transcript: true)
+OK   SIGTERM: threads kept (1 before, 1 after, 81507ebe-ac3c-4105-bf55-b335719f4a84 listed: true)
+
+## kill -9 of the server
+OK   before: ptmx masters in the server: 0
+  queue: second message {"queued":true,"delivered":false}
+  thread: settings 200, opened 201 6ccf36d5-866c-49b6-8451-96a8b1576065
+server SIGKILL: gone after 0.1 s
+OK   SIGKILL: claude shclaude1mxd8ttd7 pid 56437 → 56437, reattached=true
+OK   SIGKILL: claude shclaude1mxd8ttd7 listed with pane and session 93e0043c
+OK   SIGKILL: omp shomp1mxd8ttd7 pid 56527 → 56527, reattached=true
+OK   SIGKILL: shell shshell1mxd8ttd7 pid 56586 → 56586, reattached=true
+OK   SIGKILL: shell shshell1mxd8ttd7 scrollback kept
+OK   after: ptmx masters in the server: 0
+OK   SIGKILL: queued message delivered after the restart (state delivered, in transcript: true)
+OK   SIGKILL: threads kept (1 before, 1 after, 6ccf36d5-866c-49b6-8451-96a8b1576065 listed: true)
+OK   cleanup: 0 own processes left
+
+ALL OK
+
+# session host update 2026-12-07T12:25:55.049Z
+worktree <wt> @ 47fe56d
+
+## SIGTERM of the server
+OK   before: ptmx masters in the server: 0
+  queue: second message {"queued":true,"delivered":false}
+  thread: settings 200, opened 201 55e8872c-41aa-4e09-bce1-7bdbf5eee07a
+server SIGTERM: gone after 10.1 s
+OK   SIGTERM: claude shclaude1mxd8uoaq pid 65474 → 65474, reattached=true
+OK   SIGTERM: claude shclaude1mxd8uoaq listed with pane and session 1a200f0c
+OK   SIGTERM: omp shomp1mxd8uoaq pid 65489 → 65489, reattached=true
+OK   SIGTERM: shell shshell1mxd8uoaq pid 65500 → 65500, reattached=true
+OK   SIGTERM: shell shshell1mxd8uoaq scrollback kept
+OK   after: ptmx masters in the server: 0
+OK   SIGTERM: queued message delivered after the restart (state delivered, in transcript: true)
+OK   SIGTERM: threads kept (1 before, 1 after, 55e8872c-41aa-4e09-bce1-7bdbf5eee07a listed: true)
+OK   cleanup: 0 own processes left
+
+ALL OK
+```

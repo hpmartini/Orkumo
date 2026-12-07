@@ -294,6 +294,40 @@ async function queueDelivered({ tag, id }, sessionId, label) {
   );
 }
 
+/** The claude pane as an orchestrator with one open thread (AC-4 "Threads da") */
+async function threadBeforeRestart(claude) {
+  const set = await api('/settings/agent-view', {
+    method: 'PUT',
+    body: JSON.stringify({ orchestrators: [claude.paneId] }),
+  });
+  const opened = await api('/orchestrator/threads', {
+    method: 'POST',
+    body: JSON.stringify({ session: claude.paneId, name: { project: 'Check', task: 'Restart' } }),
+  });
+  const id = opened.body?.thread?.id;
+  log(
+    `  thread: settings ${set.status}, opened ${opened.status} ${id ?? JSON.stringify(opened.body)}`
+  );
+  return id ? { id, count: await threadCount(claude) } : null;
+}
+
+const threadCount = async (claude) =>
+  (
+    (await api(`/orchestrator/threads?session=${encodeURIComponent(claude.paneId)}`)).body
+      ?.threads ?? []
+  ).length;
+
+async function threadAfterRestart(claude, thread, signal) {
+  if (!thread) return check(false, `${signal}: no thread opened before the restart`);
+  const listed =
+    (await api(`/orchestrator/threads?session=${encodeURIComponent(claude.paneId)}`)).body
+      ?.threads ?? [];
+  check(
+    listed.some((t) => t.id === thread.id) && listed.length === thread.count,
+    `${signal}: threads kept (${thread.count} before, ${listed.length} after, ${thread.id} listed: ${listed.some((t) => t.id === thread.id)})`
+  );
+}
+
 async function restartScenario(signal, wtNext = wtA) {
   log(
     `\n## ${signal === 'SIGKILL' ? 'kill -9' : signal} of the server${wtNext !== wtA ? ' + start of build B' : ''}`
@@ -302,6 +336,7 @@ async function restartScenario(signal, wtNext = wtA) {
   const before = await openPanes(panes);
   serverMasters('before');
   const queued = await queueOverRestart(panes[0]);
+  const thread = await threadBeforeRestart(panes[0]);
   // sockets stay open like a page's: the signal, not a closed socket, is what ends or spares a session
   await stopServer(signal);
   closeAll([...before.values()]);
@@ -309,6 +344,7 @@ async function restartScenario(signal, wtNext = wtA) {
   const after = await verifySame(before, signal);
   serverMasters('after');
   if (queued) await queueDelivered(queued, panes[0].args[1], signal);
+  await threadAfterRestart(panes[0], thread, signal);
   closeAll([...after.values()]);
   return panes;
 }
