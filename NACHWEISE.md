@@ -12,6 +12,8 @@ Vertrag: `~/MAGOS/briefings/2026-12-07-nachrichten-overhead-senken.md` · Branch
 | AC-6 | Woodpecker Orkumo#387, mw#295; hape-skills#49 ohne CI: `claude plugin test plugins/hape-leitplanken` 66/66, omp 73/73; Orkumo lokal 2249/2253 (4 rot auch auf Basis 531800b), tsc 0, eslint 0; mw lokal 1 rot auch auf main                                                                                                                                                                                                      | siehe PR-Checks                                                                                                                                           |
 | AC-7 | Review R1 https://github.com/hpmartini/Orkumo/pull/387#issuecomment-7487594329, R2 https://github.com/hpmartini/Orkumo/pull/387#issuecomment-7487658164                                                                                                                                                                                                                                                                          | 0 Blocker, 0 Major nach R2; Funde behoben                                                                                                                 |
 
+Nachtrag (APPOR-Befund 07.12.): `--info` an einen Worker wird normal zugestellt, nur Orchestratoren behalten Infos. Test `messageOverhead.test.js` „an --info note to a worker…“, rot `docs/nachweise/nachrichten-overhead/info-an-worker-red.txt` → grün (698bd49).
+
 # Nachweise: Session-Host – Sessions überleben Beenden, Update, Absturz
 
 Vertrag: `~/MAGOS/briefings/2026-12-05-orkumo-session-host.md` · Branch `feat/session-host` (Basis `origin/main` 0b55be6) · Stand 2026-12-07 · Phase 2 umgesetzt (Option A).
