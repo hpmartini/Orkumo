@@ -221,3 +221,5 @@ Review R2 (mw:reviewer, opus): 0 blocker/major.
 - REVIEW-1 offen: [minor] Ende ×N nur per Unit-Test belegt, nicht in `home-history-e2e.cjs` (Auftrag nennt nur Pos1).
 - REVIEW-2 offen: [nit] e2e-Ausgaben nennen den Pin nicht selbst; Pin 2599aed steht nur hier.
 - REVIEW-3 offen: [minor, so gewollt] nach dem Herunterblättern im Verlauf setzt Pfeil hoch zuerst das Caret auf 0, erst der nächste Druck holt die ältere Nachricht (wörtlich nach Auftrag).
+
+Nach Merge agents-ui #34 (v0.4.70) und Orkumo #389: Branch auf main rebased, Pin kommt aus main (`#v0.4.70`, enthält 2599aed); dieser PR trägt nur Test und Nachweise. `home-history-e2e.cjs` auf v0.4.70: ALL PASS → [Ausgabe](docs/review/home-history-v0.4.70.txt).
