@@ -110,3 +110,9 @@ Review: Runde 1/2 2 major (Lint behoben, Pin per APPOR-Entscheid), Runde 2/2 0 b
 - REVIEW-3 offen: [minor] e2e-Ausgabe druckt weder agents-ui-SHA noch `edited`; Pin nur über Commit-Historie belegt.
 - REVIEW-4 offen: [minor] agents-ui `chatPane.test.tsx` „an unchanged poll keeps the same list“ flaky (2/4 rot beim Reviewer), ohne Bezug zum Diff.
 - REVIEW-5 offen: [minor] Kopie-Breite = border-box; bei klassischen Scrollbalken (Windows/Linux) anderer Umbruch.
+
+## AC-4 kein automatischer Tab-Wechsel (Vertrag `2026-12-07-orkumo-thread-panel`)
+
+| ID   | Befehl / Artefakt                                                                                                                                                                                                | Ergebnis                                                                                                                                                                       |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| AC-4 | agents-ui#33 `NODE_ENV=test bunx vitest run src/test/noAutoSwitch.test.tsx`: rot mit altem ChatPane (`docs/review/no-auto-switch-red.txt`), grün mit Fix (`docs/review/no-auto-switch-green.txt`); Pin `35c045a` | ✅ rot 2/3 → grün 3/3, agents-ui-Suite 1111/1111. Eine Frage in einem anderen Thread wechselt den Tab nicht; Tab, Entwurf, Caret und Fokus bleiben, nur der Hinweis erscheint. |
