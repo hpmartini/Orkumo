@@ -1,16 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { startPaneAgent } from '../server/services/paneAgentStart.js';
 
-const deps = (over = {}) => ({
-  openAgentPty: vi.fn().mockResolvedValue({ success: true }),
-  killPanePtys: vi.fn(),
-  resolveBinary: vi.fn(() => '/bin/omp'),
-  ompArgs: vi.fn(() => ['--config', '/tmp/overlay.yml']),
-  findOmpSession: vi.fn().mockResolvedValue(null),
-  waitMs: 200,
-  pollMs: 10,
-  ...over,
-});
+const deps = () => ({ openAgentPty: vi.fn().mockResolvedValue({ success: true }) });
 
 describe('startPaneAgent', () => {
   it('starts Claude Code with a session id it knows up front and the prompt as first message', async () => {
@@ -38,39 +29,20 @@ describe('startPaneAgent', () => {
     });
   });
 
-  it('waits for omp to name its session, then returns it', async () => {
-    const findOmpSession = vi
-      .fn()
-      .mockResolvedValueOnce(null)
-      .mockResolvedValue('01a1c095-7edd-72eb-9c97-4afdcd01f56e');
-    const d = deps({ findOmpSession });
-    const agent = await startPaneAgent(
-      { harness: 'omp', paneId: 'work-2', prompt: 'hi', cwd: '/h' },
-      d
-    );
-    expect(agent.sessionId).toBe('01a1c095-7edd-72eb-9c97-4afdcd01f56e');
-    expect(findOmpSession).toHaveBeenCalledWith(agent.paneId);
-    expect(d.openAgentPty.mock.calls[0][4].args).toEqual([
-      '--config',
-      '/tmp/overlay.yml',
-      '--',
-      'hi',
-    ]);
+  it('refuses every other harness', async () => {
+    for (const harness of ['omp', 'codex']) {
+      const d = deps();
+      await expect(
+        startPaneAgent({ harness, paneId: 'work-3', prompt: 'hi', cwd: '/h' }, d)
+      ).rejects.toMatchObject({ status: 400 });
+      expect(d.openAgentPty).not.toHaveBeenCalled();
+    }
   });
 
-  it('stops an omp agent that never reports a session', async () => {
-    const d = deps();
+  it('reports a pane that did not start', async () => {
+    const d = { openAgentPty: vi.fn().mockResolvedValue({ success: false, error: 'no pty' }) };
     await expect(
-      startPaneAgent({ harness: 'omp', paneId: 'work-2', prompt: 'hi', cwd: '/h' }, d)
-    ).rejects.toThrow(/no session/);
-    expect(d.killPanePtys).toHaveBeenCalledWith('work-2');
-  });
-
-  it('refuses harnesses whose session id is not known at start', async () => {
-    const d = deps();
-    await expect(
-      startPaneAgent({ harness: 'codex', paneId: 'work-3', prompt: 'hi', cwd: '/h' }, d)
-    ).rejects.toMatchObject({ status: 400 });
-    expect(d.openAgentPty).not.toHaveBeenCalled();
+      startPaneAgent({ harness: 'claude', paneId: 'work-4', prompt: 'hi', cwd: '/h' }, d)
+    ).rejects.toMatchObject({ status: 500, message: 'no pty' });
   });
 });

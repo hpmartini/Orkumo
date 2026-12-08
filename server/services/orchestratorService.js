@@ -459,7 +459,7 @@ export function projectList(apps, sessions, now = Date.now(), orchestrators = []
 
 /**
  * Starts an agent as a held Orkumo pane (listed in the rail, opened like any pane): a worker in a
- * project (`orkumo start --harness omp`), or a new orchestrator in the workspace, which finds the
+ * project, or a new orchestrator in the workspace, which finds the
  * CLI on PATH. Start helper: paneAgentStart.js.
  * @param {{ harness: string, cwd: string, prompt: string, orchestrator?: boolean, name?: string|null, model?: string|null,
  *   permissionMode?: string|null }} opts
@@ -468,7 +468,7 @@ export function projectList(apps, sessions, now = Date.now(), orchestrators = []
  */
 export function startAgentPane(opts, deps) {
   if (!START_HARNESSES.includes(opts.harness)) {
-    throw httpError(400, 'Agent panes run Claude Code or Oh My Pi');
+    throw httpError(400, 'Agent panes run Claude Code');
   }
   const dir = deps.workspace ?? orchestratorDir();
   return startPaneAgent(

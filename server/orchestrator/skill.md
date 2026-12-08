@@ -68,14 +68,12 @@ from {{OWNER}}. Don't write your own sender line.
 ## start
 
 ```
-orkumo start --project <path|name> [--harness claude|omp] [--name <name>] [--thread <id>] [--orchestrator] <prompt…>
+orkumo start --project <path|name> [--name <name>] [--thread <id>] [--orchestrator] <prompt…>
 ```
 
 `--project`: an absolute path, or a project name from `orkumo projects` (case-insensitive, a unique
-prefix is enough). Default harness: Orkumo's default. Claude Code starts as a background session
-(`claude --bg`, `--name` names it); Oh My Pi starts in an Orkumo pane in the project and shows up in
-the rail (it names its session itself). `--orchestrator` (Claude Code only) starts it with Remote
-Control, so {{OWNER}} reaches it from the Claude app; name it `<topic>-orchestrator`. Workers run
+prefix is enough). Claude Code starts as a background session (`claude --bg`, `--name` names it).
+`--orchestrator` starts it with Remote Control, so {{OWNER}} reaches it from the Claude app; name it `<topic>-orchestrator`. Workers run
 without. The prompt is the agent's whole briefing: goal, context, acceptance criteria, what to
 report.
 

@@ -2534,17 +2534,10 @@ const orchestratorTranscriptDeps = {
   projectSlug: agentService.projectSlug,
   projectsDir: agentService.paths.PROJECTS_DIR,
 };
-const orchestratorPaneDeps = (cwd) => ({
+const orchestratorPaneDeps = () => ({
   workspace: orchestrator.orchestratorDir(),
   orchestratorSettings: agentService.ORCHESTRATOR_SETTINGS,
   openAgentPty,
-  killPanePtys,
-  resolveBinary: resolveHarnessBinary,
-  ompArgs: (bin) => ompSkillsArgs(bin, cwd),
-  findOmpSession: async (paneId) => {
-    const rows = await listOmpSessions({ panes: agentService.agentPanes() });
-    return rows.find((r) => r.paneId === paneId)?.sessionId ?? null;
-  },
 });
 const orchestratorRefSchema = z.string().regex(/^[\w.:-]{1,200}$/);
 // A prompt is the CLI's last positional argument: a leading "-" would be read as a flag
@@ -3926,7 +3919,7 @@ app.get('/api/orchestrator/roles', (req, res) => {
   });
 });
 
-/** `orkumo start --harness omp`: an agent pane in a project, listed in the rail like any pane */
+/** An agent pane in a project, listed in the rail like any pane (no caller since `orkumo start --harness omp` went) */
 app.post(
   '/api/orchestrator/panes',
   agentLimiter,
@@ -3955,15 +3948,13 @@ app.post(
       const { model, permissionMode } = settingsService.getAgentViewSettings().dispatch;
       const started = await orchestrator.startAgentPane(
         { harness: req.body.harness, cwd, prompt: req.body.prompt, model, permissionMode },
-        orchestratorPaneDeps(cwd)
+        orchestratorPaneDeps()
       );
       const sid = started.sessionId;
       await openAgentThread(req.body.orchestrator, {
         threadId,
-        // the id `orkumo send` names it by: omp rows are omp-<session>
-        agents: [req.body.harness === 'omp' ? `omp-${sid}` : sid, sid],
+        agents: [sid],
         cwd,
-        // omp names its session itself, later: the task line of the prompt until then
         name: orchestratorThreads.cleanName(req.body.prompt.split('\n')[0], 40),
         now,
         prompt: req.body.prompt,
@@ -3976,15 +3967,11 @@ app.post(
   }
 );
 
-/** "New orchestrator": the default harness (Claude Code when it has no pane) in the workspace; `role` names a roles/<role>.md */
+/** "New orchestrator": Claude Code in the workspace; `role` names a roles/<role>.md */
 app.post('/api/orchestrator/start', agentLimiter, sameSiteOnly, (req, res) => {
   if (isRunningInDocker) return res.status(501).json({ error: 'Not available in Docker' });
-  const {
-    harness: wanted,
-    model,
-    permissionMode,
-  } = settingsService.getAgentViewSettings().dispatch;
-  const harness = orchestrator.PANE_HARNESSES.includes(wanted) ? wanted : 'claude';
+  const { model, permissionMode } = settingsService.getAgentViewSettings().dispatch;
+  const harness = 'claude';
   return oneStartAtATime(async () => {
     try {
       const gated = await startGateFor(req, harness);
@@ -4008,7 +3995,7 @@ app.post('/api/orchestrator/start', agentLimiter, sameSiteOnly, (req, res) => {
           permissionMode,
           orchestrator: true,
         },
-        orchestratorPaneDeps(dir)
+        orchestratorPaneDeps()
       );
       markOrchestrator(started.paneId, role);
       recordStartedPane(started.paneId, role);

@@ -42,7 +42,7 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
   orkumo queue [id] [--json]              held messages of the agents and their delivery history
   orkumo queue withdraw <msg-id>          not available to agents for now: a held message is
                                           taken back from the Orkumo UI only
-  orkumo start --project <path|name> [--harness claude|omp] [--name n] [--thread <id>] [--orchestrator] <prompt…|->
+  orkumo start --project <path|name> [--name n] [--thread <id>] [--orchestrator] <prompt…|->
                                           start a new agent in a project; --orchestrator: with
                                           Remote Control (Claude app), workers run without;
                                           from an orchestrator: a thread of its own in your chat;
@@ -1050,54 +1050,35 @@ export async function run(argv, deps = {}) {
       }
       case 'start': {
         if (!flags.project) throw usage('start needs --project <path|name>.');
-        const { projects, defaultHarness } = await api('GET', '/orchestrator/projects');
+        const { projects } = await api('GET', '/orchestrator/projects');
         const cwd = resolveProject(projects, String(flags.project), { cwd: deps.cwd });
-        // --orchestrator means Claude Code (Remote Control) unless --harness says otherwise
-        const harness = String(
-          flags.harness || (flags.orchestrator ? 'claude' : defaultHarness) || 'claude'
-        );
-        if (harness !== 'claude' && harness !== 'omp')
-          throw usage(`start runs --harness claude or omp, not "${harness}".`);
+        // Claude Code only (since 04.12.)
+        const harness = String(flags.harness || 'claude');
+        if (harness !== 'claude')
+          throw usage(`start runs --harness claude only, not "${harness}".`);
         const prompt = await textArg(args, readStdin, 'prompt');
         if (prompt.length < 4)
           throw usage('The prompt is too short: say what the agent should do.');
         if (prompt.startsWith('-')) throw usage('The prompt must not start with "-".');
-        if (flags.orchestrator && harness !== 'claude')
-          throw usage(
-            '--orchestrator needs --harness claude: only Claude Code has Remote Control.'
-          );
         // an orchestrator gets a thread for the new agent in its chat
         const sender = senderId(deps.env ?? process.env);
         const from = sender ? { orchestrator: sender } : {};
         // a successor names the thread it continues; without it the server infers the topic
         const thread = flags.thread ? { thread: String(flags.thread) } : {};
-        if (harness === 'claude') {
-          const result = await api('POST', '/agents/dispatch', {
-            ...from,
-            ...thread,
-            prompt,
-            cwd,
-            // worker: no dialog/plan/remote/artifact tools, strict MCP; orchestrator: Remote
-            // Control and a small fixed prompt load (agentService.js DISPATCH_PROFILES)
-            profile: flags.orchestrator ? 'orchestrator' : 'worker',
-            ...(flags.name ? { name: String(flags.name) } : {}),
-          });
-          if (flags.json) return json(result);
-          out(
-            `${result.alreadyRunning ? 'Already running' : 'Started'} ${result.id}${result.name ? ` (${result.name})` : ''}: background Claude Code session in ${cwd}.`
-          );
-          return 0;
-        }
-        if (flags.name) err('Note: Oh My Pi names its sessions itself; --name is ignored.');
-        const result = await api('POST', '/orchestrator/panes', {
+        const result = await api('POST', '/agents/dispatch', {
           ...from,
           ...thread,
-          harness,
-          cwd,
           prompt,
+          cwd,
+          // worker: no dialog/plan/remote/artifact tools, strict MCP; orchestrator: Remote
+          // Control and a small fixed prompt load (agentService.js DISPATCH_PROFILES)
+          profile: flags.orchestrator ? 'orchestrator' : 'worker',
+          ...(flags.name ? { name: String(flags.name) } : {}),
         });
         if (flags.json) return json(result);
-        out(`Started omp-${result.sessionId} in Orkumo pane ${result.paneId} (${cwd}).`);
+        out(
+          `${result.alreadyRunning ? 'Already running' : 'Started'} ${result.id}${result.name ? ` (${result.name})` : ''}: background Claude Code session in ${cwd}.`
+        );
         return 0;
       }
       case 'pty': {
