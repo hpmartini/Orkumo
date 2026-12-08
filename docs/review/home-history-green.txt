@@ -1,0 +1,26 @@
+empty field, ArrowUp → "Question 39"
+PASS empty field: ArrowUp takes the previous message
+long first line: 807 chars, ~10 rows
+PASS the first line wraps: ~10 rows
+caret at the end of the wrapped first line caret 807 → 709, value kept=true
+PASS caret at the end of the wrapped first line: ArrowUp keeps the text
+caret mid-line, second row                 caret 403 → 303, value kept=true
+PASS caret mid-line, second row: ArrowUp keeps the text
+caret on line 1 at column 5                caret 5 → 0, value kept=true
+PASS caret on line 1 at column 5: ArrowUp keeps the text
+caret at line 1, column 1               value now "Question 39"
+PASS caret at line 1, column 1: ArrowUp takes the previous message
+start  scrollTop=665 scrollHeight=976 clientHeight=311 caretLine=39
+PASS field holds more than it shows
+Home x5   scrollTop=665 caretLine=35 visible=true
+Home x10  scrollTop=665 caretLine=30 visible=true
+Home x15  scrollTop=600 caretLine=25 visible=true
+Home x20  scrollTop=480 caretLine=20 visible=true
+Home x25  scrollTop=360 caretLine=15 visible=true
+Home x30  scrollTop=240 caretLine=10 visible=true
+Home x35  scrollTop=120 caretLine=5 visible=true
+Home x40  scrollTop=0 caretLine=0 visible=true
+PASS repeated Home: the caret line stays in view: all visible
+PASS repeated Home reaches the start: caret 0
+PASS no page errors
+ALL PASS

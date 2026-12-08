@@ -1,0 +1,48 @@
+empty field, ArrowUp → "Question 39"
+PASS empty field: ArrowUp takes the previous message
+long first line: 807 chars, ~10 rows
+PASS the first line wraps: ~10 rows
+caret at the end of the wrapped first line caret 807 → 0, value kept=false
+FAIL caret at the end of the wrapped first line: ArrowUp keeps the text
+caret mid-line, second row                 caret 403 → 0, value kept=false
+FAIL caret mid-line, second row: ArrowUp keeps the text
+caret on line 1 at column 5                caret 5 → 0, value kept=false
+FAIL caret on line 1 at column 5: ArrowUp keeps the text
+caret at line 1, column 1               value now "Question 39"
+PASS caret at line 1, column 1: ArrowUp takes the previous message
+start  scrollTop=665 scrollHeight=976 clientHeight=311 caretLine=39
+PASS field holds more than it shows
+Home x5   scrollTop=665 caretLine=35 visible=true
+Home x10  scrollTop=665 caretLine=30 visible=true
+Home x13  scrollTop=665 caretLine=27 visible=false
+Home x14  scrollTop=665 caretLine=26 visible=false
+Home x15  scrollTop=665 caretLine=25 visible=false
+Home x16  scrollTop=665 caretLine=24 visible=false
+Home x17  scrollTop=665 caretLine=23 visible=false
+Home x18  scrollTop=665 caretLine=22 visible=false
+Home x19  scrollTop=665 caretLine=21 visible=false
+Home x20  scrollTop=665 caretLine=20 visible=false
+Home x21  scrollTop=665 caretLine=19 visible=false
+Home x22  scrollTop=665 caretLine=18 visible=false
+Home x23  scrollTop=665 caretLine=17 visible=false
+Home x24  scrollTop=665 caretLine=16 visible=false
+Home x25  scrollTop=665 caretLine=15 visible=false
+Home x26  scrollTop=665 caretLine=14 visible=false
+Home x27  scrollTop=665 caretLine=13 visible=false
+Home x28  scrollTop=665 caretLine=12 visible=false
+Home x29  scrollTop=665 caretLine=11 visible=false
+Home x30  scrollTop=665 caretLine=10 visible=false
+Home x31  scrollTop=665 caretLine=9 visible=false
+Home x32  scrollTop=665 caretLine=8 visible=false
+Home x33  scrollTop=665 caretLine=7 visible=false
+Home x34  scrollTop=665 caretLine=6 visible=false
+Home x35  scrollTop=665 caretLine=5 visible=false
+Home x36  scrollTop=665 caretLine=4 visible=false
+Home x37  scrollTop=665 caretLine=3 visible=false
+Home x38  scrollTop=665 caretLine=2 visible=false
+Home x39  scrollTop=665 caretLine=1 visible=false
+Home x40  scrollTop=665 caretLine=0 visible=false
+FAIL repeated Home: the caret line stays in view: x13:line 27, x14:line 26, x15:line 25, x16:line 24, x17:line 23
+PASS repeated Home reaches the start: caret 0
+PASS no page errors
+4 FAILED

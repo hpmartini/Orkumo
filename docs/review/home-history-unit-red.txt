@@ -1,0 +1,7 @@
+2933aa5 Merge pull request #33 from hpmartini/fix/no-auto-switch
+     × up only from line 1, column 1; down only from the last line 4ms
+     × Home again and again from the end keeps the caret line in view 8ms
+     × End again and again from the top keeps the caret line in view 8ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed (2)
+      Tests  3 failed | 21 passed (24)
