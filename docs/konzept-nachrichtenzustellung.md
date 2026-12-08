@@ -66,9 +66,12 @@ Kein Feld wird geschätzt: was die Agent-Zeile nicht liefert, steht als „unkno
 ## 4. Auslöse-Regel
 
 1. Der **Absender** legt die Stufe fest: `orkumo send` = auslösend (wie heute), `orkumo send --info` = nicht auslösend.
-2. Orkumo wertet **keinen Text** aus (Annahme (c) des Vertrags: die Klassifikation kommt aus Metadaten, nicht aus Inhalt). Begründung: Textheuristiken (Fragezeichen, „bitte“) waren in der Messung unzuverlässig (Zeile 8 unten).
-3. Empfehlung an Worker und Orchestratoren (Skill-Text, nicht Code): Endstatus, Zwischenstand und Bestätigungen mit `--info`; Fragen, Aufträge, Entscheide, Blockaden ohne.
-4. Blockade-Meldungen von Orkumo selbst bleiben auslösend.
+2. Orkumo **stuft nie herunter**: eine Nachricht ohne `--info` weckt immer, egal was im Text steht (Textheuristiken waren in der Messung unzuverlässig, Zeile 8 unten).
+   2a. **Nur Orchestratoren behalten Infos**: ein `--info` an einen Worker (kein Eintrag in `agentView.orchestrators`, auch nicht über seine Session) wird normal zugestellt, nach seinem Turn (`escalated: not-orchestrator`). Ein Worker bekommt keine weckende Nachricht, die die Liste mitbrächte (APPOR 07.12.: THRD sah eine Info nie).
+3. **Weck-Schutz** (Teil 2, `needsAction` in `server/services/agentMessages.js`): eine `--info`-Nachricht mit einer Zeile, die mit `BLOCKIERT:`, `ABBRUCH:`, `ENTSCHEIDUNG:`, `FRAGE:`, `AUFTRAG:` (`BLOCKIERT`/`ABBRUCH` auch klein geschrieben) oder `<ID> blockiert:` beginnt oder auf `?` endet, weckt trotzdem (Antwort `escalated: 'needs-action'`). Der Text wirkt nur in diese Richtung: ein vergessener Blocker darf nicht ungesehen liegen. Am Realkorpus 07.12. (93 Meldungen) hätte der Schutz keine Statusmeldung geweckt (`scripts/review/nachrichten-overhead-measure.py`).
+4. **Bündelung**: die nächste weckende Nachricht an denselben Empfänger trägt dessen noch nicht gelistete Info-Notizen als kompakte Liste (Kennung, Absender, Status, erste Zeile) am Ende; jede Notiz erscheint einmal. Nicht in Dialog-Antworten und Slash-Befehlen.
+5. Vorgabe an Worker und Orchestratoren (Startvorlagen, `mw goal`, Skills, Rollendateien): Endstatus, Zwischenstand und Bestätigungen mit `--info`; Fragen, Aufträge, Entscheide, Blockaden ohne, mit Marker am Zeilenanfang.
+6. Blockade-Meldungen von Orkumo selbst bleiben auslösend.
 
 ## 5. Ist-Aufnahme: Kontextlast realer Meldungen
 
