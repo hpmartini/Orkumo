@@ -3,10 +3,17 @@
 import React, { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChatComposer } from '@hpmartini/agents-ui/components/AgentsView/Chat/ChatComposer';
+import { AgentsProvider, type AgentsHost } from '@hpmartini/agents-ui/host';
+import type { AgentsTransport } from '@hpmartini/agents-ui/transport';
+
+// The composer reads only the optional chat group (file completion): none here
+const transport = {} as AgentsTransport;
+const noop = () => {};
+const host: AgentsHost = { toast: { info: noop, success: noop, error: noop, dismiss: noop } };
 
 const App = () => {
   const params = new URLSearchParams(window.location.search);
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(params.get('value') ?? '');
   const [split, setSplit] = useState(false);
   const [visible, setVisible] = useState(params.get('hidden') !== '1');
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -24,7 +31,7 @@ const App = () => {
           onSubmit={() => {}}
           onStop={() => {}}
           busy={false}
-          disabled={false}
+          disabled={params.get('disabled') === '1'}
           submitKey="mod+enter"
           history={[]}
           commands={[]}
@@ -39,4 +46,8 @@ const App = () => {
   );
 };
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <AgentsProvider transport={transport} host={host}>
+    <App />
+  </AgentsProvider>
+);

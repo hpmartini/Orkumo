@@ -1,7 +1,7 @@
 // Prompt field (Bug 2) against composer-harness: hidden mount, browser split with long text,
 // drag handle remembered across reload, double-click back to auto-grow.
 // Usage: NODE_PATH=<dir with playwright> node scripts/review/composer-e2e.cjs <harnessUrl> <outDir> <label>
-/* global window, localStorage, getComputedStyle */
+/* global window, document, localStorage, getComputedStyle */
 const { chromium } = require('playwright');
 const [url, out, label = 'run'] = process.argv.slice(2);
 const LONG =
@@ -96,6 +96,30 @@ const measure = (p) =>
       Math.abs(m.height - before) <= 1 && !m.clipped,
       `${m.height}`
     );
+  }
+  {
+    // disconnected (pane socket gone): the kept draft stays, rendered and faded like the field
+    const p = await b.newPage({ viewport: { width: 900, height: 400 } });
+    const draft = '# Entwurf\n\nBleibt **erhalten**, mit `code` und *kursiv*';
+    await p.goto(`${url}?disabled=1&value=${encodeURIComponent(draft)}`);
+    await p.waitForFunction(() => window.harness);
+    const s = await p.evaluate(() => {
+      const t = document.querySelector('textarea');
+      const m = document.querySelector('[data-markdown-mirror]');
+      return {
+        disabled: t.disabled,
+        value: t.value,
+        mirror: m.textContent,
+        opacity: getComputedStyle(m).opacity,
+        placeholder: t.placeholder,
+      };
+    });
+    check(
+      'disconnected: draft kept, rendered, faded',
+      s.disabled && s.value === draft && s.mirror === draft && s.opacity === '0.5',
+      JSON.stringify(s)
+    );
+    await shot(p, `${out}/${label}-disconnected.png`);
   }
   await b.close();
   process.exit(fails ? 1 : 0);

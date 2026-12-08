@@ -1,0 +1,7 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/agentMessageRoutes.test.js > the agent terminal of a pane (m3) > R1: the sessions name the command they run
+ FAIL  test/ptyFds.test.js > PTY masters > a terminal of the server runs in its holder: the server opens no master for it
+ FAIL  test/ptyFds.test.js > PTY masters > prune leaves a master open that changed between the check and the close
+ FAIL  test/sessionOpenPath.test.tsx > opening a background job (#236) > AC-1/AC-2 the rail attaches: PTY runs `claude attach <id>`, no --resume, no stop
+ Test Files  3 failed | 183 passed (186)
+      Tests  4 failed | 2260 passed (2264)
