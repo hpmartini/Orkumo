@@ -41,7 +41,6 @@ import {
   getAllPtySessions,
 } from './services/ptyService.js';
 import { prunePtyMasters } from './services/ptyFds.js';
-import { startQuickAgent } from './services/quickAgent.js';
 import { listOmpSessions } from './services/ompSessions.js';
 import { createDeliveryQueue, TargetNotConnectedError } from './services/deliveryQueue.js';
 import {
@@ -146,7 +145,7 @@ import {
   resolveHarnessBinary,
   MODEL_NAME_RE,
 } from '../config/harnesses.js';
-import { DISPATCH_PROMPT_MAX, MAX_HARNESS_PROMPT } from '../config/limits.js';
+import { DISPATCH_PROMPT_MAX } from '../config/limits.js';
 
 // Load environment variables from .env.local
 dotenv.config({ path: '.env.local' });
@@ -2434,42 +2433,7 @@ app.post(
   }
 );
 
-// A start prompt is a CLI argument as well: no leading `-` (defense in depth next to `--`)
-const startPromptSchema = (max) =>
-  typedTextSchema(max).refine((t) => !t.startsWith('-'), 'Prompt must not start with "-"');
-
-// Quick window (#251): the default harness as an agent pane of its own, shown through its transcript
-app.post(
-  '/api/agents/quick',
-  agentLimiter,
-  sameSiteOnly,
-  validate(z.object({ prompt: startPromptSchema(MAX_HARNESS_PROMPT) })),
-  async (req, res) => {
-    if (isRunningInDocker) return res.status(501).json({ error: 'Not available in Docker' });
-    const { harness, model, permissionMode } = settingsService.getAgentViewSettings().dispatch;
-    try {
-      res.status(201).json(
-        await startQuickAgent(
-          { prompt: req.body.prompt, harness, cwd: os.homedir(), model, permissionMode },
-          {
-            openAgentPty,
-            killPanePtys,
-            resolveBinary: resolveHarnessBinary,
-            ompArgs: (bin) => ompSkillsArgs(bin, os.homedir()),
-            findOmpSession: async (paneId) => {
-              const rows = await listOmpSessions({ panes: agentService.agentPanes() });
-              return rows.find((r) => r.paneId === paneId)?.sessionId ?? null;
-            },
-          }
-        )
-      );
-    } catch (error) {
-      res.status(error.status || 500).json({ error: error.message });
-    }
-  }
-);
-
-/** Types a message into an agent pane's terminal and submits it (quick window follow-ups) */
+/** Types a message into an agent pane's terminal and submits it */
 app.post(
   PANE_MESSAGE_PATH,
   agentLimiter,

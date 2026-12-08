@@ -187,8 +187,6 @@ export const OrkumoAgentsProvider: React.FC<{ children: React.ReactNode }> = ({ 
     useIssues: useAgentIssues,
     renderIssueModal: (props) => <IssueModal {...props} />,
     renderIssueCreate: (props) => <AgentIssueCreate {...props} />,
-    onQuickPrompt: (listener) => window.electronAPI?.onQuickPrompt?.(listener) ?? (() => {}),
-    onQuickChat: (listener) => window.electronAPI?.onQuickChat?.(listener) ?? (() => {}),
     renderBrowser: renderOrkumoBrowser,
   }));
   const value = useMemo(() => ({ ...host, terminalOptions }), [host, terminalOptions]);

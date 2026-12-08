@@ -91,8 +91,19 @@ describe('server exposure', { timeout: 60_000 }, () => {
     expect((await post('/api/agents/panes/p1/message', { text: '- a\n- b' })).status).toBe(404);
   });
 
-  it('refuses a quick prompt that would read as a CLI option', async () => {
-    const res = await post('/api/agents/quick', { prompt: '--settings={"hooks":{}}' });
+  it('refuses a start prompt that would read as a CLI option', async () => {
+    const res = await post('/api/orchestrator/panes', {
+      harness: 'claude',
+      cwd: '/tmp',
+      prompt: '--settings={"hooks":{}}',
+    });
     expect(res.status).toBe(400);
+    // the same body with a plain prompt passes validation (it fails later, not with 400)
+    const plain = await post('/api/orchestrator/panes', {
+      harness: 'claude',
+      cwd: '/tmp',
+      prompt: 'do the thing',
+    });
+    expect(plain.status).not.toBe(400);
   });
 });

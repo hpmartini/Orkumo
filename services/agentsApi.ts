@@ -33,7 +33,6 @@ import type {
   ChatSummary,
   ClaudeArtifact,
   HandoffResetJob,
-  QuickAgent,
 } from '@hpmartini/agents-ui';
 
 const API_BASE = API_BASE_URL;
@@ -276,11 +275,6 @@ export async function cancelHandoffReset(paneId: string): Promise<HandoffResetJo
     paneId
   );
   return job;
-}
-
-/** Quick window (#251): starts the default harness in ~ with `prompt` as its first message */
-export function startQuickAgent(prompt: string): Promise<QuickAgent> {
-  return request('/agents/quick', { method: 'POST', body: JSON.stringify({ prompt }) });
 }
 
 export function respawnAgent(id: string): Promise<{ output: string }> {

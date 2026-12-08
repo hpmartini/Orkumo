@@ -62,7 +62,6 @@ import { PROJECT_SETTINGS_EVENT } from './components/ProjectsSettings';
 import { KeyboardShortcuts } from './types';
 
 import { BoardView } from './components/BoardView';
-import { QuickWindow } from './components/QuickWindow';
 import { ConnectedPullRequestsPage } from '@hpmartini/agents-ui/components/AgentsView/PullRequestsPage';
 import { ConnectedIssuesPage } from './components/IssuesView';
 import { ChatHistoryPage } from './components/ChatHistoryView/ChatHistoryPage';
@@ -632,8 +631,6 @@ function AppRouter() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/agents" replace />} />
-      {/* Quick window (#251): its own small Electron window, without the app shell */}
-      <Route path="/quick" element={<QuickWindow />} />
       {/* AppContent resolves the path: host modes, module modes, else /agents */}
       <Route path="*" element={<AppContent />} />
     </Routes>

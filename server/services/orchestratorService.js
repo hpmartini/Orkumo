@@ -14,7 +14,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getDataPath } from './dataPath.js';
-import { QUICK_HARNESSES, startQuickAgent } from './quickAgent.js';
+import { PANE_HARNESSES as START_HARNESSES, startPaneAgent } from './paneAgentStart.js';
 import { findOmpSessionFile, readOmpTranscriptTail } from './ompSessions.js';
 import { DEFAULT_OWNER_NAME, OWNER_NAME_PATTERN } from '../schemas/agentViewSettings.js';
 
@@ -22,7 +22,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 export const SKILL_NAME = 'orkumo-orchestrator';
 /** Harnesses an agent pane can start (it needs their session id to list them) */
-export const PANE_HARNESSES = QUICK_HARNESSES;
+export const PANE_HARNESSES = START_HARNESSES;
 /** Transcripts read for the "last answer" of one overview (newest agents first) */
 export const OVERVIEW_TEXT_LIMIT = 25;
 const LAST_TEXT_CHARS = 280;
@@ -460,18 +460,18 @@ export function projectList(apps, sessions, now = Date.now(), orchestrators = []
 /**
  * Starts an agent as a held Orkumo pane (listed in the rail, opened like any pane): a worker in a
  * project (`orkumo start --harness omp`), or a new orchestrator in the workspace, which finds the
- * CLI on PATH. Same start as a quick window agent (quickAgent.js).
+ * CLI on PATH. Start helper: paneAgentStart.js.
  * @param {{ harness: string, cwd: string, prompt: string, orchestrator?: boolean, name?: string|null, model?: string|null,
  *   permissionMode?: string|null }} opts
- * @param {object} deps - startQuickAgent's deps, plus `workspace` and `orchestratorSettings` (the
+ * @param {object} deps - startPaneAgent's deps, plus `workspace` and `orchestratorSettings` (the
  *   Claude Code role profile of an orchestrator, agentService.js ORCHESTRATOR_SETTINGS)
  */
 export function startAgentPane(opts, deps) {
-  if (!QUICK_HARNESSES.includes(opts.harness)) {
+  if (!START_HARNESSES.includes(opts.harness)) {
     throw httpError(400, 'Agent panes run Claude Code or Oh My Pi');
   }
   const dir = deps.workspace ?? orchestratorDir();
-  return startQuickAgent(
+  return startPaneAgent(
     {
       harness: opts.harness,
       cwd: opts.cwd,

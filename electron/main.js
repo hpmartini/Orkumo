@@ -7,8 +7,6 @@ import {
   dialog,
   shell,
   session,
-  globalShortcut,
-  screen,
   net as electronNet,
 } from 'electron';
 import { fileURLToPath } from 'url';
@@ -59,7 +57,7 @@ let isShuttingDown = false;
 // Map of viewId -> { view: BrowserView, devToolsWindow: BrowserWindow | null, popups: Set<BrowserWindow> }
 const browserViews = new Map();
 const BROWSER_PREVIEW_PARTITION = 'persist:browser-preview';
-// Per launch: marks the main and quick window's requests to our server (electron/rendererSecret.js)
+// Per launch: marks the main window's requests to our server (electron/rendererSecret.js)
 const RENDERER_SECRET = createRendererSecret();
 const isOwnWindow = (win, webContentsId) =>
   !!win && !win.isDestroyed() && win.webContents.id === webContentsId;
@@ -91,74 +89,6 @@ ipcMain.on('remote-link', (event) => {
   event.returnValue = REMOTE_LINK;
 });
 
-// Quick window (#251): a small prompt field over everything, toggled by a system-wide shortcut.
-// ORKUMO_QUICK_SHORTCUT (Electron accelerator, also from .env.local) overrides it, empty turns it off.
-const QUICK_SHORTCUT = process.env.ORKUMO_QUICK_SHORTCUT ?? 'Alt+Shift+Space';
-let quickWindow = null;
-// Only these two sizes: the prompt field, and the field with the streamed answer below it
-const QUICK_SMALL = { width: 680, height: 64 };
-const QUICK_LARGE = { width: 680, height: 520 };
-let quickExpanded = false;
-
-function setQuickExpanded(expanded) {
-  quickExpanded = expanded === true;
-  if (!quickWindow || quickWindow.isDestroyed()) return;
-  const { width, height } = quickExpanded ? QUICK_LARGE : QUICK_SMALL;
-  // resizable: false also blocks setSize on some platforms
-  quickWindow.setResizable(true);
-  quickWindow.setSize(width, height);
-  quickWindow.setResizable(false);
-}
-
-function toggleQuickWindow() {
-  if (quickWindow?.isVisible()) return quickWindow.hide();
-  if (!quickWindow || quickWindow.isDestroyed()) {
-    quickWindow = new BrowserWindow({
-      ...QUICK_SMALL,
-      frame: false,
-      resizable: false,
-      alwaysOnTop: true,
-      skipTaskbar: true,
-      show: false,
-      backgroundColor: '#0f172a',
-      webPreferences: {
-        nodeIntegration: false,
-        contextIsolation: true,
-        sandbox: false,
-        preload: path.join(__dirname, 'preload.js'),
-        additionalArguments: [`--devorbit-server-port=${SERVER_PORT}`],
-      },
-    });
-    // The renderer uses the HashRouter in Electron
-    if (isDev) quickWindow.loadURL(`${VITE_DEV_SERVER_URL}#/quick`);
-    else quickWindow.loadFile(path.join(__dirname, '../dist/index.html'), { hash: '/quick' });
-    // Spotlight-like: clicking elsewhere hides it, unless it shows a chat
-    quickWindow.on('blur', () => !quickExpanded && quickWindow?.hide());
-    // Every way of hiding (Escape, shortcut, blur) ends the renderer's chat unless it was handed over
-    quickWindow.on('hide', () => quickWindow?.webContents.send('quick-hidden'));
-    quickWindow.on('closed', () => (quickWindow = null));
-    // Model answers render links: same guard as the main window, and no navigating away from the app
-    quickWindow.webContents.setWindowOpenHandler(({ url }) => {
-      if (windowOpenRoute(url) === 'renderer') mainWindow?.webContents.send('open-link', url);
-      else console.warn('[Electron] Blocked attempt to open invalid URL:', url);
-      return { action: 'deny' };
-    });
-    quickWindow.webContents.on('will-navigate', (event, url) => {
-      if (url !== quickWindow?.webContents.getURL()) event.preventDefault();
-    });
-  }
-  // Opens small and empty every time; the renderer ended its chat when it was hidden
-  setQuickExpanded(false);
-  // On the display the pointer is on, in the upper third like Spotlight
-  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  quickWindow.setPosition(
-    Math.round(workArea.x + (workArea.width - 680) / 2),
-    Math.round(workArea.y + workArea.height * 0.25)
-  );
-  quickWindow.show();
-  quickWindow.focus();
-}
-
 /** Brings the main window up and sends it `channel` with `payload` once it listens */
 function sendToMainWindow(channel, payload) {
   // Main window closed (macOS keeps the app running): open it again, hand over once it has loaded
@@ -174,31 +104,6 @@ function sendToMainWindow(channel, payload) {
   mainWindow.show();
   mainWindow.focus();
   mainWindow.webContents.send(channel, payload);
-}
-
-function setupQuickWindow() {
-  // Also reachable without the shortcut (tests, a future menu entry)
-  app.on('orkumo-quick-toggle', toggleQuickWindow);
-  ipcMain.on('quick-hide', () => quickWindow?.hide());
-  ipcMain.on('quick-expand', (_event, expanded) => setQuickExpanded(expanded));
-  ipcMain.on('quick-submit', (_event, text) => {
-    quickWindow?.hide();
-    if (typeof text !== 'string' || !text.trim()) return;
-    sendToMainWindow('quick-prompt', text.slice(0, 20000));
-  });
-  // The quick window's running chat moves to the Agents view instead of a new one starting
-  ipcMain.on('quick-open-chat', (_event, chatId) => {
-    quickWindow?.hide();
-    if (typeof chatId !== 'string' || !chatId || chatId.length > 200) return;
-    sendToMainWindow('quick-chat', chatId);
-  });
-  if (!QUICK_SHORTCUT) return;
-  try {
-    if (!globalShortcut.register(QUICK_SHORTCUT, toggleQuickWindow))
-      console.warn(`[Electron] Quick window shortcut ${QUICK_SHORTCUT} is taken by another app`);
-  } catch (err) {
-    console.warn(`[Electron] Quick window shortcut ${QUICK_SHORTCUT} is invalid:`, err.message);
-  }
 }
 
 /**
@@ -275,8 +180,6 @@ function createWindow() {
 
   // Handle window close
   mainWindow.on('closed', () => {
-    // a hidden quick window must not keep the app (or the dock's activate) from seeing no window
-    quickWindow?.destroy();
     mainWindow = null;
   });
 
@@ -1117,14 +1020,13 @@ app.whenReady().then(async () => {
       markRendererRequests(session.defaultSession, {
         secret: RENDERER_SECRET,
         port: SERVER_PORT,
-        isTrustedContents: (id) => isOwnWindow(mainWindow, id) || isOwnWindow(quickWindow, id),
+        isTrustedContents: (id) => isOwnWindow(mainWindow, id),
       });
     }
 
     // Setup IPC handlers
     setupIpcHandlers();
     setupUpdateIpc();
-    setupQuickWindow();
 
     // Create main window
     createWindow();
@@ -1134,7 +1036,6 @@ app.whenReady().then(async () => {
 
     // On macOS, recreate window when dock icon is clicked
     app.on('activate', () => {
-      // not getAllWindows(): a hidden quick window (#251) would count
       if (!mainWindow) {
         createWindow();
       }
@@ -1165,7 +1066,6 @@ app.on('window-all-closed', () => {
 
 // Cleanup before quit
 app.on('before-quit', () => {
-  globalShortcut.unregisterAll();
   updater?.installOnQuit();
   stopBackendServer();
 });

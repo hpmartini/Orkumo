@@ -63,7 +63,6 @@ const launch = (name, linkToken) => {
     ORKUMO_REMOTE: link,
     SERVER_PORT: ownPort,
     ORKUMO_DISABLE_UPDATES: '1',
-    ORKUMO_QUICK_SHORTCUT: 'Alt+Shift+F9',
   };
   delete env.ELECTRON_RUN_AS_NODE;
   return _electron.launch({ executablePath: bin, env });
