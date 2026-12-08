@@ -416,8 +416,8 @@ export function createThreadStore(dir) {
      * no entry routed to them). A plain close, like the naming of a thread: the thread shows in
      * the closed list and the owner opens it again
      */
-    closeEmpty(orchestratorId, content = [], now = Date.now()) {
-      const doomed = emptyThreads(load(orchestratorId).threads, content, now);
+    closeEmpty(orchestratorId, content = [], now = Date.now(), alive) {
+      const doomed = emptyThreads(load(orchestratorId).threads, content, now, alive);
       if (!doomed.length) return [];
       change(orchestratorId, (doc) => {
         for (const t of doc.threads) if (doomed.some((d) => d.id === t.id)) t.closed = true;
@@ -1002,30 +1002,64 @@ const LEGACY_NAME_RE = /^Answer \d{1,2}:\d{2}$/;
 export const isAutoNamed = (thread) =>
   !thread.renamed && (thread.autoName === true || LEGACY_NAME_RE.test(thread.name.project));
 
+/** States of an agent whose session still runs (a done, failed or stopped one does not) */
+export const ALIVE_STATES = new Set([
+  'working',
+  'busy',
+  'loop',
+  'waiting',
+  'needs-input',
+  'blocked',
+  'idle',
+  'interactive',
+  'app',
+]);
+
+/** States that keep a start tab open: a running agent, or one whose failure waits for the user */
+export const KEEP_STATES = new Set([...ALIVE_STATES, 'failed']);
+
+/** What the agents of a thread show the list, the most pressing first */
+const AGENT_STATE_RANK = ['needs-input', 'blocked', 'failed', 'working', 'busy', 'loop', 'waiting'];
+
+/** The most pressing state of the thread's agents (`stateOf(ref)`), or null when none is known */
+export function threadAgentState(thread, stateOf) {
+  const states = (thread.agents ?? []).map(stateOf).filter(Boolean);
+  if (!states.length) return null;
+  const rank = (x) => (AGENT_STATE_RANK.includes(x) ? AGENT_STATE_RANK.indexOf(x) : 99);
+  return states.sort((a, b) => rank(a) - rank(b))[0];
+}
+
 /** How long a thread new to the chat may wait for its first message */
 export const DRAFT_GRACE_MS = 60 * 60 * 1000;
 
 /**
- * A thread with nothing in it: made by the server, no agent, no origin text, no entry routed to
- * it, opened on no answer and still open. Never one the user made (the create endpoint: it waits
- * in the tab strip until used) or opened again (`reopenedAt`): those are the owner's to close. A
- * thread new to the chat is not abandoned yet either: it gets `DRAFT_GRACE_MS`
+ * A thread with nothing in it: made by the server, no entry routed to it, opened on no answer
+ * and still open. Never one the user made (the create endpoint: it waits in the tab strip until
+ * used) or opened again (`reopenedAt`): those are the owner's to close. A thread new to the chat
+ * is not abandoned yet either: it gets `DRAFT_GRACE_MS`. No agent and no origin text; or a start
+ * tab: only the start message of a started agent (`origin.from = agent`), no task bound and none
+ * of its agents alive (`alive`: does the agent of this ref still run; absent = unknown, kept)
  */
-const isEmptyThread = (thread, content, now) =>
+const isEmptyThread = (thread, content, now, alive) =>
   isAutoNamed(thread) &&
   !thread.closed &&
   thread.createdBy !== 'user' &&
   !thread.reopenedAt &&
   now - (thread.createdAt ?? 0) >= DRAFT_GRACE_MS &&
   !thread.parentKey &&
-  !(thread.agents ?? []).length &&
-  !thread.origin?.text &&
-  !content.has(thread.id);
+  !content.has(thread.id) &&
+  ((!(thread.agents ?? []).length && !thread.origin?.text) || isStartTab(thread, alive));
+
+const isStartTab = (thread, alive) =>
+  !!alive &&
+  thread.origin?.from === 'agent' &&
+  !thread.binding &&
+  !(thread.agents ?? []).some((ref) => alive(ref));
 
 /** The threads with nothing in them: the ones to close */
-export const emptyThreads = (threads, content = [], now = Date.now()) => {
+export const emptyThreads = (threads, content = [], now = Date.now(), alive) => {
   const ids = content instanceof Set ? content : new Set(content);
-  return threads.filter((t) => isEmptyThread(t, ids, now));
+  return threads.filter((t) => isEmptyThread(t, ids, now, alive));
 };
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
