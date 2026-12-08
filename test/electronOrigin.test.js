@@ -114,7 +114,7 @@ describe('Electron renderer origin', { timeout: 60_000 }, () => {
     expect(ok.status).toBe(200);
     expect(ok.headers.get('access-control-allow-origin')).toBe('null');
 
-    const preflight = await fetch(`http://${base}/api/chat-history/import`, {
+    const preflight = await fetch(`http://${base}/api/config`, {
       method: 'OPTIONS',
       headers: {
         Origin: 'null',
@@ -200,34 +200,5 @@ describe('Electron renderer origin', { timeout: 60_000 }, () => {
     for (const origin of ['null', 'file://']) {
       expect((await uiJs(base, origin)).headers.get('access-control-allow-origin')).toBeNull();
     }
-  });
-
-  // Security review M3: every loopback port passes CORS, the chat history only this app's pages
-  it('lets only this app read the chat history, not a page on another loopback port', async () => {
-    const vitePort = await freePort();
-    const base = await startServer({ ...ELECTRON, VITE_PORT: String(vitePort) }, SECRET);
-    const ownPort = base.split(':')[1];
-    const read = (route, headers) => fetch(`http://${base}${route}`, { headers });
-    const routes = ['/api/chat-history', '/api/chat-history/sync-state'];
-    for (const route of routes) {
-      expect((await read(route, {})).status).toBe(200);
-      expect((await read(route, { Origin: `http://localhost:${ownPort}` })).status).toBe(200);
-      expect((await read(route, { Origin: `http://127.0.0.1:${vitePort}` })).status).toBe(200);
-      expect((await read(route, { Origin: 'null', ...marked })).status).toBe(200);
-      expect((await read(route, { Origin: 'http://localhost:8080' })).status).toBe(403);
-      expect((await read(route, { 'Sec-Fetch-Site': 'same-site' })).status).toBe(403);
-    }
-    expect(
-      (await read('/api/chat-history/conversation?id=x', { Origin: 'http://localhost:8080' }))
-        .status
-    ).toBe(403);
-    const importFrom = (origin) =>
-      fetch(`http://${base}/api/chat-history/import`, {
-        method: 'POST',
-        headers: { Origin: origin, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: '/nonexistent-orkumo-import' }),
-      }).then((r) => r.status);
-    expect(await importFrom('http://localhost:8080')).toBe(403);
-    expect(await importFrom(`http://localhost:${ownPort}`)).not.toBe(403);
   });
 });

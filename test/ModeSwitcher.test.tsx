@@ -41,7 +41,6 @@ describe('ModeSwitcher (#184)', () => {
       'Issues',
       'Pull Requests',
       'Code',
-      'Chats',
     ]);
   });
 
@@ -79,7 +78,6 @@ describe('ModeSwitcher (#184)', () => {
       'Issues',
       'Pull Requests',
       'Code',
-      'Chats',
     ]);
   });
 
@@ -115,37 +113,21 @@ describe('ModeSwitcher (#184)', () => {
 
   it('Alt+Arrow keys reorder the modes, the order survives a remount', async () => {
     const { unmount } = renderAt('/agents');
-    button('Chats').focus();
+    button('Code').focus();
     await userEvent.keyboard('{Alt>}{ArrowUp}{ArrowUp}{/Alt}');
-    expect(order()).toEqual([
-      'Agents',
-      'Workflows',
-      'Board',
-      'Issues',
-      'Chats',
-      'Pull Requests',
-      'Code',
-    ]);
+    expect(order()).toEqual(['Agents', 'Workflows', 'Board', 'Code', 'Issues', 'Pull Requests']);
     // Ctrl+N follows the new order
     await userEvent.keyboard('{Control>}{5}{/Control}');
-    expect(screen.getByTestId('location')).toHaveTextContent(/^\/chats$/);
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/issues$/);
     unmount();
     renderAt('/agents');
-    expect(order()).toEqual([
-      'Agents',
-      'Workflows',
-      'Board',
-      'Issues',
-      'Chats',
-      'Pull Requests',
-      'Code',
-    ]);
+    expect(order()).toEqual(['Agents', 'Workflows', 'Board', 'Code', 'Issues', 'Pull Requests']);
   });
 
   it('a mode the stored order does not name keeps its default place', () => {
-    const modes = ['/agents', '/workflows', '/board', '/chats'].map((path) => ({ path }));
-    expect(orderModes(modes, ['/chats', '/agents', '/board']).map((m) => m.path)).toEqual([
-      '/chats',
+    const modes = ['/agents', '/workflows', '/board', '/code'].map((path) => ({ path }));
+    expect(orderModes(modes, ['/code', '/agents', '/board']).map((m) => m.path)).toEqual([
+      '/code',
       '/workflows',
       '/agents',
       '/board',

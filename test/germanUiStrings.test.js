@@ -19,7 +19,6 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-server', 'fixtures']);
 
 // Intentional German with the reason: a whole file, or one literal as `file: text`
 const ALLOW = {
-  'server/services/chatHistoryService.js': 'German stop words for topic detection, data not UI',
   'server/services/projectContexts.js: Alle':
     'old stored default context name, mapped to "All" on read',
   'server/services/handoffReset.js: weiter':

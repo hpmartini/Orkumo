@@ -63,22 +63,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   showMessageBox: (options) => ipcRenderer.invoke('show-message-box', options),
   showOpenDialog: (options) => ipcRenderer.invoke('show-open-dialog', options),
 
-  // Chats mode (#280): the sync runs in main, only its status comes here
-  chatSync: {
-    run: () => ipcRenderer.invoke('chat-sync'),
-    asset: (provider, ref) => ipcRenderer.invoke('chat-asset', { provider, ref }),
-    typePrompt: (provider, id, text, submit) =>
-      ipcRenderer.invoke('chat-type-prompt', { provider, id, text, submit }),
-    onProgress: (callback) => {
-      if (typeof callback !== 'function') {
-        throw new TypeError('Callback must be a function');
-      }
-      const handler = (_event, progress) => callback(progress);
-      ipcRenderer.on('chat-sync-progress', handler);
-      return () => ipcRenderer.removeListener('chat-sync-progress', handler);
-    },
-  },
-
   // BrowserView API for embedded browser preview with real Chrome DevTools
   browserView: {
     create: (viewId, bounds) => ipcRenderer.invoke('browser-view-create', { viewId, bounds }),

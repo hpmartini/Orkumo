@@ -64,7 +64,6 @@ import { KeyboardShortcuts } from './types';
 import { BoardView } from './components/BoardView';
 import { ConnectedPullRequestsPage } from '@hpmartini/agents-ui/components/AgentsView/PullRequestsPage';
 import { ConnectedIssuesPage } from './components/IssuesView';
-import { ChatHistoryPage } from './components/ChatHistoryView/ChatHistoryPage';
 import { CodeView } from './components/CodeView';
 import { ShellBrowser } from './components/ShellBrowser';
 import {
@@ -74,7 +73,7 @@ import {
   setLinkTarget,
 } from '@hpmartini/agents-ui/utils/links';
 
-const HOST_TABS = ['dashboard', 'usage', 'agents', 'board', 'issues', 'code', 'pulls', 'chats'];
+const HOST_TABS = ['dashboard', 'usage', 'agents', 'board', 'issues', 'code', 'pulls'];
 
 function AppContent() {
   const navigate = useNavigate();
@@ -242,7 +241,7 @@ function AppContent() {
     }),
     [modeWorkspace, openAgentInMode]
   );
-  // Board "Agent starten" / chat history "Continue" and "New chat" (#280, #19): composer prefill
+  // Board "Agent starten" and "New chat" (#19): composer prefill
   // via router state, which external links cannot set
   const prefill = activeTab === 'agents' ? (location.state as AgentsPrefill | null) : null;
   const consumePrefill = useCallback(
@@ -311,13 +310,6 @@ function AppContent() {
       'Navigate',
       () => navigate('/issues'),
       'github issues list repos'
-    ),
-    command(
-      'chats',
-      'Open chat history',
-      'Navigate',
-      () => navigate('/chats'),
-      'claude chatgpt conversations export search'
     ),
     command('code', 'Open code mode', 'Navigate', () => navigate('/code'), 'ide vscode editor'),
     ...modeCommands(modes, navigate),
@@ -428,8 +420,8 @@ function AppContent() {
                   apps={apps}
                   onExit={handleSelectDashboard}
                   onOpenView={openAgentsView}
-                  // Chats mode lists its conversations in the rail column (#280), `rail` modes their items
-                  railOutlet={activeTab === 'chats' || railModeActive}
+                  // `rail` modes list their items in the rail column
+                  railOutlet={railModeActive}
                   nav={{
                     onOpenDashboard: handleSelectDashboard,
                     onOpenContextDashboard: handleSelectContextDashboard,
@@ -557,13 +549,6 @@ function AppContent() {
                       contextId={contexts.active?.id}
                     />
                   </div>
-
-                  {/* claude.ai / ChatGPT conversations, synced from the built-in browser's login or imported (#280) */}
-                  {activeTab === 'chats' && (
-                    <div className="absolute inset-0 z-10 flex flex-col min-h-0">
-                      <ChatHistoryPage />
-                    </div>
-                  )}
 
                   {/* Open pull requests (#157); the PR data comes from AgentsView via context */}
                   {activeTab === 'pulls' && (
