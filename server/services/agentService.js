@@ -204,16 +204,11 @@ export const UNSAFE_DISPATCH_FLAGS = [
 
 /**
  * Role profiles: a fixed, server-known set of flags (no client-supplied paths, so no unsafe opt-in).
- * `worker` (orkumo start): ~/.claude/profiles/worker.json hides dialog/plan/cron/remote/artifact
- * tools; strict MCP keeps only fetch and playwright (no user-scope servers such as api-anything,
- * and none that need API keys).
+ * `worker` (orkumo start): ~/.claude/profiles/worker.json (load list: plugins, hooks, hidden tools)
+ * plus worker.mcp.json under strict MCP (fetch and playwright only). Both files are the profile;
+ * Orkumo only names them, so the profile does not live in Orkumo.
  */
-const WORKER_MCP_CONFIG = JSON.stringify({
-  mcpServers: {
-    fetch: { command: 'uvx', args: ['mcp-server-fetch'] },
-    playwright: { command: 'npx', args: ['@playwright/mcp@latest'] },
-  },
-});
+const WORKER_MCP_CONFIG = path.join(CLAUDE_HOME, 'profiles', 'worker.mcp.json');
 /**
  * `orchestrator` (New agent "Orchestrator", `orkumo start --orchestrator`):
  * ~/.claude/profiles/orchestrator.json turns Remote Control on, so the session shows up in the

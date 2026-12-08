@@ -49,8 +49,7 @@ describe('worker profile', () => {
     const args = claudeCalls()[0];
     expect(args.slice(0, 3)).toEqual(['--bg', '--settings', workerSettings]);
     expect(args).toContain('--strict-mcp-config');
-    const mcp = JSON.parse(args[args.indexOf('--mcp-config') + 1]);
-    expect(Object.keys(mcp.mcpServers)).toEqual(['fetch', 'playwright']);
+    expect(args[args.indexOf('--mcp-config') + 1]).toBe(path.join(home, 'profiles', 'worker.mcp.json'));
     expect(args.slice(-2)).toEqual(['--', 'fix the login']);
   });
 
