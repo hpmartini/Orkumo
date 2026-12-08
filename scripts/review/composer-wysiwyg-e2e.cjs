@@ -1,4 +1,4 @@
-/* global getComputedStyle, document, performance, requestAnimationFrame */
+/* global getComputedStyle, document, requestAnimationFrame */
 // e2e composer live Markdown: real Orkumo (scroll-stick.sh with E2E=this file: isolated instance,
 // stub agent), real keyboard. The UI view's input renders Markdown while typing (AC-2), sends
 // exactly the typed text to the pane (AC-3, read off the pane socket), and its empty, disabled
