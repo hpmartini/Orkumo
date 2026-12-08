@@ -4,3 +4,4 @@ PASS past the cap: scrollbar: {"height":320,"overflowY":"auto"}
 PASS drag up makes it taller: 138 -> 294
 PASS height remembered after reload: 294
 PASS double-click fits to text again: 138
+PASS disconnected: draft kept, rendered, faded: {"disabled":true,"value":"# Entwurf\n\nBleibt **erhalten**, mit `code` und *kursiv*","mirror":"# Entwurf\n\nBleibt **erhalten**, mit `code` und *kursiv*","opacity":"0.5","placeholder":"Terminal not connected"}

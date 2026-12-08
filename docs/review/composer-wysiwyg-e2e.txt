@@ -25,7 +25,7 @@ PASS round trip 7: "# Titel\n\nText mit `code` und [Link](https://"
 PASS round trip 8: "> zitat\n> zweite Zeile\n\n---\n\n- [ ] offen\n- ["
 PASS round trip 9 (ends trimmed): "führende Leerzeichen\n\n\ttab\nende ohne Umbruch"
 PASS round trip 10: "kaputt **ohne Ende und `offener code\n```\nnie"
-PASS long draft: key to frame median < 100 ms (old composer 50 ms): 34779 chars, 49/49/50/50/50/50/50/51/51/115 ms
+PASS long draft: key to frame median < 100 ms (old composer 50 ms): 34779 chars, 49/50/50/50/50/50/50/50/51/71 ms
 PASS long draft: rendered once typing pauses
 PASS long draft, scrolled: layer glyphs on the field's glyphs: 0 of 1008384 px differ
 PASS long draft, scrolled: styling moves no glyph: max 0.11 px

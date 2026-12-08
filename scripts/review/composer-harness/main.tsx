@@ -13,7 +13,7 @@ const host: AgentsHost = { toast: { info: noop, success: noop, error: noop, dism
 
 const App = () => {
   const params = new URLSearchParams(window.location.search);
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(params.get('value') ?? '');
   const [split, setSplit] = useState(false);
   const [visible, setVisible] = useState(params.get('hidden') !== '1');
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -31,7 +31,7 @@ const App = () => {
           onSubmit={() => {}}
           onStop={() => {}}
           busy={false}
-          disabled={false}
+          disabled={params.get('disabled') === '1'}
           submitKey="mod+enter"
           history={[]}
           commands={[]}
