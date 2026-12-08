@@ -80,6 +80,51 @@ export function replySource(text) {
 }
 
 /**
+ * A line that asks the receiver to act: a blocker (`BLOCKIERT:`, `<ID> blockiert:`), an abort, a
+ * decision or a question (a line ending in `?`). Checked only to wake a note the sender marked
+ * `--info` by mistake, never to keep back a message sent without the flag
+ * (docs/konzept-nachrichtenzustellung.md, section 4).
+ */
+// BLOCKIERT/ABBRUCH in any case; the other markers only in capitals, so "Entscheidung: B gewählt" stays a note
+const NEEDS_ACTION =
+  /^\s*(?:(?:ENTSCHEIDUNG|FRAGE|AUFTRAG)\s*:|(?:[Bb][Ll][Oo][Cc][Kk][Ii][Ee][Rr][Tt]|[Aa][Bb][Bb][Rr][Uu][Cc][Hh])\s*:|\S+ blockiert:)|\?\s*$/m;
+
+/** @param {string} text @returns {boolean} */
+export const needsAction = (text) => NEEDS_ACTION.test(text);
+
+/** At most this many notes are listed in one digest; the rest are named by count */
+const DIGEST_MAX = 20;
+
+/**
+ * The info notes of `to` that no message it got has listed yet, as lines to append to a message
+ * that wakes it: the target reads them in the turn it runs anyway, never in a turn of their own.
+ * None in a dialog answer or a slash command, where extra text would change what is typed.
+ *
+ * @param {object} req the request (its text already tagged)
+ * @param {object|undefined} mailbox
+ * @param {{ id: string }} to the target
+ * @returns {{ text: string, ids: string[] }|null}
+ */
+function digestFor(req, mailbox, to) {
+  const { text, source } = req.body;
+  if (!mailbox || source === 'answer' || replySource(text) === 'answer') return null;
+  if (text.trimStart().startsWith('/')) return null;
+  const notes = mailbox.list({ to: to.id, undigested: true }).reverse();
+  if (!notes.length) return null;
+  const shown = notes.slice(-DIGEST_MAX);
+  const n = notes.length;
+  const lines = shown.map(
+    (m) =>
+      `- ${m.id} · ${[m.from?.id, m.from?.name].filter(Boolean).join(' ') || 'unknown'} · ${m.status || 'unknown'} · ${String(m.preview).replace(/^\[/, '(')}`
+  );
+  if (n > shown.length) lines.unshift(`- ${n - shown.length} older: orkumo inbox --unread`);
+  return {
+    ids: notes.map((m) => m.id),
+    text: `${text}\n\n[Orkumo: ${n} info note${n === 1 ? '' : 's'} since your last message, no action needed; full text: orkumo inbox read <id>]\n${lines.join('\n')}`,
+  };
+}
+
+/**
  * Keeps a message of level 'info' in the mailbox instead of typing it: the target runs no turn
  * for it and its context does not grow (docs/konzept-nachrichtenzustellung.md, "Auslöse-Regel").
  * Answers the request and returns true; false for every other message, which goes on as before.
@@ -89,8 +134,18 @@ export function replySource(text) {
  * @param {{ add: Function }|undefined} mailbox
  * @param {{ id: string, key: string }} to the target
  */
-async function keptInMailbox(req, res, mailbox, to, describeSender) {
+async function keptInMailbox(req, res, mailbox, to, describeSender, isOrchestrator) {
   if (req.body.level !== 'info' || !mailbox) return false;
+  if (isOrchestrator && !(await isOrchestrator(to.id))) {
+    // a worker gets no waking message that would carry its notes: it reads it after its turn
+    req.escalated = 'not-orchestrator';
+    return false;
+  }
+  if (needsAction(req.body.text)) {
+    // a blocker or question sent as a note would wait unseen: it wakes the target instead
+    req.escalated = 'needs-action';
+    return false;
+  }
   const from = req.body.from
     ? { id: req.body.from, ...(await describeSender?.(req.body.from)) }
     : null;
@@ -105,6 +160,10 @@ async function keptInMailbox(req, res, mailbox, to, describeSender) {
   res.json({ id: kept.id, delivered: false, queued: false, kept: 'mailbox' });
   return true;
 }
+
+/** The answer names a note that woke its target because it asks for action (needsAction) */
+const withEscalation = (req, result) =>
+  req.escalated ? { ...result, escalated: req.escalated } : result;
 
 /** Tells the host a message was accepted; what the host does with it never fails the request */
 async function accepted(onAccepted, req) {
@@ -153,6 +212,8 @@ async function submittedText(req, tagPeerMessage) {
  * @param {object} [deps.mailbox] keeps a message of level 'info' without typing it (agentMailbox.js)
  * @param {(id: string) => Promise<object>} [deps.describeSender] name, status, duration and
  *   tokens of the sending agent, stored with an info message
+ * @param {(id: string) => boolean|Promise<boolean>} [deps.isOrchestrator] only an orchestrator keeps info messages;
+ *   to anyone else they are delivered like any message
  * @returns {(req: object, res: object) => Promise<void>}
  */
 export function createPaneMessageHandler({
@@ -164,10 +225,11 @@ export function createPaneMessageHandler({
   onUnreachable,
   mailbox,
   describeSender,
+  isOrchestrator,
 }) {
   return async (req, res) => {
     const to = { id: req.params.paneId, key: `pane:${req.params.paneId}` };
-    if (await keptInMailbox(req, res, mailbox, to, describeSender)) return;
+    if (await keptInMailbox(req, res, mailbox, to, describeSender, isOrchestrator)) return;
     if (guardEnding && (await guardEnding(req, res, { paneId: req.params.paneId }))) return;
     req.body.text = await submittedText(req, tagPeerMessage);
     // 404 only when the pane has no agent terminal at all: a pane whose agent is busy keeps the
@@ -177,12 +239,19 @@ export function createPaneMessageHandler({
         onUnreachable?.({ paneId: req.params.paneId, from: req.body.from ?? null });
       return res.status(404).json({ error: 'No agent runs in this pane' });
     }
+    const digest = digestFor(req, mailbox, to);
+    if (digest) req.body.text = digest.text;
     const result = await queue.submit({ via: 'pane', paneId: req.params.paneId }, req.body.text, {
       source: req.body.source ?? 'ui',
       from: req.body.from ?? null,
     });
-    if (result.delivered || result.queued) await accepted(onAccepted, req);
-    respondDelivery(res, result);
+    if (result.delivered || result.queued) {
+      // shortcut: a held message withdrawn or dropped later takes its digest along; the notes stay
+      // readable with `orkumo inbox --unread`. Upgrade: mark in the queue's delivery callback.
+      if (digest) mailbox.markDigested(digest.ids);
+      await accepted(onAccepted, req);
+    }
+    respondDelivery(res, withEscalation(req, result));
   };
 }
 
@@ -208,6 +277,7 @@ export function createPaneMessageHandler({
  * @param {(res: object, error: Error) => void} deps.sendError answers a failed request
  * @param {object} [deps.mailbox] as for the pane route
  * @param {(id: string) => Promise<object>} [deps.describeSender] as for the pane route
+ * @param {(id: string) => boolean|Promise<boolean>} [deps.isOrchestrator] as for the pane route
  * @param {{ mark: Function, wait: Function }} [deps.confirm] the transcript receipt
  *   (deliveryConfirm.js) for a reply that `replySession` took: without it that reply is an error
  * @returns {(req: object, res: object) => Promise<void>}
@@ -223,13 +293,16 @@ export function createReplyHandler({
   mailbox,
   describeSender,
   confirm,
+  isOrchestrator,
 }) {
   return async (req, res) => {
     try {
       const to = { id: req.params.id, key: `job:${req.params.id}` };
-      if (await keptInMailbox(req, res, mailbox, to, describeSender)) return;
+      if (await keptInMailbox(req, res, mailbox, to, describeSender, isOrchestrator)) return;
       if (guardEnding && (await guardEnding(req, res, { ref: req.params.id }))) return;
       req.body.text = await submittedText(req, tagPeerMessage);
+      const digest = digestFor(req, mailbox, to);
+      if (digest) req.body.text = digest.text;
       const mode = req.body.mode || 'auto';
       const job = mode === 'resume' ? null : await liveJob(req.params.id);
       if (job) {
@@ -237,8 +310,11 @@ export function createReplyHandler({
           source: req.body.source ?? replySource(req.body.text),
           from: req.body.from ?? null,
         });
-        if (result.delivered || result.queued) await accepted(onAccepted, req);
-        respondDelivery(res, result);
+        if (result.delivered || result.queued) {
+          if (digest) mailbox.markDigested(digest.ids);
+          await accepted(onAccepted, req);
+        }
+        respondDelivery(res, withEscalation(req, result));
         return;
       }
       // No queue here: a stopped job is resumed, and only its transcript proves the text arrived.
@@ -257,8 +333,9 @@ export function createReplyHandler({
         }
         result.receipt = 'transcript';
       }
+      if (digest) mailbox.markDigested(digest.ids);
       await accepted(onAccepted, req);
-      res.json(result);
+      res.json(withEscalation(req, result));
     } catch (error) {
       sendError(res, error);
     }

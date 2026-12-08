@@ -1,0 +1,92 @@
+
+ RUN  v4.0.16 <repo>
+
+ ❯ test/messageOverhead.test.js (13 tests | 8 failed) 12ms
+     × BLOCKIERT: Zugang fehlt 4ms
+     × ABBRUCH: Hape stoppt den Lauf 1ms
+     × Stand.
+AC-2 blockiert: wartet auf Hape 0ms
+     × PR #12 grün. Merge ok? 0ms
+     × ENTSCHEIDUNG: A oder B 0ms
+     ✓ a status note stays in the mailbox: fertig: PR #12 gemergt, CI grün 1ms
+     ✓ a status note stays in the mailbox: Zwischenstand: AC-1 erledigt, AC-2 läuft 0ms
+     ✓ a status note stays in the mailbox: Übernommen, danke. 0ms
+     ✓ a status note stays in the mailbox: Link https://example.com/a?b=1 steht 0ms
+     × appends a compact digest once, with id, sender, status and one line 2ms
+     × no digest in a dialog answer or a slash command, and the notes stay for later 1ms
+     ✓ a dropped message does not use up the notes 0ms
+     × works on the reply route too 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/messageOverhead.test.js > AC-3 an --info message that needs action still wakes > BLOCKIERT: Zugang fehlt
+ FAIL  test/messageOverhead.test.js > AC-3 an --info message that needs action still wakes > ABBRUCH: Hape stoppt den Lauf
+ FAIL  test/messageOverhead.test.js > AC-3 an --info message that needs action still wakes > Stand.
+AC-2 blockiert: wartet auf Hape
+ FAIL  test/messageOverhead.test.js > AC-3 an --info message that needs action still wakes > PR #12 grün. Merge ok?
+ FAIL  test/messageOverhead.test.js > AC-3 an --info message that needs action still wakes > ENTSCHEIDUNG: A oder B
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ test/messageOverhead.test.js:47:26
+     45|     const { mailbox, queue, send } = paneSetup();
+     46|     const res = await send({ text: head + text, source: 'cli', from: '…
+     47|     expect(queue.submit).toHaveBeenCalledTimes(1);
+       |                          ^
+     48|     expect(res.body).toMatchObject({ delivered: true, escalated: 'need…
+     49|     expect(mailbox.list()).toHaveLength(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  test/messageOverhead.test.js > AC-4 the next waking message carries the unread info notes as one list > appends a compact digest once, with id, sender, status and one line
+AssertionError: expected 'Neuer Auftrag: X' to contain '2 info notes'
+
+Expected: "2 info notes"
+Received: "Neuer Auftrag: X"
+
+ ❯ test/messageOverhead.test.js:76:19
+     74|     const typed = queue.submit.mock.calls[0][1];
+     75|     expect(typed.startsWith('Neuer Auftrag: X')).toBe(true);
+     76|     expect(typed).toContain('2 info notes');
+       |                   ^
+     77|     expect(typed).toContain(`- ${a.id} · w1 worker · done · A fertig: …
+     78|     expect(typed).toContain(`- ${b.id} · w2 worker · done · B Zwischen…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  test/messageOverhead.test.js > AC-4 the next waking message carries the unread info notes as one list > no digest in a dialog answer or a slash command, and the notes stay for later
+AssertionError: expected 'weiter' to contain '1 info note'
+
+Expected: "1 info note"
+Received: "weiter"
+
+ ❯ test/messageOverhead.test.js:94:43
+     92|     expect(queue.submit.mock.calls.map((c) => c[1])).toEqual(['1', '/c…
+     93|     await send({ text: 'weiter', source: 'ui' });
+     94|     expect(queue.submit.mock.calls[2][1]).toContain('1 info note');
+       |                                           ^
+     95|   });
+     96| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  test/messageOverhead.test.js > AC-4 the next waking message carries the unread info notes as one list > works on the reply route too
+AssertionError: expected 'Auftrag' to contain '1 info note'
+
+Expected: "1 info note"
+Received: "Auftrag"
+
+ ❯ test/messageOverhead.test.js:118:43
+    116|     await call({ text: head + 'E fertig', source: 'cli', level: 'info'…
+    117|     await call({ text: 'Auftrag', source: 'cli' });
+    118|     expect(queue.submit.mock.calls[0][1]).toContain('1 info note');
+       |                                           ^
+    119|   });
+    120| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 5 passed (13)
+   Start at  16:27:46
+   Duration  794ms (transform 51ms, setup 86ms, import 81ms, tests 12ms, environment 488ms)
+

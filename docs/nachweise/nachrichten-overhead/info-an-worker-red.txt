@@ -1,0 +1,45 @@
+
+ RUN  v4.0.16 <repo>
+
+ ❯ test/messageOverhead.test.js (19 tests | 1 failed) 58ms
+     ✓ BLOCKIERT: Zugang fehlt 3ms
+     ✓ ABBRUCH: Hape stoppt den Lauf 1ms
+     ✓ Stand.
+AC-2 blockiert: wartet auf Hape 0ms
+     ✓ PR #12 grün. Merge ok? 0ms
+     ✓ ENTSCHEIDUNG: A oder B 0ms
+     ✓ AUFTRAG: PR #12 mergen 0ms
+     ✓ Abbruch: Hape stoppt 0ms
+     ✓ a status note stays in the mailbox: fertig: PR #12 gemergt, CI grün 1ms
+     ✓ a status note stays in the mailbox: Zwischenstand: AC-1 erledigt, AC-2 läuft 1ms
+     ✓ a status note stays in the mailbox: Übernommen, danke. 0ms
+     ✓ a status note stays in the mailbox: Entscheidung: B gewählt (Annahme: kein Hape-Wort nötig) 0ms
+     ✓ a status note stays in the mailbox: Link https://example.com/a?b=1 steht 0ms
+     ✓ appends a compact digest once, with id, sender, status and one line 1ms
+     ✓ no digest in a dialog answer or a slash command, and the notes stay for later 0ms
+     ✓ a dropped message does not use up the notes 0ms
+     ✓ works on the reply route too 0ms
+     ✓ AGENTS.md and the orkumo skill name --info for status and markers for action 46ms
+     × a worker gets it with its next turn 3ms
+     ✓ an orchestrator keeps it in the mailbox 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/messageOverhead.test.js > an --info note to a worker is delivered, not kept (APPOR 07.12.: THRD never saw it) > a worker gets it with its next turn
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+ ❯ test/messageOverhead.test.js:177:26
+    175|     const { mailbox, queue, send } = setup(['other']);
+    176|     const res = await send({ text: 'Zwischenstand: CI läuft', source: …
+    177|     expect(queue.submit).toHaveBeenCalledTimes(1);
+       |                          ^
+    178|     expect(res.body).toMatchObject({ queued: true, escalated: 'not-orc…
+    179|     expect(mailbox.list()).toHaveLength(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+   Start at  23:46:10
+   Duration  550ms (transform 69ms, setup 45ms, import 56ms, tests 58ms, environment 301ms)
+

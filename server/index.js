@@ -2402,6 +2402,7 @@ app.post(
     mailbox: agentMailbox,
     describeSender,
     confirm: replyConfirm,
+    isOrchestrator: isOrchestratorRef,
   })
 );
 
@@ -2493,6 +2494,7 @@ app.post(
     onAccepted: recordThreadRequest,
     mailbox: agentMailbox,
     describeSender,
+    isOrchestrator: isOrchestratorRef,
   })
 );
 
@@ -3187,6 +3189,14 @@ app.post(
     }
   }
 );
+
+/** Whether a route id (pane id, job id) is an orchestrator; an omp orchestrator is listed by its session id */
+async function isOrchestratorRef(ref) {
+  const { orchestrators = [] } = settingsService.getAgentViewSettings();
+  if (orchestrators.includes(ref)) return true;
+  const session = orchestrator.findSessionByRef(await orchestratorSessions(), ref);
+  return !!session && orchestrator.isOrchestratorSession(session, orchestrators);
+}
 
 /**
  * The orchestrator a chat pane shows: its threads are keyed by the session, its status report by

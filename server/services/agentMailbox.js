@@ -76,6 +76,7 @@ export function createAgentMailbox({
     chars: m.text.length,
     preview: preview(m.text),
     readAt: m.readAt ?? null,
+    digestedAt: m.digestedAt ?? null,
   });
 
   /**
@@ -103,11 +104,15 @@ export function createAgentMailbox({
     return summary(message);
   };
 
-  /** The messages for an agent (`to.id` or `to.key`), newest first; all without `to` */
-  const list = ({ to = null, unread = false } = {}) =>
+  /**
+   * The messages for an agent (`to.id` or `to.key`), newest first; all without `to`.
+   * `undigested`: not yet listed in a message the agent got (agentMessages.js, digest)
+   */
+  const list = ({ to = null, unread = false, undigested = false } = {}) =>
     messages
       .filter((m) => !to || m.to?.id === to || m.to?.key === to)
       .filter((m) => !unread || !m.readAt)
+      .filter((m) => !undigested || (!m.digestedAt && !m.readAt))
       .slice()
       .reverse()
       .map(summary);
@@ -129,6 +134,14 @@ export function createAgentMailbox({
     return summary(m);
   };
 
+  /** The messages were listed in a message the agent got: no second digest lists them */
+  const markDigested = (ids) => {
+    const at = new Date(now()).toISOString();
+    const hit = messages.filter((m) => ids.includes(m.id) && !m.digestedAt);
+    for (const m of hit) m.digestedAt = at;
+    if (hit.length) persist();
+  };
+
   load();
-  return { add, list, get, markRead };
+  return { add, list, get, markRead, markDigested };
 }
