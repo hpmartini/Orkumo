@@ -2,7 +2,7 @@
 
 Vertrag: `~/MAGOS/briefings/2026-12-07-orkumo-thread-panel.md`
 
-Branches: Orkumo `feat/thread-panel` (Basis `origin/main` 531800b), PR hpmartini/Orkumo#389. agents-ui `feat/thread-panel` (Basis v0.4.67), PR hpmartini/agents-ui#32. Orkumo pinnt den agents-ui-Head `058a786` (Panel auf agents-ui main nach #31 Caret-Fix und #33 AC-4).
+Branches: Orkumo `feat/thread-panel` (Basis `origin/main` 531800b), PR hpmartini/Orkumo#389. agents-ui `feat/thread-panel` (Basis v0.4.67), PR hpmartini/agents-ui#32. Orkumo pinnt agents-ui `v0.4.69` (agents-ui#32 gemergt als 631dd05).
 
 Stand: 2026-12-07.
 
@@ -76,7 +76,7 @@ Prüfweg:
   - Woodpecker ist grün auf Orkumo#389 Head `cf18591` (Pipeline 482) und auf Orkumo#390 (Pipeline 481).
   - agents-ui hat keine CI (#32, #33). Ersatz ist der lokale Lauf: 1121/1121 und 1111/1111.
 - Merge: **PR offen, Wort angefragt** (agents-ui#31 → #33 → #32, Orkumo#388/#390 → #389; danach agents-ui-Tag und Repin).
-- AC-6-Lesart (Starttab bleibt offen, solange sein Orchestrator läuft): Übergabepunkt, wartet auf Hape.
+- AC-6-Lesart (Starttab bleibt offen, solange sein Orchestrator läuft): von APPOR am 2026-12-08 bestätigt (Hape kann widersprechen).
 
 ---
 
