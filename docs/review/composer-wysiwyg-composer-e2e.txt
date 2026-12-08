@@ -1,0 +1,6 @@
+PASS hidden mount: one full line visible: {"height":42,"clipped":false}
+PASS split view: text not clipped: {"height":138,"clipped":false}
+PASS past the cap: scrollbar: {"height":320,"overflowY":"auto"}
+PASS drag up makes it taller: 138 -> 294
+PASS height remembered after reload: 294
+PASS double-click fits to text again: 138
