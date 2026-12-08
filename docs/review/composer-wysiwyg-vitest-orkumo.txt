@@ -4,4 +4,4 @@
  FAIL  test/ptyFds.test.js > PTY masters > prune leaves a master open that changed between the check and the close
  FAIL  test/sessionOpenPath.test.tsx > opening a background job (#236) > AC-1/AC-2 the rail attaches: PTY runs `claude attach <id>`, no --resume, no stop
  Test Files  3 failed | 183 passed (186)
-      Tests  4 failed | 2253 passed (2257)
+      Tests  4 failed | 2260 passed (2264)

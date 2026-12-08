@@ -1,0 +1,8 @@
+# origin/main 4/5 (kurzer Pfad $CLAUDE_JOB_DIR/tmp/orkumo-main):
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/ptyFds.test.js > PTY masters > prune leaves a master open that changed between the check and the close
+      Tests  1 failed | 37 passed (38)
+# Branch 292f310 aus kurzem Pfad ($CLAUDE_JOB_DIR/tmp/ob):
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/ptyFds.test.js > PTY masters > prune leaves a master open that changed between the check and the close
+      Tests  1 failed | 37 passed (38)

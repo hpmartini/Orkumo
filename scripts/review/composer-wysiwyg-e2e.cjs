@@ -325,6 +325,15 @@ const ROUND_TRIP = [
   await p.waitForTimeout(300);
   await shot('wysiwyg-5-long-scrolled');
   await align('long draft, scrolled');
+  // hotfix #34: End scrolls to a caret set off-screen; the layer follows that scroll too
+  await box.evaluate((el) => {
+    el.scrollTop = 0;
+    el.setSelectionRange(el.value.length - 5, el.value.length - 5);
+  });
+  await box.press('End');
+  await p.waitForTimeout(300);
+  check('End scrolls to the caret', (await box.evaluate((el) => el.scrollTop)) > 0);
+  await align('long draft, after End');
 
   await clear();
   check('console clean', errors.length === 0, errors.slice(0, 5).join(' | '));
