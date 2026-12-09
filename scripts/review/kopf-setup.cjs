@@ -22,7 +22,14 @@ const paneIds = (p) =>
     ...new Set(els.filter((e) => e.offsetParent).map((e) => e.getAttribute('data-agent-pane'))),
   ]);
 
-const BUSY_TABS = ['Checkout refactor', 'Changelog draft', 'Dependency audit', 'Docs migration', 'Webhook test on CI', 'Index tuning'];
+const BUSY_TABS = [
+  'Checkout refactor',
+  'Changelog draft',
+  'Dependency audit',
+  'Docs migration',
+  'Webhook test on CI',
+  'Index tuning',
+];
 
 /** Opens the busy state in `p`: split = false leaves the orchestrator alone in its tab */
 async function openBusy(p, UI, API, { split = true } = {}) {

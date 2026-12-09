@@ -17,7 +17,10 @@ async function openOrchestrator(page, base) {
     await pane.waitFor({ timeout: 10_000 });
   });
   // thread tab row (setting on) or the thread controls in the list head / pane header (default)
-  await page.locator('[data-thread-tabs], [data-thread-controls]').first().waitFor({ timeout: 15_000 });
+  await page
+    .locator('[data-thread-tabs], [data-thread-controls]')
+    .first()
+    .waitFor({ timeout: 15_000 });
   await page.waitForTimeout(1500);
   return pane;
 }

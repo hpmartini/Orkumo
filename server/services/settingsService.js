@@ -110,6 +110,8 @@ function ensureSettingsFile() {
 
 // Keys of the removed project contexts (#97); only the migration below still names them
 const CONTEXT_KEYS = ['contexts', 'activeContextId', 'contextState'];
+// a read-only data dir fails on every read: say it once
+let dropFailed = false;
 
 /**
  * Drops the project context keys once. The file is backed up first (`settings.json.bak-<time>`,
@@ -133,7 +135,8 @@ export function dropContexts(settings, file = SETTINGS_FILE) {
   } catch (error) {
     // the keys stay in the file, nothing reads them; no backup piles up on every read
     for (const f of [tmp, backup]) fs.rmSync(f, { force: true });
-    console.error('[Settings] project contexts kept, rewrite failed:', error);
+    if (!dropFailed) console.error('[Settings] project contexts kept, rewrite failed:', error);
+    dropFailed = true;
     return;
   }
   for (const k of CONTEXT_KEYS) delete settings[k];
