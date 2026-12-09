@@ -47,8 +47,6 @@ const NO_SESSIONS: AgentSession[] = [];
 export interface IssuesPageProps {
   /** Visible; polls only then */
   active: boolean;
-  /** Project context whose repos are listed; undefined = the server's active context */
-  contextId?: string;
   /** Agent sessions for the issue modal's agent links */
   sessions: AgentSession[];
 }
@@ -152,17 +150,17 @@ const IssueRow: React.FC<{
 );
 
 /**
- * Issues mode (route /issues): the issues of the active context's repos, straight from GitHub,
+ * Issues mode (route /issues): the issues of the projects' repos, straight from GitHub,
  * so issues outside the board's project show up too. Filters, grouping, sorting and the
  * open/closed state live in the URL. A row opens the issue modal.
  */
-export const IssuesPage: React.FC<IssuesPageProps> = ({ active, contextId, sessions }) => {
+export const IssuesPage: React.FC<IssuesPageProps> = ({ active, sessions }) => {
   const viewRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [params, setParams] = useSearchParams();
   const query = useMemo(() => parseIssueQuery(params), [params]);
-  const loadKey = `${contextId ?? ''}|${query.state}`;
-  // The response with the context/state it was loaded for; another key's list is never shown
+  const loadKey = query.state;
+  // The response with the state it was loaded for; another state's list is never shown
   const [loaded, setLoaded] = useState<{ key: string; data: IssueListResponse } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -187,7 +185,7 @@ export const IssuesPage: React.FC<IssuesPageProps> = ({ active, contextId, sessi
     (refresh = false) => {
       const id = ++latest.current;
       setLoading(true);
-      fetchIssues(contextId, query.state, refresh)
+      fetchIssues(query.state, refresh)
         .then((next) => {
           if (id !== latest.current) return;
           setLoaded({ key: loadKey, data: next });
@@ -200,7 +198,7 @@ export const IssuesPage: React.FC<IssuesPageProps> = ({ active, contextId, sessi
           if (id === latest.current) setLoading(false);
         });
     },
-    [contextId, query.state, loadKey]
+    [query.state, loadKey]
   );
 
   useEffect(() => {

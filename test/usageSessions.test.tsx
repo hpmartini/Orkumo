@@ -4,7 +4,6 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { formatDuration, rankSessions, staleAge } from '../utils/usage';
 import { formatResetIn } from '@hpmartini/agents-ui/utils/usage';
-import { inProjectScope } from '../utils/projectScope';
 import { fetchUsage } from '../services/api';
 import { SessionsCard } from '../components/UsageView/SessionsCard';
 import { UsageCard } from '../components/UsageView/UsageCard';
@@ -44,10 +43,8 @@ describe('rankSessions (#184 AC-4)', () => {
     expect(ids('tokens')).toEqual(['big', 'long', 'new']);
     expect(ids('duration')).toEqual(['long', 'new', 'big']);
   });
-  it('filters to the context projects and caps the list', () => {
-    const inA = (cwd?: string) => inProjectScope(cwd, ['/p/a']);
-    expect(rankSessions(SESSIONS, 'recent', inA).map((x) => x.id)).toEqual(['new', 'big']);
-    expect(rankSessions(SESSIONS, 'recent', undefined, 1)).toHaveLength(1);
+  it('caps the list', () => {
+    expect(rankSessions(SESSIONS, 'recent', 1)).toHaveLength(1);
   });
   it('formats durations', () => {
     expect(formatDuration(30_000)).toBe('< 1 min');
@@ -72,7 +69,7 @@ const first = () => screen.getAllByRole('listitem')[0];
 
 describe('SessionsCard (#184 AC-4)', () => {
   it('switches tabs and filters by context', async () => {
-    const { rerender } = render(<SessionsCard active />);
+    render(<SessionsCard active />);
     expect(await screen.findAllByRole('listitem')).toHaveLength(3);
     await userEvent.click(screen.getByRole('tab', { name: 'Largest (tokens)' }));
     expect(screen.getByRole('tab', { name: 'Largest (tokens)' })).toHaveAttribute(
@@ -82,8 +79,6 @@ describe('SessionsCard (#184 AC-4)', () => {
     expect(within(first()).getByTitle('Session tokens')).toHaveTextContent('9');
     await userEvent.click(screen.getByRole('tab', { name: 'Longest (duration)' }));
     expect(within(first()).getByTitle('/p/b')).toBeInTheDocument();
-    rerender(<SessionsCard active projectPaths={['/p/b']} />);
-    expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 });
 

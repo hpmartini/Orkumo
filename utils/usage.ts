@@ -209,18 +209,14 @@ const SESSION_KEY: Record<SessionSort, (s: UsageSession) => number> = {
   duration: sessionDuration,
 };
 
-/** Top `limit` sessions by the chosen tab, optionally only those whose cwd is in the projects */
+/** Top `limit` sessions by the chosen tab */
 export function rankSessions(
   sessions: UsageSession[],
   sort: SessionSort,
-  inScope: (cwd: string | undefined) => boolean = () => true,
   limit = 10
 ): UsageSession[] {
   const key = SESSION_KEY[sort];
-  return sessions
-    .filter((s) => inScope(s.cwd ?? undefined))
-    .sort((a, b) => key(b) - key(a) || b.lastMs - a.lastMs)
-    .slice(0, limit);
+  return [...sessions].sort((a, b) => key(b) - key(a) || b.lastMs - a.lastMs).slice(0, limit);
 }
 
 /** "2 h 05 min", "14 min", "< 1 min" */

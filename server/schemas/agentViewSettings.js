@@ -52,6 +52,7 @@ export const agentViewSettingsSchema = z
       .optional(),
     disabled: z.boolean().optional(),
     chatSubmitKey: z.enum(['enter', 'mod+enter']).optional(),
+    threadTabs: z.boolean().optional(), // chat pane: horizontal thread tab row instead of the list
     chatShowSteps: z.boolean().optional(),
     agentOpenView: z.enum(['chat', 'terminal']).optional(),
     mainAgent: z

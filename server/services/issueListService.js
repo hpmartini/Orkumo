@@ -46,26 +46,13 @@ async function cachedSlug(dir) {
 }
 
 /**
- * GitHub repos of `context`: the origin remotes of its member apps (appIds null = every app)
- * plus the `repo:owner/name` slices of its board filter. Deduplicated case-insensitively, sorted.
+ * GitHub repos of the apps: their origin remotes, deduplicated case-insensitively, sorted.
  */
-export async function contextRepos(context, apps) {
-  const members = context.appIds ? new Set(context.appIds) : null;
-  // A merged project carries its members' ids and paths (`mergedIds`, `paths`)
-  const paths = [
-    ...new Set(
-      apps
-        .filter((a) => !members || members.has(a.id) || a.mergedIds?.some((id) => members.has(id)))
-        .flatMap((a) => a.paths || [a.path])
-        .filter(Boolean)
-    ),
-  ];
-  const fromApps = await Promise.all(paths.map(cachedSlug));
-  const fromFilter = (context.boardFilter || [])
-    .filter((key) => key.startsWith('repo:'))
-    .map((key) => key.slice('repo:'.length));
+export async function projectRepos(apps) {
+  // A merged project carries its members' paths (`paths`)
+  const paths = [...new Set(apps.flatMap((a) => a.paths || [a.path]).filter(Boolean))];
   const repos = new Map();
-  for (const slug of [...fromApps, ...fromFilter]) {
+  for (const slug of await Promise.all(paths.map(cachedSlug))) {
     if (slug && SLUG_RE.test(slug) && !repos.has(slug.toLowerCase())) {
       repos.set(slug.toLowerCase(), slug);
     }

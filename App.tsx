@@ -21,14 +21,7 @@ import { isElectron, isNativeApp } from './utils/apiConfig';
 import { Bot, Rocket } from 'lucide-react';
 import { PassThroughToaster } from './components/PassThroughToaster';
 import { UpdateBanner } from './components/UpdatesSection';
-import {
-  ToolVersions,
-  ErrorBoundary,
-  AdminPanel,
-  TitleBar,
-  ContextDialog,
-  LoadingSkeleton,
-} from './components';
+import { ToolVersions, ErrorBoundary, AdminPanel, TitleBar, LoadingSkeleton } from './components';
 import { ModuleSlot, AgentsRailSlot } from './components/ModuleSlot';
 import { ModeSwitcher } from './components/ModeSwitcher';
 import { moduleIcon } from './components/moduleIcon';
@@ -49,7 +42,6 @@ import { useApps } from './hooks';
 import { AgentOverview } from './components/AgentOverview';
 import { UsageView, UsageCard, SessionsCard } from './components/UsageView';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-import { useProjectContexts, ROUTE_KEY } from './hooks/useProjectContexts';
 import {
   CommandPaletteProvider,
   useCommandPalette,
@@ -57,7 +49,6 @@ import {
 } from './components/CommandPalette';
 import type { PaletteCommand } from './utils/commandPalette';
 import { codeUrl } from './utils/codeTarget';
-import { fetchConfig } from './services/api';
 import { PROJECT_SETTINGS_EVENT } from './components/ProjectsSettings';
 import { KeyboardShortcuts } from './types';
 
@@ -94,40 +85,10 @@ function AppContent() {
   const knownRoute = HOST_TABS.includes(segment) || modes.some((m) => m.id === segment);
   // Unknown paths are redirected below once modules are known; until then show the agents view
   const activeTab = knownRoute ? segment : 'agents';
-  // Robot = dashboard of the active context, rocket = global dashboard (#184)
-  const isContextDashboard =
-    activeTab === 'dashboard' && new URLSearchParams(location.search).get('scope') === 'context';
-
   const { apps, loading, settings, refreshApps } = useApps();
 
-  // Project contexts (#97): title bar tabs, each with its own favorites, board slices, agent tabs
-  const contexts = useProjectContexts(refreshApps);
-  const { contexts: contextList, switchTo: switchContext } = contexts;
-  const contextAppIds = contexts.active?.appIds;
-  const contextApps = useMemo(() => {
-    if (!contextAppIds) return apps;
-    // Ids naming no project are ignored, not dropped: the repo comes back when it reappears;
-    // a member merged into another project brings that project
-    const members = new Set(contextAppIds);
-    return apps.filter(
-      (app) => members.has(app.id) || !!app.mergedIds?.some((id) => members.has(id))
-    );
-  }, [apps, contextAppIds]);
-  // A context without own project list spans everything, like its other views
-  const dashboardScope = useMemo(
-    () => (isContextDashboard && contextAppIds ? contextApps.map((a) => a.path) : undefined),
-    [isContextDashboard, contextAppIds, contextApps]
-  );
-  // Configured project directories (admin panel): context dialog and tabs cluster by them
-  const [projectDirs, setProjectDirs] = useState<string[]>([]);
-  const loadProjectDirs = useCallback(() => {
-    fetchConfig()
-      .then((c) => setProjectDirs(c.directories))
-      .catch(() => setProjectDirs([]));
-  }, []);
-  useEffect(loadProjectDirs, [loadProjectDirs]);
-  // Context id being edited in the dialog; 'new' creates one
-  const [editingContext, setEditingContext] = useState<string | null>(null);
+  // Element in the title bar the agent tab strip renders into
+  const [tabsOutlet, setTabsOutlet] = useState<HTMLElement | null>(null);
 
   const [adminPanelOpen, setAdminPanelOpen] = useState(false);
   /** Project the settings open at (rail group menu "Project settings…") */
@@ -145,30 +106,6 @@ function AppContent() {
   useEffect(() => {
     navigateRef.current = navigate;
   }, [navigate]);
-
-  // Each context keeps its own route (#97): it is parked with the context's ui on a switch
-  const route = location.pathname + location.search;
-  useEffect(() => {
-    try {
-      localStorage.setItem(ROUTE_KEY, route);
-    } catch {
-      // storage unavailable: the route just isn't remembered per context
-    }
-  }, [route]);
-  const activeContextId = contexts.active?.id;
-  const prevContextId = useRef(activeContextId);
-  useEffect(() => {
-    const prev = prevContextId.current;
-    prevContextId.current = activeContextId;
-    if (!prev || !activeContextId || prev === activeContextId) return;
-    let target: string | null = null;
-    try {
-      target = localStorage.getItem(ROUTE_KEY);
-    } catch {
-      // storage unavailable: fall back to the agents view
-    }
-    navigateRef.current(target || '/agents');
-  }, [activeContextId]);
 
   // Links open in the configured browser (#140): app anchors, and Electron's window.open (Web-IDE)
   const linkTarget = settings?.linkTarget;
@@ -190,7 +127,6 @@ function AppContent() {
   useEffect(() => window.electronAPI?.onOpenSettings?.(() => setAdminPanelOpen(true)), []);
 
   const handleSelectDashboard = () => navigate('/dashboard');
-  const handleSelectContextDashboard = () => navigate('/dashboard?scope=context');
   // Back from the usage details: previous view inside the app, else the dashboard
   const handleBackFromUsage = () =>
     location.key !== 'default' ? navigate(-1) : handleSelectDashboard();
@@ -264,13 +200,8 @@ function AppContent() {
       { id: 'openSettings' as keyof KeyboardShortcuts, handler: () => setAdminPanelOpen(true) },
       { id: 'openSettingsAlt' as keyof KeyboardShortcuts, handler: () => setAdminPanelOpen(true) },
       { id: 'openAgents' as keyof KeyboardShortcuts, handler: () => navigate('/agents') },
-      // Cmd+1..9 switch to the n-th context
-      ...Array.from({ length: 9 }, (_, i) => ({
-        id: `goToTab${i + 1}` as keyof KeyboardShortcuts,
-        handler: () => contextList[i] && switchContext(contextList[i].id),
-      })),
     ],
-    [navigate, contextList, switchContext]
+    [navigate]
   );
 
   useKeyboardShortcuts({
@@ -315,14 +246,8 @@ function AppContent() {
     ...modeCommands(modes, navigate),
     command('settings', 'Open settings', 'Navigate', () => setAdminPanelOpen(true), 'admin'),
     command('modules.reload', 'Reload modules', 'Modules', reloadModulesWithToast, 'plugins pro'),
-    ...contexts.contexts.map((c) =>
-      command(`context.${c.id}`, `Switch to context: ${c.name}`, 'Context', () =>
-        contexts.switchTo(c.id)
-      )
-    ),
-    command('context.new', 'New context', 'Context', () => setEditingContext('new')),
     // Disabled projects never reach the client (GET /api/apps leaves them out)
-    ...contextApps.map(
+    ...apps.map(
       (a): PaletteCommand => ({
         id: `project.${a.id}`,
         title: a.name,
@@ -335,7 +260,7 @@ function AppContent() {
   useRegisterCommands('app', paletteCommands);
   const palette = useCommandPalette();
 
-  if (loading || !contexts.ready || !modulesReady) {
+  if (loading || !modulesReady) {
     // The bar stays reachable even when a connected instance never answers
     return (
       <div className="flex flex-col min-h-screen">
@@ -373,14 +298,7 @@ function AppContent() {
       <TitleBar
         onOpenDashboard={handleSelectDashboard}
         onOpenPalette={palette.open}
-        contexts={contexts.contexts}
-        activeId={contexts.active?.id ?? null}
-        onSelect={contexts.switchTo}
-        onReorder={contexts.reorder}
-        onEdit={setEditingContext}
-        onCreate={() => setEditingContext('new')}
-        apps={apps}
-        projectDirs={projectDirs}
+        onTabsOutlet={setTabsOutlet}
       />
 
       {/* One shell: the agents rail on every route; the other views fill its main area */}
@@ -411,11 +329,9 @@ function AppContent() {
           <div className="flex-1 min-w-0 relative">
             {/* Always mounted so attached terminals survive navigation */}
             <div className="absolute inset-0 flex flex-col min-h-0">
-              {/* Not keyed by context: that would remount the views below (Web-IDE, terminals) */}
               <AgentsProvider transport={agentsTransport} host={viewHost}>
                 <AgentsView
-                  contextId={contexts.active?.id}
-                  contextAppIds={contextAppIds}
+                  tabsOutlet={tabsOutlet}
                   active={activeTab === 'agents' || (railModeActive && modeWorkspace)}
                   apps={apps}
                   onExit={handleSelectDashboard}
@@ -424,7 +340,6 @@ function AppContent() {
                   railOutlet={railModeActive}
                   nav={{
                     onOpenDashboard: handleSelectDashboard,
-                    onOpenContextDashboard: handleSelectContextDashboard,
                     modes: railModes,
                     onOpenSettings: () => setAdminPanelOpen(true),
                     onOpenProject: handleSelectApp,
@@ -434,7 +349,7 @@ function AppContent() {
                   prefill={prefill}
                   onPrefillConsumed={consumePrefill}
                 >
-                  {/* Dashboard: global behind the rocket, the active context's behind the robot */}
+                  {/* Dashboard behind the rocket */}
                   <div
                     className={
                       activeTab === 'dashboard' ? 'absolute inset-0 overflow-auto' : 'hidden'
@@ -442,36 +357,15 @@ function AppContent() {
                   >
                     <div className="p-4 md:p-8 max-w-7xl mx-auto pb-20 space-y-8 animate-in fade-in duration-500">
                       <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-                        {isContextDashboard ? (
-                          <>
-                            <Bot size={18} className="text-blue-400" />
-                            {contexts.active?.name ?? 'Context'}
-                            <span className="text-sm font-normal text-gray-400">
-                              {dashboardScope
-                                ? `${dashboardScope.length} projects`
-                                : 'all projects'}
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <Rocket size={18} className="text-blue-400" />
-                            Dashboard
-                            <span className="text-sm font-normal text-gray-400">all contexts</span>
-                          </>
-                        )}
+                        <Rocket size={18} className="text-blue-400" />
+                        Dashboard
                       </h2>
-                      <AgentOverview
-                        active={activeTab === 'dashboard'}
-                        projectPaths={dashboardScope}
-                      />
+                      <AgentOverview active={activeTab === 'dashboard'} />
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                        <SessionsCard
-                          active={activeTab === 'dashboard'}
-                          projectPaths={dashboardScope}
-                        />
+                        <SessionsCard active={activeTab === 'dashboard'} />
                         <div className="space-y-8">
                           <UsageCard onOpen={() => navigate('/usage')} />
-                          <ToolVersions apps={isContextDashboard ? contextApps : undefined} />
+                          <ToolVersions apps={apps} />
                         </div>
                       </div>
                     </div>
@@ -496,11 +390,7 @@ function AppContent() {
                     }
                     aria-hidden={activeTab !== 'board'}
                   >
-                    <BoardView
-                      key={contexts.active?.id}
-                      active={activeTab === 'board'}
-                      contextFilter={contexts.active?.boardFilter}
-                    />
+                    <BoardView active={activeTab === 'board'} />
                   </div>
 
                   {/* Code mode - kept mounted so the Web-IDE iframe survives navigation */}
@@ -512,7 +402,7 @@ function AppContent() {
                     }
                     aria-hidden={activeTab !== 'code'}
                   >
-                    <CodeView active={activeTab === 'code'} apps={contextApps} />
+                    <CodeView active={activeTab === 'code'} apps={apps} />
                   </div>
 
                   {/* Module modes - kept mounted, told whether they are visible */}
@@ -534,7 +424,7 @@ function AppContent() {
                     </div>
                   ))}
 
-                  {/* Issues of the context's repos, also off the board - kept mounted, polls only while active */}
+                  {/* Issues of the projects' repos, also off the board - kept mounted, polls only while active */}
                   <div
                     className={
                       activeTab === 'issues'
@@ -543,11 +433,7 @@ function AppContent() {
                     }
                     aria-hidden={activeTab !== 'issues'}
                   >
-                    <ConnectedIssuesPage
-                      key={contexts.active?.id}
-                      active={activeTab === 'issues'}
-                      contextId={contexts.active?.id}
-                    />
+                    <ConnectedIssuesPage active={activeTab === 'issues'} />
                   </div>
 
                   {/* Open pull requests (#157); the PR data comes from AgentsView via context */}
@@ -564,31 +450,9 @@ function AppContent() {
               </AgentsProvider>
             </div>
           </div>
-          {/* Keyed: its URL is parked per context */}
-          <ShellBrowser key={activeContextId} />
+          <ShellBrowser />
         </div>
       </main>
-
-      {editingContext && (
-        <ContextDialog
-          key={editingContext}
-          context={contexts.contexts.find((c) => c.id === editingContext) ?? null}
-          apps={apps}
-          projectDirs={projectDirs}
-          canDelete={contexts.contexts.length > 1}
-          onSave={(input) =>
-            editingContext === 'new'
-              ? contexts.create(input)
-              : contexts.update(editingContext, input)
-          }
-          onDelete={() => contexts.remove(editingContext)}
-          onClose={() => setEditingContext(null)}
-          onOpenSettings={() => {
-            setEditingContext(null);
-            setAdminPanelOpen(true);
-          }}
-        />
-      )}
 
       {/* Admin Panel Modal */}
       <AdminPanel
@@ -598,10 +462,7 @@ function AppContent() {
           setAdminPanelOpen(false);
           setAdminProjectId(null);
         }}
-        onConfigChange={() => {
-          refreshApps();
-          loadProjectDirs();
-        }}
+        onConfigChange={refreshApps}
       />
 
       {/* Desktop app: update progress and "Restart to update" (electron/updater.js) */}

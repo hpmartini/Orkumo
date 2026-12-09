@@ -6,7 +6,7 @@ vi.mock('child_process', () => {
   return { execFile, default: { execFile } };
 });
 
-const { contextRepos, listIssues, mapIssue, isOnBoard, clearIssueCache } =
+const { projectRepos, listIssues, mapIssue, isOnBoard, clearIssueCache } =
   await import('../server/services/issueListService.js');
 
 const source = { owner: 'hpmartini', number: 4 };
@@ -131,7 +131,7 @@ describe('issueListService - listIssues', () => {
   });
 });
 
-describe('issueListService - contextRepos', () => {
+describe('issueListService - projectRepos', () => {
   const apps = [
     { id: 'a', path: '/w/a' },
     { id: 'b', path: '/w/b' },
@@ -152,16 +152,7 @@ describe('issueListService - contextRepos', () => {
     });
   });
 
-  it('appIds null covers every app; duplicate slugs and apps without remote drop out', async () => {
-    expect(await contextRepos({ appIds: null, boardFilter: [] }, apps)).toEqual(['o/a', 'o/b']);
-  });
-
-  it('uses only the member apps plus the repo slices of the board filter', async () => {
-    expect(
-      await contextRepos(
-        { appIds: ['b'], boardFilter: ['repo:x/off-board', 'label:bug', 'repo:o/B', 'repo:bad'] },
-        apps
-      )
-    ).toEqual(['o/b', 'x/off-board']);
+  it('covers every app; duplicate slugs and apps without remote drop out', async () => {
+    expect(await projectRepos(apps)).toEqual(['o/a', 'o/b']);
   });
 });

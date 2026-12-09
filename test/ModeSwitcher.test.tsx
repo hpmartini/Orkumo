@@ -141,24 +141,18 @@ describe('ModeSwitcher (#184)', () => {
 });
 
 describe('TitleBar (#184)', () => {
-  it('has no mode toggles any more, only the rocket for the global dashboard', () => {
+  it('has no mode toggles, only the rocket for the dashboard and the agent tab outlet', () => {
+    const outlet = vi.fn();
     render(
       <MemoryRouter>
-        <TitleBar
-          onOpenDashboard={() => {}}
-          onOpenPalette={() => {}}
-          contexts={[]}
-          activeId={null}
-          onSelect={() => {}}
-          onReorder={() => {}}
-          onEdit={() => {}}
-          onCreate={() => {}}
-          apps={[]}
-          projectDirs={[]}
-        />
+        <TitleBar onOpenDashboard={() => {}} onOpenPalette={() => {}} onTabsOutlet={outlet} />
       </MemoryRouter>
     );
-    expect(screen.getByRole('button', { name: 'Open global dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open dashboard' })).toBeInTheDocument();
     for (const label of LABELS) expect(screen.queryByRole('button', { name: label })).toBeNull();
+    // AgentsView portals its agent tab strip into this element (where the context tabs were)
+    const el = outlet.mock.calls.at(-1)?.[0] as HTMLElement;
+    expect(el).toHaveAttribute('data-title-tabs');
+    expect(el).toHaveClass('agents-ui');
   });
 });

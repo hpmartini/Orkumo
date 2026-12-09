@@ -958,33 +958,12 @@ app.post(
       const project = projectCatalog(projects, settingsService.getSettings()).find((p) =>
         p.paths.includes(target)
       );
-      // A context with an explicit member list would not show the clone; it joins the active one
-      const { contexts, activeContextId } = settingsService.getContexts();
-      const active = contexts.find((c) => c.id === activeContextId);
-      if (project && active?.appIds && !active.appIds.includes(project.id))
-        settingsService.updateContext(active.id, { appIds: [...active.appIds, project.id] });
       res.json({ path: target, projectId: project?.id ?? null });
     } catch (error) {
       sendProjectError(res, error);
     }
   }
 );
-
-/**
- * Context members that name no project (a worktree or non-git folder the old scan listed, a repo on
- * an unmounted volume) are only logged, once at startup: every reader ignores unknown ids, and the
- * stored member comes back into its context when the repo reappears
- */
-async function logUnknownContextApps() {
-  const projects = await scanAllDirectories();
-  const settings = settingsService.getSettings();
-  const known = new Set(projectCatalog(projects, settings).map((p) => p.id));
-  for (const c of settingsService.getContexts().contexts) {
-    const unknown = (c.appIds || []).filter((id) => !known.has(id));
-    if (unknown.length)
-      console.log(`[Projects] Context "${c.name}": no project for ${unknown.join(', ')} (ignored)`);
-  }
-}
 
 /**
  * POST /api/scan
@@ -4161,9 +4140,8 @@ app.get('/api/board/repo-path', agentLimiter, async (req, res) => {
   }
 });
 
-// Issues mode: issues of the context's repos, also those that are not on the board
+// Issues mode: issues of the projects' repos, also those that are not on the board
 const issueListQuerySchema = z.object({
-  context: z.string().min(1).max(100).optional(),
   state: z.enum(['open', 'closed']).default('open'),
   refresh: z.literal('1').optional(),
 });
@@ -4172,11 +4150,8 @@ app.get('/api/issues', agentLimiter, async (req, res) => {
   const query = issueListQuerySchema.safeParse(req.query);
   if (!query.success) return res.status(400).json({ error: 'Invalid issue list query' });
   try {
-    const { contexts, activeContextId } = settingsService.getContexts();
-    const context = contexts.find((c) => c.id === (query.data.context ?? activeContextId));
-    if (!context) return res.status(404).json({ error: 'Unknown context' });
     // Active projects only: a disabled project's repo leaves the Issues list too
-    const repos = await issueListService.contextRepos(context, await activeProjects());
+    const repos = await issueListService.projectRepos(await activeProjects());
     const { source } = settingsService.getBoardSettings();
     res.json(
       await issueListService.listIssues(repos, {
@@ -4463,95 +4438,6 @@ app.put('/api/board/settings', validate(boardSettingsSchema), (req, res) => {
     sendAgentError(res, error);
   }
 });
-
-// ============================================
-// Project contexts (#97): title bar tabs with their own favorites, board slices, agent tabs
-// ============================================
-
-const contextIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
-const contextFieldsSchema = z.object({
-  name: z.string().trim().min(1).max(60),
-  // null = every project (the default "Alle" context)
-  appIds: z.array(idSchema).max(1000).nullable(),
-  boardFilter: boardSliceKeys,
-});
-// Client localStorage entries of the context being left (UI_KEYS in hooks/useProjectContexts.ts)
-const contextUiValue = z.string().max(300_000).nullable().optional();
-const contextUiSchema = z
-  .object({
-    'devOrbitAgentWorkspace.v2': contextUiValue,
-    devOrbitAgentWorkspace: contextUiValue,
-    'devOrbitAgentRail.v1': contextUiValue,
-    devOrbitContextRoute: contextUiValue,
-    devOrbitShellBrowser: contextUiValue,
-  })
-  .strict();
-
-app.get('/api/contexts', (req, res) => {
-  try {
-    res.json(settingsService.getContexts());
-  } catch (error) {
-    sendAgentError(res, error);
-  }
-});
-
-app.post(
-  '/api/contexts',
-  validate(contextFieldsSchema.partial({ appIds: true, boardFilter: true }).strict()),
-  (req, res) => {
-    try {
-      res.status(201).json(settingsService.createContext(req.body));
-    } catch (error) {
-      sendAgentError(res, error);
-    }
-  }
-);
-
-app.put(
-  '/api/contexts/order',
-  validate(z.object({ ids: z.array(contextIdSchema).max(100) }).strict()),
-  (req, res) => {
-    try {
-      res.json(settingsService.reorderContexts(req.body.ids));
-    } catch (error) {
-      sendAgentError(res, error);
-    }
-  }
-);
-
-app.patch(
-  '/api/contexts/:id',
-  validateParams(contextIdSchema),
-  validate(contextFieldsSchema.partial().strict()),
-  (req, res) => {
-    try {
-      res.json(settingsService.updateContext(req.params.id, req.body));
-    } catch (error) {
-      sendAgentError(res, error);
-    }
-  }
-);
-
-app.delete('/api/contexts/:id', validateParams(contextIdSchema), (req, res) => {
-  try {
-    res.json(settingsService.deleteContext(req.params.id));
-  } catch (error) {
-    sendAgentError(res, error);
-  }
-});
-
-app.post(
-  '/api/contexts/:id/activate',
-  validateParams(contextIdSchema),
-  validate(z.object({ ui: contextUiSchema.nullable(), from: contextIdSchema.optional() }).strict()),
-  (req, res) => {
-    try {
-      res.json(settingsService.activateContext(req.params.id, req.body.ui, req.body.from));
-    } catch (error) {
-      sendAgentError(res, error);
-    }
-  }
-);
 
 /**
  * Agent view preferences (grouping, layout, dispatch defaults, scope)
@@ -5106,10 +4992,6 @@ async function startServer() {
   } catch (error) {
     console.error('[Config] Directory spelling migration failed:', error);
   }
-  // Not awaited: the server listens while the project scan runs
-  logUnknownContextApps().catch((error) =>
-    console.error('[Projects] Checking context members failed:', error)
-  );
   // Try to connect to database (non-blocking)
   const dbConnected = await initializeDatabase();
   const modules = await moduleHost.load(getModulesDir());

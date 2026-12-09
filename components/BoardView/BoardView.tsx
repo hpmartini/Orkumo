@@ -14,7 +14,6 @@ import {
   itemKey,
   linksByAgent,
   linksByIssue,
-  matchesContextFilter,
   matchesQuery,
   sliceFromRepoParam,
   type SliceEntry,
@@ -31,8 +30,6 @@ import { Choice, choiceMode } from '@hpmartini/agents-ui/components/Choice';
 interface BoardViewProps {
   /** Whether the view is visible (drives polling, URL state and keyboard handling) */
   active: boolean;
-  /** Board filter of the active project context (slice keys) */
-  contextFilter?: string[];
 }
 
 interface ViewPrefs {
@@ -101,7 +98,7 @@ const toggleIn = (list: string[], key: string) =>
  * Kanban board over a GitHub Project (status columns, parent swimlanes),
  * linked to the Claude agents working on its issues.
  */
-export const BoardView: React.FC<BoardViewProps> = ({ active, contextFilter }) => {
+export const BoardView: React.FC<BoardViewProps> = ({ active }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
@@ -146,10 +143,7 @@ export const BoardView: React.FC<BoardViewProps> = ({ active, contextFilter }) =
     [setSearchParams]
   );
 
-  const items = useMemo(
-    () => (data?.items ?? []).filter((i) => matchesContextFilter(i, contextFilter ?? [])),
-    [data, contextFilter]
-  );
+  const items = useMemo(() => data?.items ?? [], [data]);
   const options = useMemo(() => data?.statusField.options ?? [], [data]);
   const repos = useMemo(
     () => [...new Set(items.flatMap((i) => (i.repo ? [i.repo] : [])))].sort(),

@@ -26,7 +26,7 @@ pids+=($!)
 curl -sf --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null "http://localhost:$VITE_PORT/"
 echo
 echo "Review #184:  http://localhost:$VITE_PORT/agents"
-echo "  Mode bar next to the robot; robot = context dashboard, rocket = global dashboard"
+echo "  Mode bar next to the rocket (dashboard)"
 echo "  API: http://localhost:$SERVER_PORT/api/usage?days=7  ·  /api/usage/sessions?days=7  ·  /api/system/versions"
 if [ ! -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/devorbit-rate-limits.json" ]; then
   echo

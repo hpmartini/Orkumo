@@ -1,18 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import { Bot, Rocket, Search } from 'lucide-react';
-import { ContextTabs } from './ContextTabs';
 import { isElectron } from '../utils/apiConfig';
 import { MAIN_AGENT_EVENT } from '@hpmartini/agents-ui';
 import { PALETTE_SHORTCUT } from './CommandPalette/CommandPaletteProvider';
 
-type TitleBarProps = React.ComponentProps<typeof ContextTabs> & {
-  /** The rocket opens the global dashboard (all contexts) */
+type TitleBarProps = {
+  /** The rocket opens the dashboard */
   onOpenDashboard: () => void;
   /** Search button at the right edge */
   onOpenPalette: () => void;
+  /** Receives the element the agent tab strip renders into (AgentsView `tabsOutlet`) */
+  onTabsOutlet: (el: HTMLElement | null) => void;
 };
 
-export const TitleBar: React.FC<TitleBarProps> = ({ onOpenDashboard, onOpenPalette, ...tabs }) => {
+export const TitleBar: React.FC<TitleBarProps> = ({
+  onOpenDashboard,
+  onOpenPalette,
+  onTabsOutlet,
+}) => {
   // Track fullscreen state to hide traffic light spacer when in fullscreen
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -68,19 +73,20 @@ export const TitleBar: React.FC<TitleBarProps> = ({ onOpenDashboard, onOpenPalet
         onClick={onOpenDashboard}
         className={`flex items-center gap-2 shrink-0 h-full text-blue-500 hover:text-blue-300 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cursor ${showTrafficLightSpacer ? 'px-3' : 'pl-3 pr-2'}`}
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-        title="Dashboard (all contexts)"
-        aria-label="Open global dashboard"
+        title="Dashboard"
+        aria-label="Open dashboard"
       >
         <Rocket size={18} />
       </button>
 
-      {/* Context tabs - not draggable so tabs are clickable; the free space after them drags */}
+      {/* Agent tabs (AgentsView portals its tab strip here) - not draggable so tabs are
+          clickable; the free space after them drags. `agents-ui` scopes the package styles */}
       <div
-        className="flex items-center h-full min-w-0 overflow-hidden"
+        ref={onTabsOutlet}
+        data-title-tabs
+        className="agents-ui flex items-center h-full min-w-0 overflow-hidden"
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-      >
-        <ContextTabs {...tabs} />
-      </div>
+      />
       <div className="flex-1 h-full" />
 
       {/* Main agent (#252): the dialog lives in AgentsView, which is mounted in every view */}

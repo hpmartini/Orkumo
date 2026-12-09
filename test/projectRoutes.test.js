@@ -43,7 +43,6 @@ describe('project routes', { timeout: 60_000 }, () => {
   const outside = path.join(root, 'outside');
   // Missing at startup (unmounted volume, moved folder), created later
   const later = path.join(scan, 'later');
-  const contextIds = () => [id(alpha), id(path.join(scan, 'demo')), id(later)];
 
   const call = async (method, url, body) => {
     const res = await fetch(base + url, {
@@ -75,20 +74,18 @@ describe('project routes', { timeout: 60_000 }, () => {
       path.join(dataDir, 'config.json'),
       JSON.stringify({ directories: [scan], scanDepth: 2, excludePatterns: ['node_modules'] })
     );
-    // A context naming a folder the old scan listed and a repo that is not there yet
+    // Settings from before the removal of project contexts (#97): active one plus a parked one
     fs.writeFileSync(
       path.join(dataDir, 'settings.json'),
       JSON.stringify({
+        favorites: [id(alpha)],
+        agentView: { grouping: 'state', threadTabs: true },
         contexts: [
           { id: 'all', name: 'All', appIds: null, boardFilter: [] },
-          {
-            id: 'c1',
-            name: 'Mixed',
-            appIds: contextIds(),
-            boardFilter: [],
-          },
+          { id: 'c1', name: 'Mixed', appIds: [id(alpha), id(later)], boardFilter: [] },
         ],
-        activeContextId: 'all',
+        activeContextId: 'c1',
+        contextState: { all: { favorites: [id(beta)], ui: { 'devOrbitAgentRail.v1': '{}' } } },
       })
     );
     const port = await freePort();
@@ -141,16 +138,32 @@ describe('project routes', { timeout: 60_000 }, () => {
     git(alpha, 'worktree', 'prune');
   });
 
-  it('keeps context members that name no project; a repo that reappears is back', async () => {
-    const stored = () =>
-      JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')).contexts.find(
-        (c) => c.id === 'c1'
-      ).appIds;
-    expect(stored()).toEqual(contextIds());
+  it('drops the old project contexts once, with a backup; the other settings stay', async () => {
+    const file = path.join(dataDir, 'settings.json');
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(stored).not.toHaveProperty('contexts');
+    expect(stored).not.toHaveProperty('activeContextId');
+    expect(stored).not.toHaveProperty('contextState');
+    expect(stored.favorites).toEqual([id(alpha)]);
+    expect(stored.agentView).toMatchObject({ grouping: 'state', threadTabs: true });
+    const backups = fs.readdirSync(dataDir).filter((f) => f.startsWith('settings.json.bak-'));
+    expect(backups).toHaveLength(1);
+    expect(JSON.parse(fs.readFileSync(path.join(dataDir, backups[0]), 'utf8'))).toMatchObject({
+      activeContextId: 'c1',
+      contextState: { all: { favorites: [id(beta)] } },
+    });
+    expect((await call('GET', '/api/settings/agent-view')).body.threadTabs).toBe(true);
+    expect((await call('GET', '/api/contexts')).status).toBe(404);
+    await apps(); // more reads, no second backup
+    expect(fs.readdirSync(dataDir).filter((f) => f.startsWith('settings.json.bak-'))).toHaveLength(
+      1
+    );
+  });
+
+  it('lists a repo that was missing at startup once it appears', async () => {
     expect((await apps()).some((a) => a.id === id(later))).toBe(false);
     repo(later);
     expect((await apps()).some((a) => a.id === id(later))).toBe(true);
-    expect(stored()).toEqual(contextIds());
     fs.rmSync(later, { recursive: true, force: true });
   });
 
