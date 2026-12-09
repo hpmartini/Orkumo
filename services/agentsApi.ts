@@ -664,7 +664,7 @@ export function fetchHarnessModels(harness: 'claude' | 'omp'): Promise<HarnessMo
 export interface MailSummary {
   id: string;
   to: { id: string; name?: string | null; key?: string | null } | null;
-  from: { id: string | null; name?: string | null } | null;
+  from: { id: string | null; name?: string | null; cwd?: string | null } | null;
   status: string | null;
   createdAt: string | null;
   durationMs: number | null;
@@ -672,11 +672,23 @@ export interface MailSummary {
   chars: number;
   preview: string;
   readAt: string | null;
+  archivedAt?: string | null;
 }
 
-/** The info messages of all agents, newest first (`GET /api/agents/mailbox`) */
-export function fetchMailbox(): Promise<{ messages: MailSummary[] }> {
-  return request('/agents/mailbox');
+/** The info messages of all agents, newest first (`GET /api/agents/mailbox`); `q` searches the whole text */
+export function fetchMailbox(q?: string): Promise<{ messages: MailSummary[] }> {
+  return request(`/agents/mailbox${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+}
+
+/** Marks info messages read/unread or archives/restores them (`POST /api/agents/mailbox/state`) */
+export function updateMail(
+  ids: string[],
+  change: { read?: boolean; archived?: boolean }
+): Promise<{ messages: MailSummary[] }> {
+  return request('/agents/mailbox/state', {
+    method: 'POST',
+    body: JSON.stringify({ ids, ...change }),
+  });
 }
 
 /** One message with its whole text; reading it marks it read */

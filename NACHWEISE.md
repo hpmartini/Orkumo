@@ -1,3 +1,20 @@
+# NACHWEISE – Orkumo Inbox-Komfort
+
+Vertrag: `~/MAGOS/briefings/2026-12-09-orkumo-inbox-komfort.md` · Bericht: `~/MAGOS/system/runs/handoff/orkumo-inbox-komfort.md` · Branch `feat/inbox-komfort`
+
+| ID    | Befehl / Artefakt | Ergebnis |
+| ----- | ----------------- | -------- |
+| AC-1  | –                 | offen    |
+| AC-2  | –                 | offen    |
+| AC-3  | –                 | offen    |
+| AC-4  | –                 | offen    |
+| AC-5  | –                 | offen    |
+| AC-6  | –                 | offen    |
+| AC-7  | –                 | offen    |
+| AC-8  | –                 | offen    |
+| AC-9  | –                 | offen    |
+| AC-10 | –                 | offen    |
+
 # Nachweise: Eingabefeld mit Markdown-Inline-Rendering (Worker WYSI)
 
 Vertrag: `~/MAGOS/briefings/2026-12-08-orkumo-composer-wysiwyg.md` · Branch `feat/composer-wysiwyg` (Basis `origin/main` 44c8bd8) · agents-ui PR https://github.com/hpmartini/agents-ui/pull/35 · Bericht/Handoff `~/MAGOS/system/runs/handoff/orkumo-composer-wysiwyg.md`

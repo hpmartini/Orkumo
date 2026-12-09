@@ -1599,13 +1599,15 @@ const agentMailbox = createAgentMailbox({
 async function describeSender(ref) {
   const rows = await agentService.currentSessions().catch(() => []);
   const row = rows.find((r) => r.id === ref || r.sessionId === ref) ?? null;
-  if (!row) return { name: null, status: null, durationMs: null, tokens: null };
+  if (!row) return { name: null, status: null, durationMs: null, tokens: null, cwd: null };
   const started = Number(row.startedAt);
   return {
     name: row.name ?? null,
     status: row.displayState ?? row.state ?? null,
     durationMs: Number.isFinite(started) && started > 0 ? Date.now() - started : null,
     tokens: typeof row.tokens === 'number' ? row.tokens : null,
+    // relative paths in its text resolve against it (the inbox's clickable paths)
+    cwd: typeof row.cwd === 'string' ? row.cwd : null,
   };
 }
 
@@ -1692,7 +1694,8 @@ app.get(
  */
 app.get('/api/agents/mailbox', (req, res) => {
   const to = typeof req.query.to === 'string' && req.query.to.trim() ? req.query.to.trim() : null;
-  res.json({ messages: agentMailbox.list({ to, unread: req.query.unread === '1' }) });
+  const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 200) : '';
+  res.json({ messages: agentMailbox.list({ to, unread: req.query.unread === '1', q }) });
 });
 
 /**
@@ -2235,6 +2238,26 @@ const sameSiteOnly = (req, res, next) => {
     return res.status(403).json({ error: 'Cross-origin request refused' });
   next();
 };
+
+const mailStateSchema = z
+  .object({
+    ids: z.array(z.string().min(1).max(200)).min(1).max(500),
+    read: z.boolean().optional(),
+    archived: z.boolean().optional(),
+  })
+  .strict()
+  .refine((b) => b.read !== undefined || b.archived !== undefined, 'read or archived required');
+
+/**
+ * POST /api/agents/mailbox/state {ids, read?, archived?} - mark info messages read/unread and
+ * archive or restore them, one or many (the inbox's bulk actions). Nothing is ever deleted.
+ */
+app.post('/api/agents/mailbox/state', sameSiteOnly, (req, res) => {
+  const parsed = mailStateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const { ids, ...change } = parsed.data;
+  res.json({ messages: agentMailbox.update(ids, change) });
+});
 
 // Only pids currently listed as orphans may be stopped: no killing of arbitrary processes.
 app.post('/api/agents/servers/:pid/stop', agentLimiter, sameSiteOnly, async (req, res) => {
