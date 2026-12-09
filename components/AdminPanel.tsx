@@ -404,13 +404,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
           )}
 
-          {/* Project directories: the one list Dashboard, contexts and agent dispatch share */}
+          {/* Project directories: the one list Dashboard, Code, Issues and agent dispatch share */}
           <section>
             <h3 className="text-sm font-medium text-gray-200">Project Directories</h3>
             <p className="text-xs text-gray-400 mt-1 mb-3">
-              The single source for the dashboard scan, the project list of contexts and the
-              directories agents may be dispatched in. Projects outside these folders only appear
-              while an agent runs there.
+              The single source for the dashboard scan, the project lists and the directories agents
+              may be dispatched in. Projects outside these folders only appear while an agent runs
+              there.
             </p>
             {loading && !config ? (
               <div className="flex items-center justify-center py-8">

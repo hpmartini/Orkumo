@@ -41,7 +41,7 @@ export function orderModes<T extends { path: string }>(modes: T[], stored: strin
 }
 
 /**
- * Work modes of the active context (#184) as a vertical activity bar column, like VS Code:
+ * Work modes (#184) as a vertical activity bar column, like VS Code:
  * icons only, the label is the tooltip. The route is the state, one click switches; a click on the
  * active mode shows or hides the side panel. Drag or Alt+Arrow keys reorder the modes.
  */

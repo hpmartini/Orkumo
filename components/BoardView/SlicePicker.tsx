@@ -20,7 +20,7 @@ export const SlicePicker: React.FC<SlicePickerProps> = ({
   onSelect,
 }) => {
   const groups = sliceGroups(slices, kindLabel, '');
-  // A stored selection without items here (other context, data changed) still filters the board
+  // A stored selection without items here (data changed) still filters the board
   const missing =
     selected !== null && !groups.some((g) => g.entries.some((e) => e.value === selected))
       ? selected

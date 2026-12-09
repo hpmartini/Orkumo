@@ -11,8 +11,11 @@ const path = require('path');
 const { chromium } = require('playwright');
 const { openBusy } = require('./kopf-setup.cjs');
 
-const [out = 'docs/nachweise/kopfbereich/nachher', UI = 'http://localhost:5681', API = 'http://localhost:3681/api'] =
-  process.argv.slice(2);
+const [
+  out = 'docs/nachweise/kopfbereich/nachher',
+  UI = 'http://localhost:5681',
+  API = 'http://localhost:3681/api',
+] = process.argv.slice(2);
 // 1024 = the Electron window's minWidth (electron/main.js), the narrowest the app gets
 const WIDTHS = [1024, 1280, 1600, 2560];
 
@@ -30,7 +33,10 @@ function measure() {
     ...[...document.querySelectorAll('[data-thread-head]')].filter(visible),
   ].filter(Boolean);
   const strips = [...document.querySelectorAll('[data-thread-tabs]')].filter(visible);
-  const bottom = Math.max(80, ...[...heads, ...strips].map((e) => e.getBoundingClientRect().bottom));
+  const bottom = Math.max(
+    80,
+    ...[...heads, ...strips].map((e) => e.getBoundingClientRect().bottom)
+  );
   // inside a pane only its header and thread strip count, never the (scrolled) chat below
   const inZone = (el) => {
     const pane = el.closest('[data-agent-pane]');
@@ -49,12 +55,17 @@ function measure() {
     if (!visible(el) || !inZone(el)) continue;
     const ox = getComputedStyle(el).overflowX;
     if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1)
-      findings.push(`scrollbar: <${el.tagName.toLowerCase()} ${[...el.attributes].map((a) => a.name).filter((n) => n.startsWith('data-') || n === 'role').join(' ')}> ${el.scrollWidth}>${el.clientWidth}px`);
+      findings.push(
+        `scrollbar: <${el.tagName.toLowerCase()} ${[...el.attributes]
+          .map((a) => a.name)
+          .filter((n) => n.startsWith('data-') || n === 'role')
+          .join(' ')}> ${el.scrollWidth}>${el.clientWidth}px`
+      );
   }
   // 2. controls clipped, off-screen or covered
-  const controls = [...document.querySelectorAll('button, [role="tab"], a[href], input, select')].filter(
-    (el) => visible(el) && inZone(el)
-  );
+  const controls = [
+    ...document.querySelectorAll('button, [role="tab"], a[href], input, select'),
+  ].filter((el) => visible(el) && inZone(el));
   for (const el of controls) {
     const r = el.getBoundingClientRect();
     if (r.left < -1 || r.right > vw + 1) {
@@ -66,7 +77,12 @@ function measure() {
       const s = getComputedStyle(a);
       if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
       const ar = a.getBoundingClientRect();
-      if (r.left < ar.left - 1 || r.right > ar.right + 1 || r.top < ar.top - 1 || r.bottom > ar.bottom + 1) {
+      if (
+        r.left < ar.left - 1 ||
+        r.right > ar.right + 1 ||
+        r.top < ar.top - 1 ||
+        r.bottom > ar.bottom + 1
+      ) {
         clipped = true;
         break;
       }
@@ -76,24 +92,33 @@ function measure() {
       continue;
     }
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (hit && !el.contains(hit) && !hit.contains(el)) findings.push(`covered: "${name(el)}" by <${hit.tagName.toLowerCase()}> "${name(hit)}"`);
+    if (hit && !el.contains(hit) && !hit.contains(el))
+      findings.push(`covered: "${name(el)}" by <${hit.tagName.toLowerCase()}> "${name(hit)}"`);
   }
   // 3. header rows that wrap (one line each)
   for (const h of heads) {
     const ht = h.getBoundingClientRect().height;
-    if (ht > 36) findings.push(`wraps: pane header "${name(h).slice(0, 30)}" ${Math.round(ht)}px high`);
+    if (ht > 36)
+      findings.push(`wraps: pane header "${name(h).slice(0, 30)}" ${Math.round(ht)}px high`);
   }
-  const newTask = [...document.querySelectorAll('button')].find((b) => /New task/.test(b.textContent));
+  const newTask = [...document.querySelectorAll('button')].find((b) =>
+    /New task/.test(b.textContent)
+  );
   const bar = newTask?.closest('[class*="border-b"]');
   if (bar && bar.getBoundingClientRect().height > 44)
     findings.push(`wraps: summary bar ${Math.round(bar.getBoundingClientRect().height)}px high`);
   for (const s of strips) {
     const tabs = s.querySelectorAll('[role="tab"]').length;
-    if (s.getBoundingClientRect().height > 36) findings.push(`wraps: thread tabs ${Math.round(s.getBoundingClientRect().height)}px`);
-    findings.push(`info: thread strip ${Math.round(s.getBoundingClientRect().width)}px shows ${tabs} tabs`);
+    if (s.getBoundingClientRect().height > 36)
+      findings.push(`wraps: thread tabs ${Math.round(s.getBoundingClientRect().height)}px`);
+    findings.push(
+      `info: thread strip ${Math.round(s.getBoundingClientRect().width)}px shows ${tabs} tabs`
+    );
   }
   const titleTabs = document.querySelector('[data-title-tabs]');
-  const shownTabs = titleTabs ? [...titleTabs.querySelectorAll('[role="tab"]')].filter(visible).length : 0;
+  const shownTabs = titleTabs
+    ? [...titleTabs.querySelectorAll('[role="tab"]')].filter(visible).length
+    : 0;
   const more = titleTabs?.querySelector('button[aria-label^="All tabs"]');
   if (!shownTabs) findings.push('missing: no agent tab in the title bar');
   findings.push(`info: title bar shows ${shownTabs} agent tabs${more ? ` + "${name(more)}"` : ''}`);
@@ -103,7 +128,12 @@ function measure() {
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
-  const lines = ['# Kopfzone: AC-3-Prüfung (Agent-Tabs in der Titelleiste)', '', `UI ${UI} · ${new Date().toISOString()}`, ''];
+  const lines = [
+    '# Kopfzone: AC-3-Prüfung (Agent-Tabs in der Titelleiste)',
+    '',
+    `UI ${UI} · ${new Date().toISOString()}`,
+    '',
+  ];
   const consoleLines = [];
   let fails = 0;
   const call = async (method, url, body) => {
@@ -119,18 +149,35 @@ function measure() {
     await call('PUT', '/settings/agent-view', { revision: view.revision, threadTabs });
     for (const split of [false, true])
       for (const w of WIDTHS) {
-        const ctx = await browser.newContext({ viewport: { width: w, height: w > 2000 ? 1440 : 900 } });
+        const ctx = await browser.newContext({
+          viewport: { width: w, height: w > 2000 ? 1440 : 900 },
+        });
         await ctx.addInitScript(() => localStorage.setItem('agents-ui.threadLayout', 'side'));
         const p = await ctx.newPage();
         const tag = `${w}-${split ? 'split' : 'single'}-${threadTabs ? 'tabzeile' : 'liste'}`;
-        p.on('console', (m) => ['error', 'warning'].includes(m.type()) && consoleLines.push(`[${tag}] [${m.type()}] ${m.text()}`));
+        p.on(
+          'console',
+          (m) =>
+            ['error', 'warning'].includes(m.type()) &&
+            consoleLines.push(`[${tag}] [${m.type()}] ${m.text()}`)
+        );
         p.on('pageerror', (e) => consoleLines.push(`[${tag}] [pageerror] ${e.message}`));
         await openBusy(p, UI, API, { split });
         const r = await p.evaluate(measure);
-        await p.screenshot({ path: path.join(out, `${tag}.png`), clip: { x: 0, y: 0, width: w, height: Math.min(r.bottom + 40, 400) } });
+        await p.screenshot({
+          path: path.join(out, `${tag}.png`),
+          clip: { x: 0, y: 0, width: w, height: Math.min(r.bottom + 40, 400) },
+        });
         const bad = r.findings.filter((f) => !f.startsWith('info:'));
         fails += bad.length;
-        lines.push(`## ${tag}: ${bad.length ? `FAIL (${bad.length})` : 'PASS'}`, '', `Kopfzone bis y=${r.bottom}px, ${r.controls} Controls geprüft`, '', ...r.findings.map((f) => `- ${f}`), '');
+        lines.push(
+          `## ${tag}: ${bad.length ? `FAIL (${bad.length})` : 'PASS'}`,
+          '',
+          `Kopfzone bis y=${r.bottom}px, ${r.controls} Controls geprüft`,
+          '',
+          ...r.findings.map((f) => `- ${f}`),
+          ''
+        );
         await ctx.close();
         // the API allows 500 requests a minute (config/defaults.js RATE_LIMIT); a page load takes ~100
         await new Promise((r) => setTimeout(r, 15_000));

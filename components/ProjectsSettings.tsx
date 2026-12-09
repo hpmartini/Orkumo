@@ -316,7 +316,7 @@ export const ProjectsSettings: React.FC<Props> = ({ focusProjectId, refreshKey, 
                   }
                   disabled={!!busy}
                   className={ICON_BUTTON}
-                  title="Disable: hide from the rail, palette and contexts"
+                  title="Disable: hide from the rail and palette"
                   aria-label={`Disable ${p.name}`}
                 >
                   <EyeOff size={14} />
@@ -485,7 +485,7 @@ export const ProjectsSettings: React.FC<Props> = ({ focusProjectId, refreshKey, 
 
           <CollapsedSection
             title="Disabled"
-            hint="Hidden from the rail, the palette and the context pickers."
+            hint="Hidden from the rail and the palette."
             count={disabled.length}
             open={openSections.has('disabled') || (!!query.trim() && visibleDisabled.length > 0)}
             onToggle={() => toggleSection('disabled')}
@@ -517,7 +517,7 @@ export const ProjectsSettings: React.FC<Props> = ({ focusProjectId, refreshKey, 
 
           <CollapsedSection
             title="Merged"
-            hint="Their agents, worktrees and context memberships belong to the target project."
+            hint="Their agents and worktrees belong to the target project."
             count={merged.length}
             open={openSections.has('merged') || (!!query.trim() && visibleMerged.length > 0)}
             onToggle={() => toggleSection('merged')}
@@ -621,8 +621,8 @@ const MergePicker: React.FC<{
   return (
     <div className="mt-2 pt-2 border-t border-gray-800">
       <label htmlFor={`${listId}-input`} className="block text-xs text-gray-400 mb-1.5">
-        Merge “{source.name}” into another project. Its agents, worktrees and context memberships
-        then belong to that project; undo it any time under Merged.
+        Merge “{source.name}” into another project. Its agents and worktrees then belong to that
+        project; undo it any time under Merged.
       </label>
       <input
         id={`${listId}-input`}

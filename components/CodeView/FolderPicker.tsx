@@ -76,7 +76,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
  * Folder of Code mode: trigger with the open project and worktree, popover combobox to search
- * and open any project, worktree or agent folder of the context (Cmd/Ctrl+O).
+ * and open any project, worktree or agent folder (Cmd/Ctrl+O).
  */
 export const FolderPicker: React.FC<{
   groups: CodeGroup[];
@@ -455,7 +455,7 @@ const FolderPickerPanel: React.FC<{
         })}
         {total === 0 && (
           <p className="px-3 py-6 text-center text-sm text-gray-400">
-            No projects in this context yet. Add project directories in Settings.
+            No projects yet. Add project directories in Settings.
           </p>
         )}
         {total > 0 && listed.sections.length === 0 && (

@@ -225,7 +225,7 @@ export const IssuesPage: React.FC<IssuesPageProps> = ({ active, sessions }) => {
   else if (!data) body = <p className="px-3 py-6 text-sm text-gray-500">Loading issues…</p>;
   else if (data.repos.length === 0)
     body = (
-      <p className="px-3 py-6 text-sm text-gray-500">No GitHub repositories in this context.</p>
+      <p className="px-3 py-6 text-sm text-gray-500">No GitHub repositories among the projects.</p>
     );
   else if (shown.length === 0)
     body = <p className="px-3 py-6 text-sm text-gray-500">No issues match</p>;

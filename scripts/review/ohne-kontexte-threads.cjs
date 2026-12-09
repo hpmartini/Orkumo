@@ -10,8 +10,11 @@ const path = require('path');
 const { chromium } = require('playwright');
 const { openOrchestrator } = require('./thread-panel-open.cjs');
 
-const [out = 'docs/nachweise/ohne-kontexte/threads', UI = 'http://localhost:5691', API = 'http://localhost:3691/api'] =
-  process.argv.slice(2);
+const [
+  out = 'docs/nachweise/ohne-kontexte/threads',
+  UI = 'http://localhost:5691',
+  API = 'http://localhost:3691/api',
+] = process.argv.slice(2);
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -38,7 +41,12 @@ const setThreadTabs = async (threadTabs) => {
   const page = async (tag, width) => {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
     const p = await ctx.newPage();
-    p.on('console', (m) => ['error', 'warning'].includes(m.type()) && consoleLines.push(`[${tag}] [${m.type()}] ${m.text()}`));
+    p.on(
+      'console',
+      (m) =>
+        ['error', 'warning'].includes(m.type()) &&
+        consoleLines.push(`[${tag}] [${m.type()}] ${m.text()}`)
+    );
     p.on('pageerror', (e) => consoleLines.push(`[${tag}] [pageerror] ${e.message}`));
     return { ctx, p };
   };
@@ -47,7 +55,9 @@ const setThreadTabs = async (threadTabs) => {
   // controls in the side list head vs. in the pane header (outside the side list)
   const where = (p) =>
     p.evaluate(() => {
-      const c = [...document.querySelectorAll('[data-thread-controls]')].find((e) => e.offsetParent);
+      const c = [...document.querySelectorAll('[data-thread-controls]')].find(
+        (e) => e.offsetParent
+      );
       if (!c) return 'none';
       return c.closest('[data-thread-head]') ? 'list-head' : 'pane-header';
     });
@@ -57,8 +67,14 @@ const setThreadTabs = async (threadTabs) => {
   {
     const { ctx, p } = await page('aus-breit', 1600);
     await openOrchestrator(p, UI);
-    check((await visible(p, '[data-thread-tabs]')) === 0, 'setting off: no horizontal thread tab row');
-    check((await where(p)) === 'list-head', `setting off, wide pane: controls in the thread list head (${await where(p)})`);
+    check(
+      (await visible(p, '[data-thread-tabs]')) === 0,
+      'setting off: no horizontal thread tab row'
+    );
+    check(
+      (await where(p)) === 'list-head',
+      `setting off, wide pane: controls in the thread list head (${await where(p)})`
+    );
     await shot(p, '1-aus-liste-kopf');
 
     // mouse: All threads popup, + menu, list toggle
@@ -75,12 +91,17 @@ const setThreadTabs = async (threadTabs) => {
     await p.keyboard.press('Escape');
     await head.locator('[data-thread-layout]').click();
     await pause(400);
-    check((await where(p)) === 'pane-header' && (await visible(p, '[data-thread-side]')) === 0,
-      `mouse: toggle hides the list, controls move to the pane header (${await where(p)})`);
+    check(
+      (await where(p)) === 'pane-header' && (await visible(p, '[data-thread-side]')) === 0,
+      `mouse: toggle hides the list, controls move to the pane header (${await where(p)})`
+    );
     await shot(p, '4-aus-liste-zu-kopfzeile');
     await p.locator('[data-chat-pane]:visible [data-thread-layout]').first().click();
     await pause(400);
-    check((await where(p)) === 'list-head', 'mouse: toggle in the pane header shows the list again');
+    check(
+      (await where(p)) === 'list-head',
+      'mouse: toggle in the pane header shows the list again'
+    );
 
     // shortcuts, focus in the composer
     await p.locator('[data-chat-pane]:visible textarea').first().click();
@@ -96,7 +117,10 @@ const setThreadTabs = async (threadTabs) => {
     await pause(400);
     const after = await target(p);
     await shot(p, '5-aus-kuerzel-neuer-thread');
-    check(/New thread/.test(after), `shortcut ${MOD}+Alt+N: composer targets a new thread ("${before}" -> "${after}")`);
+    check(
+      /New thread/.test(after),
+      `shortcut ${MOD}+Alt+N: composer targets a new thread ("${before}" -> "${after}")`
+    );
     await ctx.close();
   }
   await pause(15000); // API rate limit (500/min)
@@ -105,8 +129,10 @@ const setThreadTabs = async (threadTabs) => {
   {
     const { ctx, p } = await page('aus-schmal', 1024);
     await openOrchestrator(p, UI);
-    check((await where(p)) === 'pane-header' && (await visible(p, '[data-thread-tabs]')) === 0,
-      `setting off, narrow pane: controls in the pane header, no tab row (${await where(p)})`);
+    check(
+      (await where(p)) === 'pane-header' && (await visible(p, '[data-thread-tabs]')) === 0,
+      `setting off, narrow pane: controls in the pane header, no tab row (${await where(p)})`
+    );
     await shot(p, '6-aus-schmal-kopfzeile');
     await ctx.close();
   }
@@ -118,7 +144,10 @@ const setThreadTabs = async (threadTabs) => {
     await openOrchestrator(p, UI);
     const toggle = async (on) => {
       await p.getByRole('button', { name: 'More actions' }).first().click();
-      await p.getByRole('menuitem', { name: /settings/i }).first().click();
+      await p
+        .getByRole('menuitem', { name: /settings/i })
+        .first()
+        .click();
       const box = p.locator('[data-setting="threadTabs"]');
       await box.waitFor();
       if ((await box.isChecked()) !== on) await box.click();
@@ -133,7 +162,11 @@ const setThreadTabs = async (threadTabs) => {
     check(rowOn, 'setting on: the horizontal thread tab row shows');
     await p.reload();
     await p.locator('[data-chat-pane]:visible').first().waitFor({ timeout: 20000 });
-    await p.locator('[data-thread-tabs]:visible').first().waitFor({ timeout: 15000 }).catch(() => {});
+    await p
+      .locator('[data-thread-tabs]:visible')
+      .first()
+      .waitFor({ timeout: 15000 })
+      .catch(() => {});
     const rowReload = (await visible(p, '[data-thread-tabs]')) > 0;
     await shot(p, '9-an-nach-reload');
     check(rowReload, 'setting on survives a reload');
@@ -148,7 +181,15 @@ const setThreadTabs = async (threadTabs) => {
   }
   await browser.close();
   await setThreadTabs(false);
-  fs.writeFileSync(path.join(out, 'threads.md'), ['# AC-4/AC-5: Thread-Steuerung ohne horizontale Thread-Tabs', '', ...log.map((l) => `- ${l}`), ''].join('\n'));
+  fs.writeFileSync(
+    path.join(out, 'threads.md'),
+    [
+      '# AC-4/AC-5: Thread-Steuerung ohne horizontale Thread-Tabs',
+      '',
+      ...log.map((l) => `- ${l}`),
+      '',
+    ].join('\n')
+  );
   fs.writeFileSync(path.join(out, 'console.txt'), consoleLines.join('\n') + '\n');
   console.log(log.join('\n'));
   process.exit(log.some((l) => l.startsWith('FAIL')) ? 1 : 0);

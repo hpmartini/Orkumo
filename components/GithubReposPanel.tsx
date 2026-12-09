@@ -260,7 +260,7 @@ const RepoRow: React.FC<{
           }`}
           title={
             local.state === 'active'
-              ? 'Active: in the rail, palette, contexts and the Issues list. Click to disable.'
+              ? 'Active: in the rail, palette and the Issues list. Click to disable.'
               : 'Disabled: hidden everywhere. Click to enable.'
           }
         >

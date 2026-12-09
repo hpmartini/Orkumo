@@ -120,15 +120,23 @@ const CONTEXT_KEYS = ['contexts', 'activeContextId', 'contextState'];
 export function dropContexts(settings, file = SETTINGS_FILE) {
   if (!CONTEXT_KEYS.some((k) => k in settings)) return;
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backup = `${file}.bak-${stamp}`;
+  const tmp = `${file}.${process.pid}.tmp`;
+  const kept = Object.fromEntries(
+    Object.entries(settings).filter(([k]) => !CONTEXT_KEYS.includes(k))
+  );
   try {
-    fs.copyFileSync(file, `${file}.bak-${stamp}`);
+    fs.copyFileSync(file, backup);
+    // temp file + rename: a crash mid-write leaves the old file, not a truncated one
+    fs.writeFileSync(tmp, JSON.stringify(kept, null, 2));
+    fs.renameSync(tmp, file);
   } catch (error) {
-    // No backup, no removal: the keys stay in the file, nothing reads them
-    console.error('[Settings] project contexts kept, backup failed:', error);
+    // the keys stay in the file, nothing reads them; no backup piles up on every read
+    for (const f of [tmp, backup]) fs.rmSync(f, { force: true });
+    console.error('[Settings] project contexts kept, rewrite failed:', error);
     return;
   }
   for (const k of CONTEXT_KEYS) delete settings[k];
-  fs.writeFileSync(file, JSON.stringify(settings, null, 2));
   console.log(`[Settings] project contexts removed (backup suffix .bak-${stamp})`);
 }
 
