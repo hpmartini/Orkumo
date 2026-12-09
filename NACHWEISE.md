@@ -16,8 +16,8 @@ Vertrag: `~/MAGOS/briefings/2026-12-09-orkumo-kopfbereich-neu.md` · Bericht: `~
 - Regelkonflikt: Goal-Text „Kein PR“ vs. Vertrag AC-6 „PRs agents-ui + Orkumo“ → Vertrag gilt, PRs offen, nicht gemergt.
 - REVIEW-4 behoben ohne Review (Runde-2-Grenze): [minor] Tab im +N-Menü ließ den Fokus auf `<body>` fallen → Fokus erst zurück auf den Button; im Browser belegt (Fokus danach „Group contexts by project directory“).
 - AC-6 agents-ui: Repo ohne CI-Pipeline → Nachweis lokal `bun run test` 1167/1167 + `typecheck` 0; Orkumo-CI grün.
-- AC-6 blockiert: wartet auf Hape (Pin per Tag erst nach Merge agents-ui#36 + Release v0.4.72 möglich; bis dahin PR-Head-SHA wie bei #389/ee9142d).
-- REVIEW-1 offen: [minor] Pin auf Branch-SHA statt Tag (s. AC-6, Übergabe).
+- AC-6 Pin: agents-ui#36 gemergt (5a1f575), Tag v0.4.72; Orkumo pinnt `github:hpmartini/agents-ui#v0.4.72` (dist/src identisch mit geprüftem Head f1db314).
+- REVIEW-1 behoben: Pin auf Tag v0.4.72.
 - REVIEW-2 offen: [minor] ⋯-Menü der Agents-Leiste: Modell-Zeile und „Dispatch defaults & settings“ öffnen denselben Dialog.
 - REVIEW-3 offen: [minor] gruppierter Modus: +N-Menü ohne Ordnernamen.
 - Beobachtet, nicht Kopf: 1024 vertikaler Split – Fragekarte überlappt Composer; 1024 – Werkzeugleiste der Agentenliste bricht um.
