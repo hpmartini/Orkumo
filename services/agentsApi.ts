@@ -673,6 +673,9 @@ export interface MailSummary {
   preview: string;
   readAt: string | null;
   archivedAt?: string | null;
+  /** set by a source that knows them (mw Postfach `thema`/`typ`); else read from the text */
+  topic?: string | null;
+  type?: string | null;
 }
 
 /** The info messages of all agents, newest first (`GET /api/agents/mailbox`); `q` searches the whole text */

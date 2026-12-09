@@ -55,8 +55,8 @@ export function facets(m: MailSummary): MailFacets {
   const name = m.from?.name?.trim() || null;
   if (!topic && name) topic = MARKER.exec(name)?.[1] ?? null;
   return {
-    topic: topic ?? NO_TOPIC,
-    type: type ?? 'Info',
+    topic: m.topic || topic || NO_TOPIC,
+    type: (m.type && (TYPES[m.type.toUpperCase()] ?? m.type)) || type || 'Info',
     agent: name || m.from?.id || UNKNOWN_AGENT,
   };
 }

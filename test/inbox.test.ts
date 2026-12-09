@@ -9,6 +9,7 @@ import {
   visibleMail,
 } from '../utils/inbox';
 import type { MailSummary } from '../services/agentsApi';
+import { fromPostfach } from '../services/mailSource';
 
 const NOW = Date.parse('2026-12-09T12:00:00Z');
 let n = 0;
@@ -111,5 +112,32 @@ describe('linkPaths', () => {
     expect(linked).toContain('[l](https://e.x/y.md)');
     expect(linkPaths('siehe docs/a.md', true)).toBe('siehe [docs/a.md](<docs/a.md>)');
     expect(linkPaths('https://github.com/x/y/pull/1', false)).toBe('https://github.com/x/y/pull/1');
+  });
+});
+
+describe('mw Postfach as the source', () => {
+  it('groups Postfach rows by thema and types them by typ, text markers do not override', () => {
+    const row = (id: number, thema: string, typ: string, text: string) =>
+      fromPostfach({ id, ts: '2026-12-09T12:00:00Z', von: 'w1', an: 'o1', typ, thema, text });
+    const rows = [
+      row(1, 'inbox-komfort', 'STATUS', 'APPOR: läuft'),
+      row(2, 'inbox-komfort', 'FERTIG', 'Fertig'),
+      row(3, '', 'BLOCKER', 'GD: wartet'),
+    ];
+    expect(rows.map((m) => facets(m))).toEqual([
+      { topic: 'inbox-komfort', type: 'Status', agent: 'w1' },
+      { topic: 'inbox-komfort', type: 'Done', agent: 'w1' },
+      { topic: 'GD', type: 'Blocker', agent: 'w1' },
+    ]);
+    expect(groupMail(rows, 'topic').map((g) => [g.label, g.messages.length])).toEqual([
+      ['inbox-komfort', 2],
+      ['GD', 1],
+    ]);
+    expect(rows[0]).toMatchObject({
+      id: '1',
+      to: { id: 'o1' },
+      readAt: null,
+      preview: 'APPOR: läuft',
+    });
   });
 });

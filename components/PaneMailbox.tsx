@@ -16,12 +16,8 @@ import {
   ChatFileContext,
   ChatMarkdown,
 } from '@hpmartini/agents-ui/components/AgentsView/Chat/ChatMarkdown';
-import {
-  fetchMailbox,
-  fetchMailMessage,
-  updateMail,
-  type MailSummary,
-} from '../services/agentsApi';
+import type { MailSummary } from '../services/agentsApi';
+import { queueSource, type MailChange, type MailSource } from '../services/mailSource';
 import {
   DEFAULT_PREFS,
   RANGES,
@@ -46,8 +42,6 @@ interface PaneArg {
   paneId: string;
   session: { id: string };
 }
-
-type MailChange = { read?: boolean; archived?: boolean };
 
 /** The metadata of a message, one field each; what is not known says so (no invented values) */
 export function mailMeta(m: MailSummary): string[] {
@@ -138,9 +132,10 @@ interface ViewProps {
   onClose: () => void;
   onRetry: () => void;
   onChange: (ids: string[], change: MailChange) => void;
+  source: MailSource;
 }
 
-function MailboxView({ messages, failed, onClose, onRetry, onChange }: ViewProps) {
+function MailboxView({ messages, failed, onClose, onRetry, onChange, source }: ViewProps) {
   const root = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [prefs, setPrefs] = useState<InboxPrefs>(readPrefs);
@@ -174,10 +169,11 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange }: ViewProps
     let live = true;
     setSearching(true);
     const timer = setTimeout(() => {
-      fetchMailbox(q)
-        .then((r) => {
+      source
+        .list(q)
+        .then((found) => {
           if (!live) return;
-          setHits(new Set((r.messages ?? []).map((m) => m.id)));
+          setHits(new Set(found.map((m) => m.id)));
           setSearchError(null);
         })
         .catch((err: Error) => live && setSearchError(`Search failed: ${err.message}`))
@@ -187,7 +183,7 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange }: ViewProps
       live = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, source]);
 
   const shown = useMemo(
     () => visibleMail(messages, prefs, { archived, hits, now }),
@@ -230,7 +226,8 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange }: ViewProps
         return;
       }
       setLoadingText(m.id);
-      fetchMailMessage(m.id)
+      source
+        .read(m.id)
         .then((full) => {
           setTexts((t) => ({ ...t, [m.id]: { text: full.text } }));
           if (!m.readAt) onChange([m.id], { read: true });
@@ -243,7 +240,7 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange }: ViewProps
         )
         .finally(() => setLoadingText(null));
     },
-    [texts, onChange]
+    [texts, onChange, source]
   );
 
   /** The messages an action applies to: the selection, else the message under the cursor */
@@ -736,20 +733,21 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange }: ViewProps
  * agent pane whose agent has info messages gets an "Inbox" button with the unread count; it toggles
  * the pane to the inbox of those messages. Nothing for an agent without messages.
  */
-export function usePaneMailbox() {
+export function usePaneMailbox(source: MailSource = queueSource) {
   const [messages, setMessages] = useState<MailSummary[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const load = useCallback(
     () =>
-      fetchMailbox()
-        .then((r) => {
-          setMessages(r.messages ?? []);
+      source
+        .list()
+        .then((list) => {
+          setMessages(list);
           setFailed(null);
         })
         // the last list stays; the view says it is stale and the next poll tries again
         .catch((err: Error) => setFailed(`Could not refresh the inbox: ${err.message}.`)),
-    []
+    [source]
   );
   useEffect(() => {
     void load();
@@ -775,7 +773,7 @@ export function usePaneMailbox() {
             : m
         )
       );
-      updateMail(ids, c).catch((err: Error) => {
+      source.update(ids, c).catch((err: Error) => {
         setFailed(`Could not save the change: ${err.message}.`);
         void load();
       });
@@ -818,12 +816,13 @@ export function usePaneMailbox() {
             onClose={() => set(p.paneId, false)}
             onRetry={() => void load()}
             onChange={change}
+            source={source}
           />
         );
       },
       closePaneView: (p: PaneArg) => set(p.paneId, false),
     };
-  }, [messages, open, failed, load]);
+  }, [messages, open, failed, load, source]);
 }
 
 type PaneHooks<P> = {
