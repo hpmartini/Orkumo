@@ -275,8 +275,9 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange }: ViewProps
     if (next) setCursor(next.id);
   };
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName);
+  const onKeyDown = (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement;
+    const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -305,12 +306,25 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange }: ViewProps
       '/': () => search.current?.focus(),
       '?': () => setHelp((h) => !h),
     };
-    const run = keys[e.key];
+    // A focused button or link (row, Retry, a path) keeps Enter for its own click
+    const run = e.key === 'Enter' && target.closest('button, a') ? undefined : keys[e.key];
     if (!run) return;
     e.preventDefault();
     e.stopPropagation();
     run();
   };
+
+  // AgentsView's rail listens on document (capture) and would also act on ?, Enter and the
+  // arrows typed here (its help, its selection); window capture runs first and keeps them here.
+  const keyHandler = useRef(onKeyDown);
+  keyHandler.current = onKeyDown;
+  useEffect(() => {
+    const shield = (e: KeyboardEvent) => {
+      if (e.target instanceof Node && root.current?.contains(e.target)) keyHandler.current(e);
+    };
+    window.addEventListener('keydown', shield, true);
+    return () => window.removeEventListener('keydown', shield, true);
+  }, []);
 
   const allSelected = order.length > 0 && order.every((m) => selected.has(m.id));
   const tab = (isArchive: boolean, label: string, n: number) => (
@@ -335,7 +349,6 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange }: ViewProps
       tabIndex={-1}
       aria-label="Inbox"
       className="relative flex-1 min-h-0 flex flex-col outline-none text-sm"
-      onKeyDown={onKeyDown}
     >
       <div className="flex flex-col gap-1.5 border-b border-gray-700 px-3 py-2 text-xs">
         <div className="flex items-center gap-2">
@@ -559,7 +572,7 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange }: ViewProps
                         return next;
                       })
                     }
-                    className={`sticky top-0 z-10 flex w-full items-center gap-1.5 border-b border-gray-700/70 bg-gray-800/95 px-3 py-1 text-left text-xs font-medium text-gray-200 ${FOCUS}`}
+                    className={`sticky top-0 z-10 flex w-full items-center gap-1.5 border-b border-gray-700/70 bg-gray-800 px-3 py-1 text-left text-xs font-medium text-gray-200 ${FOCUS}`}
                   >
                     {isCollapsed ? (
                       <ChevronRight size={12} aria-hidden="true" />

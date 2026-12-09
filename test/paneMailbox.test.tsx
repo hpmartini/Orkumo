@@ -260,6 +260,24 @@ describe('inbox comfort', () => {
     expect(screen.getByLabelText('Search all messages')).toHaveFocus();
   });
 
+  it('AC-6 keeps its keys from the agents rail, Enter on a button stays a click', async () => {
+    const view = await openInbox();
+    const rail = vi.fn();
+    document.addEventListener('keydown', rail, true);
+    try {
+      fireEvent.keyDown(view, { key: '?' });
+      fireEvent.keyDown(view, { key: 'ArrowDown' });
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Keyboard shortcuts' }), {
+        key: 'Enter',
+      });
+      expect(rail.mock.calls.map(([e]) => (e as KeyboardEvent).key)).toEqual(['Enter']);
+      expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
+      expect(one).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', rail, true);
+    }
+  });
+
   it('AC-7 says when the list is stale and lets you retry; a failed message says why', async () => {
     one.mockRejectedValue(new Error('Unknown message id'));
     await openInbox();
