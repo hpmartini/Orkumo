@@ -127,75 +127,85 @@ function measure() {
   return { bottom: Math.round(bottom), controls: controls.length, findings };
 }
 
-(async () => {
-  fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
-  const lines = [
-    '# Kopfzone: AC-3-Prüfung (Agent-Tabs in der Titelleiste)',
-    '',
-    `UI ${UI} · ${new Date().toISOString()}`,
-    '',
-  ];
-  const consoleLines = [];
-  let fails = 0;
-  const call = async (method, url, body) => {
-    const res = await fetch(`${API}${url}`, {
-      method,
-      headers: { 'Content-Type': 'application/json', Origin: new URL(API).origin },
-      body: body && JSON.stringify(body),
-    });
-    return res.json();
-  };
-  for (const threadTabs of [false, true]) {
+module.exports = { measure };
+
+if (require.main === module)
+  (async () => {
+    fs.mkdirSync(out, { recursive: true });
+    const browser = await chromium.launch();
+    const lines = [
+      '# Kopfzone: AC-3-Prüfung (Agent-Tabs in der Titelleiste)',
+      '',
+      `UI ${UI} · ${new Date().toISOString()}`,
+      '',
+    ];
+    const consoleLines = [];
+    let fails = 0;
+    const call = async (method, url, body) => {
+      const res = await fetch(`${API}${url}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', Origin: new URL(API).origin },
+        body: body && JSON.stringify(body),
+      });
+      return res.json();
+    };
+    // without the tab row the list stands beside the chat ("liste") or is hidden, its controls then
+    // sit in the pane header ("kopf")
+    const runs = [
+      { threadTabs: false, layout: 'side', name: 'liste' },
+      { threadTabs: false, layout: 'tabs', name: 'kopf' },
+      { threadTabs: true, layout: 'side', name: 'tabzeile' },
+    ];
+    for (const { threadTabs, layout, name } of runs) {
+      const view = await call('GET', '/settings/agent-view');
+      await call('PUT', '/settings/agent-view', { revision: view.revision, threadTabs });
+      for (const split of [false, true])
+        for (const w of WIDTHS) {
+          const ctx = await browser.newContext({
+            viewport: { width: w, height: w > 2000 ? 1440 : 900 },
+          });
+          await ctx.addInitScript((l) => localStorage.setItem('agents-ui.threadLayout', l), layout);
+          const p = await ctx.newPage();
+          const tag = `${w}-${split ? 'split' : 'single'}-${name}`;
+          p.on(
+            'console',
+            (m) =>
+              ['error', 'warning'].includes(m.type()) &&
+              consoleLines.push(`[${tag}] [${m.type()}] ${m.text()}`)
+          );
+          p.on('pageerror', (e) => consoleLines.push(`[${tag}] [pageerror] ${e.message}`));
+          await openBusy(p, UI, API, { split });
+          const r = await p.evaluate(measure);
+          await p.screenshot({
+            path: path.join(out, `${tag}.png`),
+            clip: { x: 0, y: 0, width: w, height: Math.min(r.bottom + 40, 400) },
+          });
+          const bad = r.findings.filter((f) => !f.startsWith('info:'));
+          fails += bad.length;
+          lines.push(
+            `## ${tag}: ${bad.length ? `FAIL (${bad.length})` : 'PASS'}`,
+            '',
+            `Kopfzone bis y=${r.bottom}px, ${r.controls} Controls geprüft`,
+            '',
+            ...r.findings.map((f) => `- ${f}`),
+            ''
+          );
+          await ctx.close();
+          // agent routes allow 60 requests a minute (server agentLimiter); a page with 7 agent tabs
+          // takes a good part of that, so every view starts in a fresh window
+          await new Promise((r) => setTimeout(r, 60_000));
+        }
+    }
+    // back to the default
     const view = await call('GET', '/settings/agent-view');
-    await call('PUT', '/settings/agent-view', { revision: view.revision, threadTabs });
-    for (const split of [false, true])
-      for (const w of WIDTHS) {
-        const ctx = await browser.newContext({
-          viewport: { width: w, height: w > 2000 ? 1440 : 900 },
-        });
-        await ctx.addInitScript(() => localStorage.setItem('agents-ui.threadLayout', 'side'));
-        const p = await ctx.newPage();
-        const tag = `${w}-${split ? 'split' : 'single'}-${threadTabs ? 'tabzeile' : 'liste'}`;
-        p.on(
-          'console',
-          (m) =>
-            ['error', 'warning'].includes(m.type()) &&
-            consoleLines.push(`[${tag}] [${m.type()}] ${m.text()}`)
-        );
-        p.on('pageerror', (e) => consoleLines.push(`[${tag}] [pageerror] ${e.message}`));
-        await openBusy(p, UI, API, { split });
-        const r = await p.evaluate(measure);
-        await p.screenshot({
-          path: path.join(out, `${tag}.png`),
-          clip: { x: 0, y: 0, width: w, height: Math.min(r.bottom + 40, 400) },
-        });
-        const bad = r.findings.filter((f) => !f.startsWith('info:'));
-        fails += bad.length;
-        lines.push(
-          `## ${tag}: ${bad.length ? `FAIL (${bad.length})` : 'PASS'}`,
-          '',
-          `Kopfzone bis y=${r.bottom}px, ${r.controls} Controls geprüft`,
-          '',
-          ...r.findings.map((f) => `- ${f}`),
-          ''
-        );
-        await ctx.close();
-        // agent routes allow 60 requests a minute (server agentLimiter); a page with 7 agent tabs
-        // takes a good part of that, so every view starts in a fresh window
-        await new Promise((r) => setTimeout(r, 60_000));
-      }
-  }
-  // back to the default
-  const view = await call('GET', '/settings/agent-view');
-  await call('PUT', '/settings/agent-view', { revision: view.revision, threadTabs: false });
-  await browser.close();
-  lines.splice(3, 0, `Ergebnis: ${fails ? `FAIL, ${fails} Befunde` : 'PASS, 0 Befunde'}`, '');
-  fs.writeFileSync(path.join(out, 'check.md'), lines.join('\n'));
-  fs.writeFileSync(path.join(out, 'console.txt'), consoleLines.join('\n') + '\n');
-  console.log(lines.slice(0, 5).join('\n'));
-  process.exit(fails ? 1 : 0);
-})().catch((e) => {
-  console.error(e);
-  process.exit(2);
-});
+    await call('PUT', '/settings/agent-view', { revision: view.revision, threadTabs: false });
+    await browser.close();
+    lines.splice(3, 0, `Ergebnis: ${fails ? `FAIL, ${fails} Befunde` : 'PASS, 0 Befunde'}`, '');
+    fs.writeFileSync(path.join(out, 'check.md'), lines.join('\n'));
+    fs.writeFileSync(path.join(out, 'console.txt'), consoleLines.join('\n') + '\n');
+    console.log(lines.slice(0, 5).join('\n'));
+    process.exit(fails ? 1 : 0);
+  })().catch((e) => {
+    console.error(e);
+    process.exit(2);
+  });
