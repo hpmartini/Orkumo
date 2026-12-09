@@ -12,7 +12,16 @@ const path = require('node:path');
 const { chromium } = require(process.env.PWC || 'playwright-core');
 
 const [base = 'http://127.0.0.1:5199', dbCopy, out = 'docs/nachweise/agenten-uebersicht'] = process.argv.slice(2);
-if (!dbCopy || /\.local\/state\/postfach\/postfach\.db$/.test(dbCopy)) {
+// the script INSERTs into the DB it gets: refuse the live one, also behind a symlink or relative path
+const real = (p) => {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+};
+const liveDb = process.env.POSTFACH_DB || path.join(process.env.XDG_STATE_HOME || path.join(require('node:os').homedir(), '.local', 'state'), 'postfach', 'postfach.db');
+if (!dbCopy || real(dbCopy) === real(liveDb)) {
   console.error('usage: agent-map-e2e.cjs <app url> <COPY of postfach.db> <out dir>');
   process.exit(2);
 }
@@ -98,37 +107,6 @@ const sqlite = () => {
     await page.close();
   }
 
-  // AC-4: a state change reaches the open map without reload (Postfach message via the server's real read path)
-  {
-    const page = await newPage(browser, 1600);
-    await openMap(page);
-    await page.evaluate(() => (window.__noReload = true));
-    const target = await page.evaluate(async () => {
-      const h = await (await fetch('/api/agents/hierarchy')).json();
-      const app = h.nodes[0].domains.find((d) => d.id === 'app');
-      const w = app.workers.find((x) => x.kind === 'postfach' && x.state !== 'done');
-      return w && { name: w.name, state: w.state, parent: app.orchestrator.id };
-    });
-    if (!target) check('AC-4', false, { reason: 'no open postfach worker under app to switch' });
-    else {
-      await page.getByRole('group', { name: 'Workers of app' }).getByRole('button', { name: /^Show all/ }).click();
-      const card = page.getByTestId('map-card').filter({ hasText: new RegExp(`^${target.name}`) });
-      const before = await card.textContent();
-      const db = sqlite();
-      db.prepare('INSERT INTO nachricht(ts, von, an, typ, thema, text) VALUES (?,?,?,?,?,?)').run(
-        new Date().toISOString(), target.name, target.parent, 'FERTIG', 'agent-map-e2e', 'AC-4 proof (copy only)'
-      );
-      db.close();
-      const t0 = Date.now();
-      await card.filter({ hasText: 'done' }).waitFor({ timeout: 20_000 });
-      const after = await card.textContent();
-      const same = await page.evaluate(() => window.__noReload === true);
-      await page.screenshot({ path: path.join(out, 'map-ac4-after.png'), fullPage: true });
-      check('AC-4', same && /done/.test(after), { worker: target.name, before, after, ms: Date.now() - t0, noReload: same });
-    }
-    await page.close();
-  }
-
   // AC-3: a click on a node opens that agent's pane
   {
     const page = await newPage(browser, 1600);
@@ -177,6 +155,38 @@ const sqlite = () => {
     await closeToasts(page);
     await page.screenshot({ path: path.join(out, 'state-error.png') });
     check('AC-7 states', loading && empty && error, { loading, empty, error });
+    await page.close();
+  }
+
+  // AC-4 last: it writes into the copy, every screenshot before shows the copy untouched
+  // AC-4: a state change reaches the open map without reload (Postfach message via the server's real read path)
+  {
+    const page = await newPage(browser, 1600);
+    await openMap(page);
+    await page.evaluate(() => (window.__noReload = true));
+    const target = await page.evaluate(async () => {
+      const h = await (await fetch('/api/agents/hierarchy')).json();
+      const app = h.nodes[0].domains.find((d) => d.id === 'app');
+      const w = app.workers.find((x) => x.kind === 'postfach' && x.state !== 'done');
+      return w && { name: w.name, state: w.state, parent: app.orchestrator.id };
+    });
+    if (!target) check('AC-4', false, { reason: 'no open postfach worker under app to switch' });
+    else {
+      await page.getByRole('group', { name: 'Workers of app' }).getByRole('button', { name: /^Show all/ }).click();
+      const card = page.getByTestId('map-card').filter({ hasText: new RegExp(`^${target.name}`) });
+      const before = await card.textContent();
+      const db = sqlite();
+      db.prepare('INSERT INTO nachricht(ts, von, an, typ, thema, text) VALUES (?,?,?,?,?,?)').run(
+        new Date().toISOString(), target.name, target.parent, 'FERTIG', 'agent-map-e2e', 'AC-4 proof (copy only)'
+      );
+      db.close();
+      const t0 = Date.now();
+      await card.filter({ hasText: 'done' }).waitFor({ timeout: 20_000 });
+      const after = await card.textContent();
+      const same = await page.evaluate(() => window.__noReload === true);
+      await page.screenshot({ path: path.join(out, 'map-ac4-after.png'), fullPage: true });
+      check('AC-4', same && /done/.test(after), { worker: target.name, before, after, ms: Date.now() - t0, noReload: same });
+    }
     await page.close();
   }
 

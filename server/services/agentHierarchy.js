@@ -29,7 +29,7 @@ export const DEFAULT_DOMAIN_ROLES = [
   'app-orchestrator',
   'main-orchestrator',
 ];
-const STALE_MS = 30 * 60 * 1000; // shortcut: a sub-agent silent for 30 min counts as ended; Claude Code writes no end marker on abort
+const STALE_MS = 30 * 60 * 1000; // shortcut: a sub-agent silent for 30 min shows state unknown (aborts leave no end marker); drop once Claude Code writes one
 
 const stateDir = (env = process.env) =>
   env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state');
@@ -112,9 +112,10 @@ export function parseWorkerProcesses(text) {
     if (!m || !/\bclaude\b.*\s-p\s/.test(m[3])) continue;
     const sid = m[3].match(/--session-id\s+([0-9a-f-]{36})/)?.[1];
     if (!sid) continue;
-    // only these two variables are read from the env, nothing else is kept
-    const name = m[3].match(/(?:^|\s)POSTFACH_ICH=(\S+)/)?.[1];
-    const parent = m[3].match(/(?:^|\s)POSTFACH_AUFTRAGGEBER=(\S+)/)?.[1];
+    // only these two variables are read; last match = the env block `ps -E` appends after the arguments (a prompt can't fake it)
+    const last = (re) => [...m[3].matchAll(re)].at(-1)?.[1];
+    const name = last(/(?:^|\s)POSTFACH_ICH=(\S+)/g);
+    const parent = last(/(?:^|\s)POSTFACH_AUFTRAGGEBER=(\S+)/g);
     const startedAt = Date.parse(m[2]);
     out.push({
       pid: Number(m[1]),
@@ -129,10 +130,10 @@ export function parseWorkerProcesses(text) {
 
 /** Running `mw start` workers (claude -p). shortcut: process env via `ps -E` works on macOS only; Linux would need /proc/<pid>/environ */
 export async function readWorkerProcesses() {
-  if (process.platform !== 'darwin') return [];
-  const { stdout: list } = await execFileAsync('ps', ['-axo', 'pid=,command='], {
-    maxBuffer: 8 * 1024 * 1024,
-  });
+  if (process.platform !== 'darwin') return null;
+  // C locale: `lstart` is parsed as `Wed Dec  9 …`, a German locale would print `Mi.  9 Dez.`
+  const opts = { maxBuffer: 8 * 1024 * 1024, env: { ...process.env, LC_ALL: 'C' } };
+  const { stdout: list } = await execFileAsync('ps', ['-axo', 'pid=,command='], opts);
   const pids = list
     .split('\n')
     .filter((l) => /\bclaude\b.*\s-p\s.*--session-id\s/.test(l))
@@ -142,7 +143,7 @@ export async function readWorkerProcesses() {
   const { stdout } = await execFileAsync(
     'ps',
     ['-E', '-ww', '-o', 'pid=,lstart=,command=', '-p', pids.join(',')],
-    { maxBuffer: 8 * 1024 * 1024 }
+    opts
   ).catch(() => ({ stdout: '' }));
   return parseWorkerProcesses(stdout);
 }
@@ -398,10 +399,10 @@ export function buildHierarchy({
         id: a.id,
         name: a.description || a.agentType || null,
         role: null,
-        state: alive && !a.ended && now - a.updatedAt < STALE_MS ? 'working' : 'done',
+        state: !alive || a.ended ? 'done' : now - a.updatedAt < STALE_MS ? 'working' : null,
         topic: a.agentType,
         startedAt: a.startedAt,
-        endedAt: alive && !a.ended && now - a.updatedAt < STALE_MS ? null : a.updatedAt,
+        endedAt: !alive || a.ended ? a.updatedAt : null,
         updatedAt: a.updatedAt,
         attachId: card.attachId,
         noPaneReason: card.attachId ? null : 'sub-agent of a worker without a pane',
@@ -418,15 +419,17 @@ export function buildHierarchy({
     return now - last <= WINDOW_MS;
   };
 
-  // topic of a role holder: the newest Postfach topic it sent or got (mw uses the sender's address as topic of its own reports)
-  const topicOf = new Map();
+  // topic of a role holder: the newest Postfach topic it sent, else the newest it got (mw uses the sender's address as topic of its own reports)
+  const sent = new Map();
+  const got = new Map();
   for (const m of messages) {
     if (!m.thema || [m.von, m.an].some((a) => a.toLowerCase() === m.thema.toLowerCase())) continue;
-    for (const a of [m.von, m.an]) if (roleOf.has(a)) topicOf.set(a, m.thema);
+    if (roleOf.has(m.von)) sent.set(m.von, m.thema);
+    if (roleOf.has(m.an)) got.set(m.an, m.thema);
   }
   const roleCard = (s, role) => ({
     ...sessionCard(s, role, now),
-    topic: topicOf.get(s.id) ?? null,
+    topic: sent.get(s.id) ?? got.get(s.id) ?? null,
   });
 
   const domains = new Map();
@@ -474,16 +477,22 @@ export async function agentHierarchy({
 } = {}) {
   const sources = {};
   const since = new Date(now - 7 * WINDOW_MS).toISOString();
-  const postfach = await readPostfach(postfachPath(env), { since }).catch((e) => ({
+  const postfach = await readPostfach(postfachPath(env), { since }).catch(() => ({
     messages: [],
-    status: `error: ${e.message}`,
+    status: 'error', // no message: it can carry local paths
   }));
   sources.postfach = postfach.status;
-  const processes = await readWorkerProcesses().catch(() => {
-    sources.processes = 'error';
-    return [];
-  });
-  sources.processes ??= 'ok';
+  const processes =
+    (await readWorkerProcesses().then(
+      (list) => {
+        sources.processes = list ? 'ok' : 'unsupported';
+        return list;
+      },
+      () => {
+        sources.processes = 'error';
+        return null;
+      }
+    )) ?? [];
   const locks = readRoleLocks(path.join(mwStateDir(env), 'rollen'));
   const domainRoles = readDomainRoles(env);
   const input = {

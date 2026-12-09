@@ -13,12 +13,17 @@ export function useAgentMap(active: boolean) {
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
   const inFlight = useRef(false);
+  const queued = useRef(false);
   // shares the agents SSE of the window (no own EventSource: 6 connections per host)
   const { sessions } = useAgentSessions({ active });
 
-  const refresh = useCallback(async () => {
+  // `queue`: a session change during a running request loads once more afterwards (a poll just waits for the next tick)
+  const refresh = useCallback(async function load(queue = false): Promise<void> {
     // one request at a time: fetchWithRetry backs off up to 7 s on a 5xx, a newer poll would drop it and hide the error
-    if (inFlight.current) return;
+    if (inFlight.current) {
+      if (queue) queued.current = true;
+      return;
+    }
     inFlight.current = true;
     const id = ++requestId.current;
     try {
@@ -31,13 +36,17 @@ export function useAgentMap(active: boolean) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       inFlight.current = false;
+      if (queued.current) {
+        queued.current = false;
+        void load();
+      }
     }
   }, []);
 
   useEffect(() => {
     if (!active) return;
     const ids = requestId; // a counter, not a DOM ref: bumping it drops the answer of a request still running
-    const stop = pollWhileVisible(refresh, REFRESH_MS);
+    const stop = pollWhileVisible(() => refresh(), REFRESH_MS);
     return () => {
       stop();
       ids.current++;
@@ -45,7 +54,7 @@ export function useAgentMap(active: boolean) {
   }, [active, refresh]);
 
   useEffect(() => {
-    if (active && sessions.length) void refresh();
+    if (active && sessions.length) void refresh(true);
   }, [active, sessions, refresh]);
 
   return { data, error, refresh };

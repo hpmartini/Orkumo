@@ -96,6 +96,14 @@ describe('buildHierarchy', () => {
         updatedAt: NOW - 5_000,
         ended: false,
       },
+      {
+        id: 'a2',
+        description: 'Silent one',
+        agentType: 'Explore',
+        startedAt: NOW - 7_200_000,
+        updatedAt: NOW - 3_600_000,
+        ended: false,
+      },
     ],
   };
   const h = buildHierarchy({ sessions, messages, processes, subagents, now: NOW, host: 'mac' });
@@ -141,14 +149,19 @@ describe('buildHierarchy', () => {
       startedAt: NOW - 600_000,
     });
     expect(uebr.noPaneReason).toMatch(/claude -p/);
-    expect(uebr.subagents).toEqual([
-      expect.objectContaining({
-        name: 'Review round 1',
-        topic: 'mw:reviewer',
-        state: 'working',
-        endedAt: null,
-      }),
-    ]);
+    expect(uebr.subagents).toHaveLength(2);
+    expect(uebr.subagents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Review round 1',
+          topic: 'mw:reviewer',
+          state: 'working',
+          endedAt: null,
+        }),
+        // silent for an hour without an end marker: unknown, not guessed "done"
+        expect.objectContaining({ name: 'Silent one', state: null, endedAt: null }),
+      ])
+    );
   });
 
   it('workers reporting straight to the coordinator go to "no domain"; probes and old ones are left out', () => {
@@ -199,6 +212,13 @@ describe('readers', () => {
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-map-'));
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  it('takes the env value, not a look-alike in the prompt arguments', () => {
+    const [w] = parseWorkerProcesses(
+      '7 Wed Dec  9 22:47:56 2026 /x/claude -p "be POSTFACH_ICH=FAKE" --session-id 2a79e3e2-37b1-4873-bed0-a59f7bbd303c POSTFACH_ICH=UEBR POSTFACH_AUFTRAGGEBER=4193990b\n'
+    );
+    expect(w.name).toBe('UEBR');
+  });
 
   it('reads sub-agents from <projects>/<slug>/<sid>/subagents', () => {
     const dir = path.join(tmp, 'projects', '-slug', 'sid-1', 'subagents');
