@@ -1,0 +1,127 @@
+// AC-3 check of the header redesign: everything above the pane content (title bar, summary bar,
+// pane tabs, pane headers, thread tabs) at every width, alone and split, both thread layouts.
+// FAIL when a header element scrolls sideways, a control is clipped, off-screen or covered, or a
+// header row wraps. Runs against the isolated instance (kopf-instance.sh, kopf-fixture.mjs).
+// Usage: NODE_PATH=<dir with playwright> node scripts/review/kopf-header-check.cjs <out dir> [ui] [api]
+// Writes <out>/check.md, <out>/console.txt and <out>/<w>-<split|single>-<layout>.png; exit 1 on FAIL.
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const { openBusy } = require('./kopf-setup.cjs');
+
+const [out = 'docs/nachweise/kopfbereich/nachher', UI = 'http://localhost:5681', API = 'http://localhost:3681/api'] =
+  process.argv.slice(2);
+// 1024 = the Electron window's minWidth (electron/main.js), the narrowest the app gets
+const WIDTHS = [1024, 1280, 1600, 2560];
+
+/** Runs in the page: the findings of the header zone */
+function measure() {
+  const vw = innerWidth;
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && +s.opacity > 0;
+  };
+  const panes = [...document.querySelectorAll('[data-agent-pane]')].filter(visible);
+  const heads = panes.map((p) => p.firstElementChild).filter(Boolean);
+  const strips = [...document.querySelectorAll('[data-thread-tabs]')].filter(visible);
+  const bottom = Math.max(80, ...[...heads, ...strips].map((e) => e.getBoundingClientRect().bottom));
+  // inside a pane only its header and thread strip count, never the (scrolled) chat below
+  const inZone = (el) => {
+    const pane = el.closest('[data-agent-pane]');
+    if (pane) return [...heads, ...strips].some((h) => h.contains(el));
+    const r = el.getBoundingClientRect();
+    return r.top >= -2 && r.bottom <= bottom + 1;
+  };
+  const name = (el) =>
+    (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || el.tagName)
+      .trim()
+      .replace(/\s+/g, ' ')
+      .slice(0, 50);
+  const findings = [];
+  // 1. sideways scrolling
+  for (const el of document.querySelectorAll('body *')) {
+    if (!visible(el) || !inZone(el)) continue;
+    const ox = getComputedStyle(el).overflowX;
+    if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1)
+      findings.push(`scrollbar: <${el.tagName.toLowerCase()} ${[...el.attributes].map((a) => a.name).filter((n) => n.startsWith('data-') || n === 'role').join(' ')}> ${el.scrollWidth}>${el.clientWidth}px`);
+  }
+  // 2. controls clipped, off-screen or covered
+  const controls = [...document.querySelectorAll('button, [role="tab"], a[href], input, select')].filter(
+    (el) => visible(el) && inZone(el)
+  );
+  for (const el of controls) {
+    const r = el.getBoundingClientRect();
+    if (r.left < -1 || r.right > vw + 1) {
+      findings.push(`off-screen: "${name(el)}"`);
+      continue;
+    }
+    let clipped = false;
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const ar = a.getBoundingClientRect();
+      if (r.left < ar.left - 1 || r.right > ar.right + 1 || r.top < ar.top - 1 || r.bottom > ar.bottom + 1) {
+        clipped = true;
+        break;
+      }
+    }
+    if (clipped) {
+      findings.push(`clipped: "${name(el)}"`);
+      continue;
+    }
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (hit && !el.contains(hit) && !hit.contains(el)) findings.push(`covered: "${name(el)}" by <${hit.tagName.toLowerCase()}> "${name(hit)}"`);
+  }
+  // 3. header rows that wrap (one line each)
+  for (const h of heads) {
+    const ht = h.getBoundingClientRect().height;
+    if (ht > 36) findings.push(`wraps: pane header "${name(h).slice(0, 30)}" ${Math.round(ht)}px high`);
+  }
+  const newTask = [...document.querySelectorAll('button')].find((b) => /New task/.test(b.textContent));
+  const bar = newTask?.closest('[class*="border-b"]');
+  if (bar && bar.getBoundingClientRect().height > 44)
+    findings.push(`wraps: summary bar ${Math.round(bar.getBoundingClientRect().height)}px high`);
+  for (const s of strips) {
+    const tabs = s.querySelectorAll('[role="tab"]').length;
+    if (s.getBoundingClientRect().height > 36) findings.push(`wraps: thread tabs ${Math.round(s.getBoundingClientRect().height)}px`);
+    findings.push(`info: thread strip ${Math.round(s.getBoundingClientRect().width)}px shows ${tabs} tabs`);
+  }
+  return { bottom: Math.round(bottom), controls: controls.length, findings };
+}
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch();
+  const lines = ['# Kopfbereich: AC-3-Prüfung', '', `UI ${UI} · ${new Date().toISOString()}`, ''];
+  const consoleLines = [];
+  let fails = 0;
+  for (const layout of ['side', 'tabs'])
+    for (const split of [false, true])
+      for (const w of WIDTHS) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: w > 2000 ? 1440 : 900 } });
+        await ctx.addInitScript((l) => localStorage.setItem('agents-ui.threadLayout', l), layout);
+        const p = await ctx.newPage();
+        const tag = `${w}-${split ? 'split' : 'single'}-${layout}`;
+        p.on('console', (m) => ['error', 'warning'].includes(m.type()) && consoleLines.push(`[${tag}] [${m.type()}] ${m.text()}`));
+        p.on('pageerror', (e) => consoleLines.push(`[${tag}] [pageerror] ${e.message}`));
+        await openBusy(p, UI, API, { split });
+        const r = await p.evaluate(measure);
+        await p.screenshot({ path: path.join(out, `${tag}.png`), clip: { x: 0, y: 0, width: w, height: Math.min(r.bottom + 40, 400) } });
+        const bad = r.findings.filter((f) => !f.startsWith('info:'));
+        fails += bad.length;
+        lines.push(`## ${tag}: ${bad.length ? `FAIL (${bad.length})` : 'PASS'}`, '', `Kopfzone bis y=${r.bottom}px, ${r.controls} Controls geprüft`, '', ...r.findings.map((f) => `- ${f}`), '');
+        await ctx.close();
+        // the API allows 500 requests a minute (config/defaults.js RATE_LIMIT); a page load takes ~100
+        await new Promise((r) => setTimeout(r, 15_000));
+      }
+  await browser.close();
+  lines.splice(3, 0, `Ergebnis: ${fails ? `FAIL, ${fails} Befunde` : 'PASS, 0 Befunde'}`, '');
+  fs.writeFileSync(path.join(out, 'check.md'), lines.join('\n'));
+  fs.writeFileSync(path.join(out, 'console.txt'), consoleLines.join('\n') + '\n');
+  console.log(lines.slice(0, 5).join('\n'));
+  process.exit(fails ? 1 : 0);
+})().catch((e) => {
+  console.error(e);
+  process.exit(2);
+});
