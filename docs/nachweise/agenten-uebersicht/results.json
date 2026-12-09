@@ -1,0 +1,79 @@
+{
+  "AC-6 1024": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 9
+  },
+  "AC-6 1024 rail": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 9
+  },
+  "AC-6 1280": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 9
+  },
+  "AC-6 1280 rail": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 9
+  },
+  "AC-6 1600": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 9
+  },
+  "AC-6 1600 rail": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 9
+  },
+  "AC-6 2560": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 9
+  },
+  "AC-6 2560 rail": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 9
+  },
+  "AC-2 stacks open": {
+    "ok": true,
+    "cards": 28
+  },
+  "AC-4": {
+    "ok": true,
+    "worker": "INBX",
+    "before": "INBXblocked·runtime unknowninbox-komfortno session known for this address",
+    "after": "INBXdone·runtime unknownagent-map-e2eno session known for this address",
+    "ms": 246,
+    "noReload": true
+  },
+  "AC-3": {
+    "ok": true,
+    "clicked": "General-Director",
+    "url": "/agents?attach=090adfa4",
+    "paneShown": true
+  },
+  "AC-7 states": {
+    "ok": true,
+    "loading": true,
+    "empty": true,
+    "error": true
+  },
+  "AC-7 console": {
+    "ok": true,
+    "lines": 46,
+    "unexpected": []
+  }
+}

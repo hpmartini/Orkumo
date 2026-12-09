@@ -1,0 +1,38 @@
+{
+  "node": "Node_0",
+  "host": "MadMac",
+  "coordinator": "General-Director",
+  "domains": [
+    {
+      "domain": "website",
+      "orchestrator": "🌐 ORCH: Website-Orchestrator",
+      "workers": []
+    },
+    {
+      "domain": "app",
+      "orchestrator": "🧭 APPOR: APP-Orchestrator",
+      "workers": [
+        "UEBR [working] 0 sub-agents",
+        "OKTX [blocked] 0 sub-agents",
+        "INBX [blocked] 0 sub-agents"
+      ]
+    },
+    {
+      "domain": "main",
+      "orchestrator": "main-orchestrator",
+      "workers": []
+    },
+    {
+      "domain": "no domain",
+      "orchestrator": null,
+      "workers": [
+        "AUFR [blocked] 10 sub-agents",
+        "web-tools [blocked] 0 sub-agents",
+        "ENTK [blocked] 6 sub-agents",
+        "KOPF [done] 0 sub-agents",
+        "DOMO [blocked] 0 sub-agents"
+      ]
+    }
+  ],
+  "checksum": "5b9a0ccafe7c54a693209fd7a1423c26e2e2dab7e266a6f296e499f84d79396f,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

@@ -418,6 +418,17 @@ export function buildHierarchy({
     return now - last <= WINDOW_MS;
   };
 
+  // topic of a role holder: the newest Postfach topic it sent or got (mw uses the sender's address as topic of its own reports)
+  const topicOf = new Map();
+  for (const m of messages) {
+    if (!m.thema || [m.von, m.an].some((a) => a.toLowerCase() === m.thema.toLowerCase())) continue;
+    for (const a of [m.von, m.an]) if (roleOf.has(a)) topicOf.set(a, m.thema);
+  }
+  const roleCard = (s, role) => ({
+    ...sessionCard(s, role, now),
+    topic: topicOf.get(s.id) ?? null,
+  });
+
   const domains = new Map();
   for (const role of domainRoles) {
     const id = role.replace(/-orchestrator$/, '');
@@ -432,7 +443,7 @@ export function buildHierarchy({
   const domainList = [...domains.entries()]
     .map(([role, d]) => {
       const s = pick(role);
-      d.orchestrator = s ? sessionCard(s, role, now) : null;
+      d.orchestrator = s ? roleCard(s, role) : null;
       d.workers.sort(
         (a, b) => order[a.state] - order[b.state] || (b.updatedAt ?? 0) - (a.updatedAt ?? 0)
       );
@@ -447,7 +458,7 @@ export function buildHierarchy({
     host,
     local: true,
     clusterCoordinator: true,
-    coordinator: coord ? sessionCard(coord, COORDINATOR_ROLE, now) : null,
+    coordinator: coord ? roleCard(coord, COORDINATOR_ROLE) : null,
     domains: domainList,
   };
   const empty = !node.coordinator && !domainList.length;

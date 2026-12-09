@@ -36,10 +36,11 @@ export function useAgentMap(active: boolean) {
 
   useEffect(() => {
     if (!active) return;
+    const ids = requestId; // a counter, not a DOM ref: bumping it drops the answer of a request still running
     const stop = pollWhileVisible(refresh, REFRESH_MS);
     return () => {
       stop();
-      requestId.current++;
+      ids.current++;
     };
   }, [active, refresh]);
 

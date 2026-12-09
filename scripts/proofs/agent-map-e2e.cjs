@@ -1,3 +1,4 @@
+/* global localStorage, document, window -- these run inside the page via page.evaluate */
 /**
  * Browser proofs of the agent map (AC-3, AC-4, AC-6, AC-7) against a running Orkumo dev server whose API reads a
  * COPY of the Postfach DB (POSTFACH_DB). Never point it at the live DB: AC-4 writes one message into the copy.
@@ -144,7 +145,8 @@ const sqlite = () => {
     const pane = page.getByText(id ?? '-', { exact: true }).first();
     const paneShown = await pane.waitFor({ timeout: 30_000 }).then(() => true, () => false);
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: path.join(out, 'map-ac3-pane.png') });
+    // tab + pane header only: the chat below holds private content
+    await page.screenshot({ path: path.join(out, 'map-ac3-pane.png'), clip: { x: 0, y: 0, width: 1280, height: 145 } });
     check('AC-3', Boolean(id) && paneShown, { clicked: name, url: url.replace(base, ''), paneShown });
     await page.close();
   }
