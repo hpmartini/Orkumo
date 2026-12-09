@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MessagesSquare, Kanban, CircleDot, GitPullRequest, Code2 } from 'lucide-react';
+import { MessagesSquare, Network, Kanban, CircleDot, GitPullRequest, Code2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { ModeEntry } from '../hooks/useModules';
 import { moduleIcon } from './moduleIcon';
@@ -8,6 +8,7 @@ import { reorderIndices, stepIndices } from '@hpmartini/agents-ui/utils/agentWor
 /** Host modes; modes of loaded modules (e.g. Workflows, #165) sit between Agents and Board */
 export const MODES = [
   { path: '/agents', label: 'Agents', icon: MessagesSquare },
+  { path: '/map', label: 'Agent map', icon: Network },
   { path: '/board', label: 'Board', icon: Kanban },
   { path: '/issues', label: 'Issues', icon: CircleDot },
   { path: '/pulls', label: 'Pull Requests', icon: GitPullRequest },
