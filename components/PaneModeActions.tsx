@@ -18,6 +18,8 @@ interface PaneArg {
   /** One report task's details for the maximised threads panel (agents-ui >= 0.4.33) */
   statusTask?: { project: string; task: string };
   onClose?: () => void;
+  /** The header is narrow (agents-ui >= 0.4.72): the button shows its icon only */
+  compact?: boolean;
 }
 
 /**
@@ -115,7 +117,10 @@ export function usePaneModes(modes: ModeEntry[]) {
                   key={m.id}
                   type="button"
                   aria-pressed={shown}
-                  title={shown ? 'Back to the agent (Esc)' : undefined}
+                  aria-label={`Show in ${m.label}`}
+                  title={
+                    shown ? 'Back to the agent (Esc)' : p.compact ? `Show in ${m.label}` : undefined
+                  }
                   onClick={() => set(p.paneId, shown ? null : m.id)}
                   className={`flex items-center gap-1 px-1.5 py-0.5 rounded border shrink-0 ${
                     shown
@@ -123,7 +128,8 @@ export function usePaneModes(modes: ModeEntry[]) {
                       : 'border-gray-600 text-gray-200 hover:border-cursor/60 hover:bg-white/5'
                   }`}
                 >
-                  <Icon size={11} aria-hidden="true" /> Show in {m.label}
+                  <Icon size={11} aria-hidden="true" />
+                  {!p.compact && <span>Show in {m.label}</span>}
                 </button>
               );
             })

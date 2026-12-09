@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Plus, ChevronLeft, ChevronRight, Pencil, FolderTree } from 'lucide-react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import { Plus, ChevronDown, ChevronsLeft, Pencil, FolderTree, Check } from 'lucide-react';
 import type { ProjectContext } from '../types';
 import { contextRoot, groupByRoot } from '../utils/projectDirs';
 
@@ -27,6 +27,17 @@ interface ContextTabsProps {
   projectDirs: string[];
 }
 
+/**
+ * Priority+: the ids of the tabs whose right edge (px, from the strip's left) passes the strip's
+ * width; they leave the strip for the overflow menu, in their order
+ */
+export function overflowingTabs(tabs: { id: string; right: number }[], width: number): string[] {
+  return tabs.filter((t) => t.right > width + 0.5).map((t) => t.id);
+}
+
+const MENU_ROW =
+  'flex items-center py-1.5 text-sm rounded hover:bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cursor';
+
 /** Project contexts (#97) as tabs in the title bar: click switches, drag sorts, double-click edits */
 export const ContextTabs: React.FC<ContextTabsProps> = ({
   contexts,
@@ -39,8 +50,11 @@ export const ContextTabs: React.FC<ContextTabsProps> = ({
   projectDirs,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  // tabs that do not fit: they stay in the strip invisible (so nothing moves) and list in the menu
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [menuAt, setMenuAt] = useState<{ top: number; right: number } | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [grouped, setGrouped] = useState(loadGrouped);
@@ -70,26 +84,50 @@ export const ContextTabs: React.FC<ContextTabsProps> = ({
     );
   }, [contexts, grouped, apps, projectDirs]);
 
-  const updateScrollState = () => {
-    if (containerRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = containerRef.current;
-      setCanScrollLeft(scrollLeft > 0);
-      setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 1);
-    }
+  const measure = () => {
+    const strip = containerRef.current;
+    if (!strip) return;
+    const tabs = [...strip.querySelectorAll<HTMLElement>('[data-context-tab]')].map((el) => ({
+      id: el.dataset.contextTab!,
+      right: el.offsetLeft - strip.offsetLeft + el.offsetWidth,
+    }));
+    const next = overflowingTabs(tabs, strip.clientWidth);
+    setHidden((prev) => (prev.join() === next.join() ? prev : next));
   };
 
-  useEffect(() => {
-    updateScrollState();
-    window.addEventListener('resize', updateScrollState);
-    return () => window.removeEventListener('resize', updateScrollState);
-  }, [contexts]);
+  useLayoutEffect(() => {
+    measure();
+    const strip = containerRef.current;
+    if (!strip) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [entries]);
 
-  const scroll = (direction: 'left' | 'right') => {
-    containerRef.current?.scrollBy({
-      left: direction === 'left' ? -200 : 200,
-      behavior: 'smooth',
-    });
-    setTimeout(updateScrollState, 300);
+  useEffect(() => {
+    if (!menuAt) return;
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"]')?.focus();
+    const away = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (!menuRef.current?.contains(target) && !moreRef.current?.contains(target)) setMenuAt(null);
+    };
+    // the menu sits at the button's place of the moment it opened
+    const close = () => setMenuAt(null);
+    document.addEventListener('mousedown', away);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      window.removeEventListener('resize', close);
+    };
+  }, [menuAt]);
+
+  const hiddenSet = new Set(hidden);
+  const activeHidden = activeId !== null && hiddenSet.has(activeId);
+  const activeName = contexts.find((c) => c.id === activeId)?.name;
+  const toggleMenu = () => {
+    if (menuAt) return setMenuAt(null);
+    const r = moreRef.current!.getBoundingClientRect();
+    setMenuAt({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
   };
 
   const handleDragStart = (e: React.DragEvent, index: number) => {
@@ -124,29 +162,22 @@ export const ContextTabs: React.FC<ContextTabsProps> = ({
   };
 
   return (
-    <div className="flex items-center bg-gray-900 h-10" role="tablist" aria-label="Contexts">
-      {canScrollLeft && (
-        <button
-          onClick={() => scroll('left')}
-          className="px-1 h-full hover:bg-gray-800 text-gray-400 hover:text-white shrink-0"
-          aria-label="Scroll contexts left"
-        >
-          <ChevronLeft size={16} />
-        </button>
-      )}
-
+    <div className="flex min-w-0 items-center bg-gray-900 h-10">
       <div
         ref={containerRef}
-        className="flex-1 flex items-center overflow-x-auto scrollbar-hide"
-        onScroll={updateScrollState}
+        role="tablist"
+        aria-label="Contexts"
+        className="min-w-0 flex-1 flex items-center overflow-hidden"
       >
         {entries.map(({ context, index, label }) => {
           const isActive = activeId === context.id;
+          const away = hiddenSet.has(context.id);
           return (
             <React.Fragment key={context.id}>
               {label && (
                 <span
-                  className="flex items-center h-10 px-2 shrink-0 border-r border-gray-800 text-[10px] font-medium uppercase tracking-wide text-gray-500"
+                  className={`flex items-center h-10 px-2 shrink-0 border-r border-gray-800 text-[10px] font-medium uppercase tracking-wide text-gray-500 ${away ? 'invisible' : ''}`}
+                  aria-hidden={away || undefined}
                   title={label}
                 >
                   {label.split('/').filter(Boolean).pop()}
@@ -167,7 +198,9 @@ export const ContextTabs: React.FC<ContextTabsProps> = ({
                     onSelect(context.id);
                   }
                 }}
-                className={`group relative flex items-center gap-2 px-3 h-10 min-w-[120px] max-w-[220px] cursor-pointer border-r border-gray-800 shrink-0 transition-colors ${
+                data-context-tab={context.id}
+                aria-hidden={away || undefined}
+                className={`group relative flex items-center gap-2 px-3 h-10 min-w-[120px] max-w-[220px] cursor-pointer border-r border-gray-800 shrink-0 transition-colors ${away ? 'invisible' : ''} ${
                   isActive
                     ? 'bg-gray-800 text-white'
                     : 'bg-gray-900 text-gray-400 hover:bg-gray-850 hover:text-gray-200'
@@ -176,7 +209,7 @@ export const ContextTabs: React.FC<ContextTabsProps> = ({
                 }`}
                 role="tab"
                 aria-selected={isActive}
-                tabIndex={0}
+                tabIndex={away ? -1 : 0}
                 title={index < 9 ? `${context.name} (⌘${index + 1})` : context.name}
               >
                 {isActive && <div className="absolute top-0 left-0 right-0 h-0.5 bg-blue-500" />}
@@ -203,14 +236,109 @@ export const ContextTabs: React.FC<ContextTabsProps> = ({
         })}
       </div>
 
-      {canScrollRight && (
+      {hidden.length > 0 && (
         <button
-          onClick={() => scroll('right')}
-          className="px-1 h-full hover:bg-gray-800 text-gray-400 hover:text-white shrink-0"
-          aria-label="Scroll contexts right"
+          ref={moreRef}
+          type="button"
+          onClick={toggleMenu}
+          aria-haspopup="menu"
+          aria-expanded={!!menuAt}
+          aria-label={`${hidden.length} more contexts${activeHidden ? `, active: ${activeName}` : ''}`}
+          title={`${hidden.length} more contexts`}
+          data-context-more
+          className={`flex items-center gap-1 px-2 h-full shrink-0 border-l border-gray-800 text-sm hover:bg-gray-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cursor ${
+            activeHidden ? 'bg-gray-800 text-white' : 'text-gray-400'
+          }`}
         >
-          <ChevronRight size={16} />
+          {/* the active context stays named in the bar even when its tab had to leave */}
+          {activeHidden && <span className="max-w-[140px] truncate">{activeName}</span>}
+          <span className="tabular-nums text-xs text-gray-400">+{hidden.length}</span>
+          <ChevronDown size={14} aria-hidden />
         </button>
+      )}
+      {menuAt && (
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label="More contexts"
+          style={{ top: menuAt.top, right: menuAt.right }}
+          onKeyDown={(e) => {
+            // Escape ends here, not in the views below; Tab leaves and closes
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setMenuAt(null);
+              moreRef.current?.focus();
+              return;
+            }
+            if (e.key === 'Tab') {
+              // focus back on the button first: Tab then moves on from there, not from <body>
+              moreRef.current?.focus();
+              return setMenuAt(null);
+            }
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+            e.preventDefault();
+            const items = [
+              ...(menuRef.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []),
+            ];
+            const i = items.indexOf(document.activeElement as HTMLElement);
+            items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+          }}
+          className="fixed z-[60] min-w-48 max-w-72 max-h-[60vh] overflow-y-auto py-1 rounded-md border border-gray-700 bg-gray-900 shadow-lg shadow-black/40"
+        >
+          {contexts
+            .filter((c) => hiddenSet.has(c.id))
+            .map((c) => (
+              // a context out of the bar keeps what its tab offers: select, edit, a new place
+              <div key={c.id} className="flex items-center pr-1">
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={c.id === activeId}
+                  onClick={() => {
+                    setMenuAt(null);
+                    onSelect(c.id);
+                  }}
+                  className={`${MENU_ROW} flex-1 min-w-0 gap-2 px-3 text-left text-gray-200`}
+                >
+                  <Check
+                    size={13}
+                    aria-hidden
+                    className={c.id === activeId ? 'text-blue-400' : 'invisible'}
+                  />
+                  <span className="truncate">{c.name}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuAt(null);
+                    onEdit(c.id);
+                  }}
+                  className={`${MENU_ROW} px-1.5 text-gray-500 hover:text-white`}
+                  aria-label={`Edit context ${c.name}`}
+                  title="Edit"
+                >
+                  <Pencil size={12} />
+                </button>
+                {/* the bar sorts by drag; ungrouped only, as the tabs */}
+                {!grouped && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuAt(null);
+                      onReorder([c.id, ...contexts.map((x) => x.id).filter((id) => id !== c.id)]);
+                    }}
+                    className={`${MENU_ROW} px-1.5 text-gray-500 hover:text-white`}
+                    aria-label={`Move context ${c.name} to the front`}
+                    title="Move to the front"
+                  >
+                    <ChevronsLeft size={12} />
+                  </button>
+                )}
+              </div>
+            ))}
+        </div>
       )}
 
       <button

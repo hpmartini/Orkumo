@@ -79,6 +79,19 @@ describe('usePaneMailbox', () => {
     expect(one).toHaveBeenCalledWith('m-1');
   });
 
+  it('keeps the count in a narrow pane, the word stays in the label', async () => {
+    list.mockResolvedValue({ messages: [MSG] });
+    const { result } = renderHook(() => usePaneMailbox());
+    const p = { ...pane('agent-bc23915a-1', 'bc23915a'), compact: true };
+    await waitFor(() => {
+      render(<>{result.current.renderPaneActions(p)}</>);
+      expect(screen.getByRole('button', { name: /Inbox 1 unread/ })).toBeInTheDocument();
+    });
+    const button = screen.getAllByRole('button', { name: /Inbox 1 unread/ }).at(-1)!;
+    expect(button).toHaveTextContent('1/1');
+    expect(button).not.toHaveTextContent('Inbox');
+  });
+
   it('offers no button and no view to an agent without messages', async () => {
     list.mockResolvedValue({ messages: [] });
     const { result } = renderHook(() => usePaneMailbox());
