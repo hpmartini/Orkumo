@@ -6,7 +6,7 @@ PASS AC-3 full-text search "Overhead" – 2 of 14
 PASS AC-3 filter type=Status – 2 of 14
 PASS AC-3 clear filters – 14 of 14
 PASS AC-4 relative path rendered as link
-PASS AC-4 path opens via the app file route (/api/files/open*) – {"url":"/api/files/open-in-editor","path":"components/PaneMailbox.tsx","cwd":"/Users/hape/WEBSITES/walz-landing"}
+PASS AC-4 path opens via the app file route (/api/files/open*) – {"url":"/api/files/open-in-editor","path":"components/PaneMailbox.tsx","cwd":"<session cwd>"}
 PASS AC-4 markdown table rendered
 PASS AC-4 external link opens a new window – target=_blank
 PASS AC-5 opened messages are read – 11 of 14

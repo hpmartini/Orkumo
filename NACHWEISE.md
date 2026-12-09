@@ -15,6 +15,15 @@ Vertrag: `~/MAGOS/briefings/2026-12-09-orkumo-inbox-komfort.md` · Bericht: `~/M
 | AC-9  | `npx vitest run` (2277, ohne `DEVORBIT_REMOTE` aus der Shell); `gh pr checks 394`                                                                                                                                                                                                                           | offen                                                                                                                                                                                                                                                                                          |
 | AC-10 | Review Runde 1/2 (mw:reviewer, Opus, nur Vertrag + Diff)                                                                                                                                                                                                                                                    | offen                                                                                                                                                                                                                                                                                          |
 
+REVIEW-2 behoben ohne Review (Runde-2-Grenze): [major] echter Sitzungs-cwd im E2E-Protokoll → `scripts/review/inbox-komfort-e2e.mjs` gibt nur noch `<session cwd>` aus; E2E neu 22/22 PASS, `docs/review/*` ohne `/Users/` (ältere Fassung bleibt in der Branch-Historie: Force-Push nur auf Hapes Wort). Ebenso ohne Review: „Searching…“ bleibt nicht hängen, Suche nur bei neuen Nachrichten, Checkbox-Fokus behält die Tasten, „Clear filters“ hält den Fokus; 25/25 Unit-Tests grün.
+REVIEW-2 offen: [minor] `decodeURI` in agents-ui ChatMarkdown wirft bei `%FF` im Link → App-ErrorBoundary (Fix gehört in agents-ui).
+REVIEW-2 offen: [minor] Auswahl gilt auch für nach Filterwechsel unsichtbare Nachrichten (umkehrbar).
+REVIEW-2 offen: [minor] ArrowRight/Space/Shift+F vom Inbox-Root erreichen die Agents-Rail.
+REVIEW-2 offen: [minor] gespeicherte Typ-/Agent-Filter gelten global; unbekannter Wert filtert im anderen Pane alles weg.
+REVIEW-2 offen: [minor] `agentLimiter` 60/min geteilt; schnelle Triage kann 429 auslösen (sichtbar zurückgerollt).
+REVIEW-2 offen: [minor] Mailbox-Grenze 500 (vorbestehend) verdrängt auch Archivierte.
+REVIEW-1/2 offen: [minor] Postfach-Umschaltung ist Schnittstelle + Mapping; Pane-Zuordnung `an`↔Pane und Archiv-Spalte klärt ENTK (STATUS #20).
+
 Datenquelle (Vorgabe GD): `services/mailSource.ts` – `MailSource` (list/read/update), `queueSource`, `fromPostfach` (thema→topic, typ→type, quittiert→readAt); an ENTK als STATUS #20.
 
 # Nachweise: Eingabefeld mit Markdown-Inline-Rendering (Worker WYSI)

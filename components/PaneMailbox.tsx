@@ -176,6 +176,7 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange, source }: V
     if (!q) {
       setHits(null);
       setSearchError(null);
+      setSearching(false);
       return;
     }
     let live = true;
@@ -195,7 +196,7 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange, source }: V
       live = false;
       clearTimeout(timer);
     };
-  }, [query, source, messages]);
+  }, [query, source, messages.length]);
 
   const shown = useMemo(
     () => visibleMail(messages, prefs, { archived, hits, now }),
@@ -290,7 +291,10 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange, source }: V
 
   const onKeyDown = (e: KeyboardEvent) => {
     const target = e.target as HTMLElement;
-    const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
+    // a ticked checkbox keeps the inbox keys; text fields and selects keep theirs
+    const typing =
+      ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) &&
+      (target as HTMLInputElement).type !== 'checkbox';
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -556,6 +560,7 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange, source }: V
                   onClick={() => {
                     setQuery('');
                     setPrefs((p) => ({ ...p, read: 'all', type: '', agent: '', range: 'any' }));
+                    root.current?.focus();
                   }}
                   className={`text-blue-300 hover:text-blue-200 ${FOCUS}`}
                 >

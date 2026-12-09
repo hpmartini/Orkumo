@@ -151,7 +151,8 @@ try {
   check(
     'AC-4 path opens via the app file route (/api/files/open*)',
     opened.length > 0,
-    JSON.stringify(opened[0] ?? null)
+    // the cwd is a real session folder of the host: only say whether one came along
+    JSON.stringify(opened[0] && { ...opened[0], cwd: opened[0].cwd ? '<session cwd>' : null })
   );
   await shot('4-markdown-pfade');
   await rows().filter({ hasText: 'GD: Screenshots' }).first().locator('button').first().click();
