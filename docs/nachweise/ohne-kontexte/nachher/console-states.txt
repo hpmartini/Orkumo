@@ -1,0 +1,8 @@
+[error-loading] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
+[error-loading] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[error-loading] [error] Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[empty] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
+[menus] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
+[menus] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
+[menus] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[menus] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)

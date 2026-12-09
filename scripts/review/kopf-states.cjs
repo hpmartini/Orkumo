@@ -51,8 +51,9 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
     await top(p, 'fehler', 300);
     log.push(`${failed ? 'PASS' : 'FAIL'} error: a failed poll shows the failure with "Try again", the last list stays (forced 500)`);
     mode = 'slow';
-    await p.getByRole('button', { name: /try again/i }).first().click();
-    const loading = await p.locator('[data-threads-status]:not([role="alert"]):visible').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+    // the threads' own retry, not the transcript's "Try again" further down
+    await p.locator('[data-threads-status][role="alert"]:visible').first().click();
+    const loading = await p.locator('[data-thread-controls] [role="status"]:visible').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
     await top(p, 'laden', 300);
     log.push(`${loading ? 'PASS' : 'FAIL'} loading: "Try again" shows the loading row while the route is late (8 s delay)`);
     await ctx.close();
