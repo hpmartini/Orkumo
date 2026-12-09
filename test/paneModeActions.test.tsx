@@ -129,3 +129,13 @@ describe('paneModeHost', () => {
     expect(result.current.renderPaneView(a)).toBeNull();
   });
 });
+
+describe('usePaneModes in a narrow pane', () => {
+  it('shows the icon only, its words stay in the label and the tooltip', () => {
+    const { result } = renderHook(() => usePaneModes([STATUS]));
+    render(<>{result.current.renderPaneActions({ ...pane('omp-1'), compact: true })}</>);
+    const button = screen.getByRole('button', { name: 'Show in Status' });
+    expect(button).toHaveAttribute('title', expect.stringContaining('Show in Status'));
+    expect(button).not.toHaveTextContent('Show in');
+  });
+});

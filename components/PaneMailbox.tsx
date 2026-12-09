@@ -41,6 +41,8 @@ const FOCUS = 'focus-visible:outline focus-visible:outline-1 focus-visible:outli
 interface PaneArg {
   paneId: string;
   session: { id: string };
+  /** The header is narrow (agents-ui >= 0.4.72): icon and count only */
+  compact?: boolean;
 }
 
 /** The metadata of a message, one field each; what is not known says so (no invented values) */
@@ -820,7 +822,9 @@ export function usePaneMailbox(source: MailSource = queueSource) {
                 : 'border-gray-600 text-gray-200 hover:border-cursor/60 hover:bg-white/5'
             }`}
           >
-            <Inbox size={11} aria-hidden="true" /> Inbox
+            <Inbox size={11} aria-hidden="true" />
+            {/* a narrow header (agents-ui compact) keeps the count; the words are in the label */}
+            {!p.compact && 'Inbox'}
             <span className="tabular-nums text-gray-300">
               {unread > 0 ? `${unread}/${inbox.length}` : inbox.length}
             </span>

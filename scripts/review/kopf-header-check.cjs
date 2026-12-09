@@ -1,3 +1,4 @@
+/* global document, getComputedStyle, innerWidth, localStorage -- page.evaluate and init scripts run in the browser */
 // AC-3 check of the header redesign: everything above the pane content (title bar, summary bar,
 // pane tabs, pane headers, thread tabs) at every width, alone and split, both thread layouts.
 // FAIL when a header element scrolls sideways, a control is clipped, off-screen or covered, or a
