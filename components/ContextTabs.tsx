@@ -270,7 +270,11 @@ export const ContextTabs: React.FC<ContextTabsProps> = ({
               moreRef.current?.focus();
               return;
             }
-            if (e.key === 'Tab') return setMenuAt(null);
+            if (e.key === 'Tab') {
+              // focus back on the button first: Tab then moves on from there, not from <body>
+              moreRef.current?.focus();
+              return setMenuAt(null);
+            }
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
             e.preventDefault();
             const items = [
