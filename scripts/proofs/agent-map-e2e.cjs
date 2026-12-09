@@ -20,8 +20,13 @@ const real = (p) => {
     return path.resolve(p);
   }
 };
-const liveDb = process.env.POSTFACH_DB || path.join(process.env.XDG_STATE_HOME || path.join(require('node:os').homedir(), '.local', 'state'), 'postfach', 'postfach.db');
-if (!dbCopy || real(dbCopy) === real(liveDb)) {
+// both: the default path and POSTFACH_DB (the proof server's shell may export the copy there)
+const liveDbs = [
+  path.join(process.env.XDG_STATE_HOME || path.join(require('node:os').homedir(), '.local', 'state'), 'postfach', 'postfach.db'),
+  path.join(require('node:os').homedir(), '.local', 'state', 'postfach', 'postfach.db'),
+  process.env.POSTFACH_DB,
+].filter(Boolean);
+if (!dbCopy || liveDbs.some((p) => real(p) === real(dbCopy))) {
   console.error('usage: agent-map-e2e.cjs <app url> <COPY of postfach.db> <out dir>');
   process.exit(2);
 }
