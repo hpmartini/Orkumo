@@ -157,6 +157,7 @@ try {
   await rows().filter({ hasText: 'GD: Screenshots' }).first().locator('button').first().click();
   await p.waitForTimeout(800);
   check('AC-4 markdown table rendered', (await pane().locator('table').count()) > 0);
+  await pane().locator('table').first().scrollIntoViewIfNeeded();
   await shot('4-markdown-tabelle');
   await rows().filter({ hasText: 'rc.103' }).first().locator('button').first().click();
   await p.waitForTimeout(800);

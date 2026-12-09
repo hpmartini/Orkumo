@@ -20,4 +20,4 @@ PASS AC-7 empty state with clear action
 PASS AC-7 loading state
 PASS AC-7 error state with retry
 PASS AC-7 retry clears the error
-console: 7 lines, 2 errors
+console: 9 lines, 3 errors
