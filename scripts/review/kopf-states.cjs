@@ -8,8 +8,11 @@ const path = require('path');
 const { chromium } = require('playwright');
 const { openBusy } = require('./kopf-setup.cjs');
 
-const [out = 'docs/nachweise/kopfbereich/nachher', UI = 'http://localhost:5681', API = 'http://localhost:3681/api'] =
-  process.argv.slice(2);
+const [
+  out = 'docs/nachweise/kopfbereich/nachher',
+  UI = 'http://localhost:5681',
+  API = 'http://localhost:3681/api',
+] = process.argv.slice(2);
 const THREADS = '**/api/orchestrator/threads?*';
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -20,21 +23,29 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   const consoleLines = [];
   const page = async (tag, width) => {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
-    // the threads strip (header row) shows in the tabs layout
+    // list hidden: the thread controls (state, All threads, +, toggle) sit in the pane header
     await ctx.addInitScript(() => localStorage.setItem('agents-ui.threadLayout', 'tabs'));
     const p = await ctx.newPage();
-    p.on('console', (m) => ['error', 'warning'].includes(m.type()) && consoleLines.push(`[${tag}] [${m.type()}] ${m.text()}`));
+    p.on(
+      'console',
+      (m) =>
+        ['error', 'warning'].includes(m.type()) &&
+        consoleLines.push(`[${tag}] [${m.type()}] ${m.text()}`)
+    );
     p.on('pageerror', (e) => consoleLines.push(`[${tag}] [pageerror] ${e.message}`));
     return { ctx, p };
   };
   const top = (p, name, height = 230) =>
-    p.screenshot({ path: path.join(out, `states-${name}.png`), clip: { x: 0, y: 0, width: p.viewportSize().width, height } });
+    p.screenshot({
+      path: path.join(out, `states-${name}.png`),
+      clip: { x: 0, y: 0, width: p.viewportSize().width, height },
+    });
   const openRelease = async (p) => {
     await p.goto(`${UI}/agents`);
     await p.getByText('Release 4.2 orchestrator').first().dblclick();
   };
 
-  // error, then loading: the strip shows once the first list is in (it names the orchestrator);
+  // error, then loading: the controls show once the first list is in (it names the orchestrator);
   // a later poll fails (forced 500), then "Try again" meets a slow route
   {
     const { ctx, p } = await page('error-loading', 1280);
@@ -45,16 +56,35 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
       return r.fallback();
     });
     await openRelease(p);
-    await p.locator('[data-thread-tabs]:visible').first().waitFor({ timeout: 15000 });
+    await p.locator('[data-thread-controls]:visible').first().waitFor({ timeout: 15000 });
     mode = 'fail';
-    const failed = await p.locator('[data-threads-status][role="alert"]:visible').first().waitFor({ timeout: 25000 }).then(() => true, () => false);
+    const failed = await p
+      .locator('[data-threads-status][role="alert"]:visible')
+      .first()
+      .waitFor({ timeout: 25000 })
+      .then(
+        () => true,
+        () => false
+      );
     await top(p, 'fehler', 300);
-    log.push(`${failed ? 'PASS' : 'FAIL'} error: a failed poll shows the failure with "Try again", the last list stays (forced 500)`);
+    log.push(
+      `${failed ? 'PASS' : 'FAIL'} error: a failed poll shows the failure with "Try again", the last list stays (forced 500)`
+    );
     mode = 'slow';
-    await p.getByRole('button', { name: /try again/i }).first().click();
-    const loading = await p.locator('[data-threads-status]:not([role="alert"]):visible').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+    // the threads' own retry, not the transcript's "Try again" further down
+    await p.locator('[data-threads-status][role="alert"]:visible').first().click();
+    const loading = await p
+      .locator('[data-thread-controls] [role="status"]:visible')
+      .first()
+      .waitFor({ timeout: 5000 })
+      .then(
+        () => true,
+        () => false
+      );
     await top(p, 'laden', 300);
-    log.push(`${loading ? 'PASS' : 'FAIL'} loading: "Try again" shows the loading row while the route is late (8 s delay)`);
+    log.push(
+      `${loading ? 'PASS' : 'FAIL'} loading: "Try again" shows the loading row while the route is late (8 s delay)`
+    );
     await ctx.close();
   }
   // empty: no pane open, the header has its two bars only
@@ -69,28 +99,43 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
     await ctx.close();
   }
   await pause(20000); // API rate limit (500/min)
-  // menus at the narrowest width: contexts overflow, the bar's ⋯, a narrow pane's ⋯
+  // menus at the narrowest width: the title bar's agent tab list, the bar's ⋯, a narrow pane's ⋯
   {
     const { ctx, p } = await page('menus', 1024);
     await openBusy(p, UI, API);
-    await p.locator('[data-context-more]').click();
-    const ctxItems = await p.getByRole('menuitemradio').allTextContents();
-    await top(p, 'menu-kontexte', 400);
+    await p.locator('[data-title-tabs] button[aria-label^="All tabs"]').click();
+    const tabItems = await p
+      .getByRole('menu', { name: 'All tabs' })
+      .getByRole('menuitem')
+      .allTextContents();
+    const box = await p.getByRole('menu', { name: 'All tabs' }).boundingBox();
+    await top(p, 'menu-agent-tabs', 400);
     await p.keyboard.press('Escape');
-    log.push(`${ctxItems.length > 0 ? 'PASS' : 'FAIL'} contexts menu lists the ${ctxItems.length} tabs that left the bar: ${ctxItems.join(', ')}`);
+    log.push(
+      `${tabItems.length > 0 && box && box.y >= 40 ? 'PASS' : 'FAIL'} title bar "All tabs" lists ${tabItems.length} agent tabs below the bar (y=${box && Math.round(box.y)}): ${tabItems.join(', ')}`
+    );
     await p.getByRole('button', { name: 'More actions' }).click();
     const more = await p.getByRole('menuitem').allTextContents();
     await top(p, 'menu-leiste', 300);
     await p.keyboard.press('Escape');
     log.push(`${more.length >= 4 ? 'PASS' : 'FAIL'} bar menu: ${more.join(' | ')}`);
-    await p.locator('[data-chat-pane]:visible').first().getByRole('button', { name: 'Pane actions' }).click();
+    await p
+      .locator('[data-chat-pane]:visible')
+      .first()
+      .getByRole('button', { name: 'Pane actions' })
+      .click();
     const paneItems = await p.getByRole('menuitem').allTextContents();
     await top(p, 'menu-pane', 420);
-    log.push(`${paneItems.some((x) => /Terminal view/.test(x)) ? 'PASS' : 'FAIL'} narrow pane menu: ${paneItems.join(' | ')}`);
+    log.push(
+      `${paneItems.some((x) => /Terminal view/.test(x)) ? 'PASS' : 'FAIL'} narrow pane menu: ${paneItems.join(' | ')}`
+    );
     await ctx.close();
   }
   await browser.close();
-  fs.writeFileSync(path.join(out, 'states.md'), ['# Kopfbereich: Zustände und Menüs', '', ...log.map((l) => `- ${l}`), ''].join('\n'));
+  fs.writeFileSync(
+    path.join(out, 'states.md'),
+    ['# Kopfbereich: Zustände und Menüs', '', ...log.map((l) => `- ${l}`), ''].join('\n')
+  );
   fs.writeFileSync(path.join(out, 'console-states.txt'), consoleLines.join('\n') + '\n');
   console.log(log.join('\n'));
   process.exit(log.some((l) => l.startsWith('FAIL')) ? 1 : 0);

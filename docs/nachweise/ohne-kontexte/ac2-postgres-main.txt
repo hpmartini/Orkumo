@@ -1,0 +1,10 @@
+# Postgres-Warnung: main vs. Branch, gleicher Fake-HOME (FX/home), Kopie der Fixture-Daten, 2026-12-09T22:24:57Z
+== ohne-kontexte-vorher d769ba8
+6:⚠️  Database connection failed: password authentication failed for user "postgres"
+10:   Database: ⚠️  Not connected (using file storage)
+== ohne-kontexte 057025d
+6:⚠️  Database connection failed: password authentication failed for user "postgres"
+10:   Database: ⚠️  Not connected (using file storage)
+/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/ohne-kontexte/server/db/index.js:60:    console.warn('⚠️  Database connection failed:', error.message);
+## server/db: Diff zu origin/main
+(leer = unverändert)

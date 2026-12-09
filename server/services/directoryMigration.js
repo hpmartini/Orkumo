@@ -35,7 +35,7 @@ export function rewriteSettingsText(text, renames, idPairs) {
 /**
  * One-time heal of project directories stored in a non-canonical spelling (e.g. `/Users/x/projects`
  * for `/Users/x/PROJECTS`). Project IDs are sha256(path), so settings referencing the old IDs
- * (contexts, favorites, archive, custom ports...) are remapped. Backs up both files first.
+ * (favorites, archive, custom ports...) are remapped. Backs up both files first.
  * Skipped for this start when a root does not scan: the remap would miss its projects for good.
  */
 export async function migrateDirectorySpelling({ scan = scanAll } = {}) {

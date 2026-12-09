@@ -21,7 +21,6 @@ import {
   isOmpStoreSession,
   shortenPath,
 } from '@hpmartini/agents-ui/utils/agentSessions';
-import { inProjectScope } from '../utils/projectScope';
 import {
   BUCKETS,
   buildRows,
@@ -51,13 +50,10 @@ const errorText = (err: unknown, fallback: string) =>
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400';
 
 /** Dashboard agent table: overview stats as filters, search, grouping and per-row actions */
-export const AgentOverview: React.FC<{ active: boolean; projectPaths?: string[] }> = ({
-  active,
-  projectPaths,
-}) => {
+export const AgentOverview: React.FC<{ active: boolean }> = ({ active }) => {
   const navigate = useNavigate();
-  const { sessions: allSessions, loading, refresh } = useAgentSessions({ active });
-  const contexts = useAgentContexts(active, allSessions);
+  const { sessions, loading, refresh } = useAgentSessions({ active });
+  const contexts = useAgentContexts(active, sessions);
   const [now, setNow] = useState(Date.now);
   const [bucket, setBucket] = useState<AgentBucket | null>(null);
   const [query, setQuery] = useState('');
@@ -70,10 +66,6 @@ export const AgentOverview: React.FC<{ active: boolean; projectPaths?: string[] 
     return () => clearInterval(timer);
   }, [active]);
 
-  const sessions = useMemo(
-    () => allSessions.filter((s) => inProjectScope(s.cwd, projectPaths)),
-    [allSessions, projectPaths]
-  );
   const overview = useMemo(
     () => summarizeAgents(sessions, contexts, now),
     [sessions, contexts, now]

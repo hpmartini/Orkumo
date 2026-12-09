@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Rewrites Orkumo's stored settings after a project folder moved (issue #196): project IDs are
-// sha256(path), so contexts, favorites, archive and ports keyed by the old path would be orphaned.
+// sha256(path), so favorites, archive and ports keyed by the old path would be orphaned.
 // Backs up each file first. Usage: remap-project-path.mjs [--dry-run] <old-root> <new-root> <data-dir>...
 import fs from 'node:fs';
 import path from 'node:path';

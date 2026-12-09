@@ -11,8 +11,8 @@ const TOOLS = [
 ] as const;
 
 /**
- * Dashboard card (#184): global tool versions; with `apps` (context dashboard) also the
- * Node version each project pins, since nvm/fnm switch Node per project.
+ * Dashboard card (#184): global tool versions; with `apps` also the Node version each
+ * project pins, since nvm/fnm switch Node per project.
  */
 export const ToolVersions: React.FC<{ apps?: AppConfig[] }> = ({ apps }) => {
   const [data, setData] = useState<ToolVersionsData | null>(null);
@@ -61,7 +61,7 @@ export const ToolVersions: React.FC<{ apps?: AppConfig[] }> = ({ apps }) => {
           <div className="border-t border-gray-700 pt-3">
             <h4 className="text-xs uppercase tracking-wide text-gray-500 mb-2">Node per project</h4>
             {apps.length === 0 ? (
-              <p className="text-sm text-gray-500">No projects in this context</p>
+              <p className="text-sm text-gray-500">No projects</p>
             ) : (
               <ul className="space-y-1">
                 {apps.map((app) => {

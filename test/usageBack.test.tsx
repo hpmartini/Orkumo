@@ -35,9 +35,9 @@ const app = (entries: string[]) =>
   );
 
 describe('usage page back button (#184 AC-6)', () => {
-  it('returns to the previous view (context dashboard)', async () => {
+  it('returns to the previous view (dashboard)', async () => {
     const view = render(
-      <MemoryRouter initialEntries={['/dashboard?scope=context']}>
+      <MemoryRouter initialEntries={['/dashboard']}>
         <Routes>
           <Route path="/usage" element={<UsageRoute />} />
           <Route path="*" element={<OpenUsage />} />
@@ -46,7 +46,7 @@ describe('usage page back button (#184 AC-6)', () => {
     );
     await userEvent.click(screen.getByText('open'));
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('/dashboard?scope=context');
+    expect(screen.getByTestId('where')).toHaveTextContent('/dashboard');
     view.unmount();
   });
 

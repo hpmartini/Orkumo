@@ -1,0 +1,6 @@
+agents keys: ['capabilities', 'cli', 'daemon', 'sessions', 'userSettings']
+  sessions 11 ['18191bfa', '52594d0b', '553b5df9', '678ace6c', '6bf28217', 'cff59c34', 'd5637067', 'f342dabc', 'omp-01a23c3c-37d9-74a5-bfd5-502c8e0b1ac5', 'omp-01a23f60-fb33-710b-8e69-a917218061db', 'omp-01a23f61-30c3-7499-a4d4-c5d13cca5b8a']
+agent-view orchestrators ['d5637067', 'omp-01a23c3c-37d9-74a5-bfd5-502c8e0b1ac5', '553b5df9'] grouping state threadTabs False
+settings keys ['agentView', 'apiKeys', 'archived', 'autoUpdate', 'board', 'customNames', 'customPorts', 'customProjects', 'favorites', 'favoritesSortMode', 'keyboardShortcuts', 'linkKeys', 'linkTarget', 'preferredIDEs', 'projectMerges', 'remoteAccess', 'version']
+favorites ['e6111fe6702990e1']
+board {"favorites": [], "order": [], "hidden": []}

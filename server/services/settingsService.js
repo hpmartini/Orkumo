@@ -1,7 +1,6 @@
 import fs from 'fs';
 import { randomUUID } from 'crypto';
 import { getDataFilePath, ensureDataDirectory } from './dataPath.js';
-import * as projectContexts from './projectContexts.js';
 import { DEFAULT_OWNER_NAME, GROUPING_REV } from '../schemas/agentViewSettings.js';
 
 // Settings file path - stored in persistent data directory
@@ -27,9 +26,6 @@ const defaultSettings = {
   autoUpdate: true, // Desktop app: check/download updates automatically (read by electron/updater.js)
   agentView: {}, // Claude Code agent view preferences (grouping, layout, dispatch defaults)
   board: {}, // Agent task board: GitHub project source + slice favorites/order/hidden
-  contexts: projectContexts.DEFAULT_CONTEXTS, // Project contexts (#97), see projectContexts.js
-  activeContextId: projectContexts.DEFAULT_CONTEXT_ID,
-  contextState: {}, // Parked per-context values of the inactive contexts
   version: 1, // Settings schema version for future migrations
 };
 
@@ -72,6 +68,7 @@ export const DEFAULT_AGENT_VIEW_SETTINGS = {
   },
   disabled: false, // Mirrors the CLI `disableAgentView` setting
   chatSubmitKey: 'mod+enter', // 'enter' | 'mod+enter': key that sends a chat message (#189)
+  threadTabs: false, // chat pane: horizontal thread tabs instead of the thread list (setting)
   dispatch: {
     harness: 'omp', // default harness of new agents (#195); Claude Code stays one pick away
     model: null,
@@ -111,6 +108,41 @@ function ensureSettingsFile() {
   }
 }
 
+// Keys of the removed project contexts (#97); only the migration below still names them
+const CONTEXT_KEYS = ['contexts', 'activeContextId', 'contextState'];
+// a read-only data dir fails on every read: say it once
+let dropFailed = false;
+
+/**
+ * Drops the project context keys once. The file is backed up first (`settings.json.bak-<time>`,
+ * like directoryMigration.js) and rewritten, so the backup is not repeated. Favorites, board
+ * slices and agent tabs of the last active context stay; those parked for the other contexts
+ * remain only in the backup.
+ */
+export function dropContexts(settings, file = SETTINGS_FILE) {
+  if (!CONTEXT_KEYS.some((k) => k in settings)) return;
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backup = `${file}.bak-${stamp}`;
+  const tmp = `${file}.${process.pid}.tmp`;
+  const kept = Object.fromEntries(
+    Object.entries(settings).filter(([k]) => !CONTEXT_KEYS.includes(k))
+  );
+  try {
+    fs.copyFileSync(file, backup);
+    // temp file + rename: a crash mid-write leaves the old file, not a truncated one
+    fs.writeFileSync(tmp, JSON.stringify(kept, null, 2));
+    fs.renameSync(tmp, file);
+  } catch (error) {
+    // the keys stay in the file, nothing reads them; no backup piles up on every read
+    for (const f of [tmp, backup]) fs.rmSync(f, { force: true });
+    if (!dropFailed) console.error('[Settings] project contexts kept, rewrite failed:', error);
+    dropFailed = true;
+    return;
+  }
+  for (const k of CONTEXT_KEYS) delete settings[k];
+  console.log(`[Settings] project contexts removed (backup suffix .bak-${stamp})`);
+}
+
 /**
  * Read settings from file with automatic migration
  * @returns {object} Settings object
@@ -120,6 +152,9 @@ function readSettings() {
   try {
     const data = fs.readFileSync(SETTINGS_FILE, 'utf-8');
     const loadedSettings = JSON.parse(data);
+
+    // Migrate: project contexts are gone; the active one's values (top level) stay
+    dropContexts(loadedSettings);
 
     // Migrate: Ensure preferredIDEs exists (added in v1.1)
     if (!loadedSettings.preferredIDEs) {
@@ -473,14 +508,6 @@ class SettingsService {
     // Clean up favorites
     settings.favorites = settings.favorites.filter((id) => validSet.has(id));
 
-    // Clean up context members and parked favorites of inactive contexts
-    settings.contexts = settings.contexts.map((c) =>
-      c.appIds ? { ...c, appIds: c.appIds.filter((id) => validSet.has(id)) } : c
-    );
-    for (const parked of Object.values(settings.contextState || {})) {
-      if (parked.favorites) parked.favorites = parked.favorites.filter((id) => validSet.has(id));
-    }
-
     // Clean up archived
     settings.archived = settings.archived.filter((id) => validSet.has(id));
 
@@ -642,50 +669,6 @@ class SettingsService {
     settings.board = next;
     writeSettings(settings);
     return next;
-  }
-
-  /** @returns {{contexts: object[], activeContextId: string}} */
-  getContexts() {
-    return projectContexts.listContexts(readSettings());
-  }
-
-  /** @param {{name: string, appIds?: string[]|null, boardFilter?: string[]}} input */
-  createContext(input) {
-    const { settings, context } = projectContexts.createContext(
-      readSettings(),
-      input,
-      randomUUID()
-    );
-    writeSettings(settings);
-    return context;
-  }
-
-  updateContext(id, patch) {
-    const { settings, context } = projectContexts.updateContext(readSettings(), id, patch);
-    writeSettings(settings);
-    return context;
-  }
-
-  reorderContexts(ids) {
-    const settings = projectContexts.reorderContexts(readSettings(), ids);
-    writeSettings(settings);
-    return projectContexts.listContexts(settings);
-  }
-
-  deleteContext(id) {
-    const settings = projectContexts.deleteContext(readSettings(), id);
-    writeSettings(settings);
-    return projectContexts.listContexts(settings);
-  }
-
-  /**
-   * Switches the active context, parking the client's ui state (agent tabs, rail prefs)
-   * @returns {{activeContextId: string, ui: object|null}} ui of the now active context
-   */
-  activateContext(id, ui, from) {
-    const result = projectContexts.activateContext(readSettings(), id, ui, from);
-    writeSettings(result.settings);
-    return { activeContextId: result.settings.activeContextId, ui: result.ui };
   }
 }
 

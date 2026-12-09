@@ -78,10 +78,10 @@ beforeEach(() => {
 });
 
 describe('IssuesPage', () => {
-  it('lists the context issues with board badge and per-repo errors', async () => {
-    renderPage(<IssuesPage active contextId="ctx" sessions={[]} />);
+  it('lists the project issues with board badge and per-repo errors', async () => {
+    renderPage(<IssuesPage active sessions={[]} />);
     await waitFor(() => expect(rows()).toHaveLength(2));
-    expect(fetchIssues).toHaveBeenCalledWith('ctx', 'open', false);
+    expect(fetchIssues).toHaveBeenCalledWith('open', false);
     expect(screen.getByTestId('issues-count')).toHaveTextContent('2');
     expect(screen.getAllByText('Board', { selector: 'span:not([aria-hidden])' })).toHaveLength(1);
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -117,7 +117,7 @@ describe('IssuesPage', () => {
     renderPage(<IssuesPage active sessions={[]} />);
     await waitFor(() => expect(rows()).toHaveLength(2));
     fireEvent.click(screen.getByRole('radio', { name: 'Closed' }));
-    await waitFor(() => expect(fetchIssues).toHaveBeenLastCalledWith(undefined, 'closed', false));
+    await waitFor(() => expect(fetchIssues).toHaveBeenLastCalledWith('closed', false));
     expect(screen.getByTestId('location')).toHaveTextContent('/issues?state=closed');
   });
 
@@ -125,7 +125,7 @@ describe('IssuesPage', () => {
     renderPage(<IssuesPage active sessions={[]} />);
     await waitFor(() => expect(rows()).toHaveLength(2));
     await userEvent.click(screen.getByRole('button', { name: 'Refresh issues' }));
-    expect(fetchIssues).toHaveBeenLastCalledWith(undefined, 'open', true);
+    expect(fetchIssues).toHaveBeenLastCalledWith('open', true);
   });
 
   it('a row opens the issue modal with the sessions from the PR data context', async () => {

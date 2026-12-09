@@ -7,7 +7,7 @@ async function openOrchestrator(page, base) {
   const row = page.getByText('Release 4.2 orchestrator').first();
   await row.waitFor({ timeout: 20_000 });
   await row.dblclick();
-  const pane = page.locator('[data-chat-pane]').first();
+  const pane = page.locator('[data-chat-pane]:visible').first();
   await pane.waitFor({ timeout: 10_000 }).catch(async () => {
     // opened as terminal: switch the pane to the UI view
     await page
@@ -16,7 +16,11 @@ async function openOrchestrator(page, base) {
       .click();
     await pane.waitFor({ timeout: 10_000 });
   });
-  await page.locator('[data-thread-tabs]').first().waitFor({ timeout: 15_000 });
+  // thread tab row (setting on) or the thread controls in the list head / pane header (default)
+  await page
+    .locator('[data-thread-tabs], [data-thread-controls]')
+    .first()
+    .waitFor({ timeout: 15_000 });
   await page.waitForTimeout(1500);
   return pane;
 }

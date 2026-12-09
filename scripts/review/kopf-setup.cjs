@@ -1,7 +1,8 @@
 // Puts the isolated instance into the state of Hape's report (2026-12-09): two orchestrator panes
 // split side by side, both with unread info messages (Inbox button) and the Status module button.
 // Everything through the real UI and routes; the split lives in the page's storage, so every run
-// opens it again. Run kopf-fixture.mjs first (context tabs).
+// opens it again. The other fixture agents open as tabs first, so the title bar's agent tab strip
+// is busy (agent tabs sit where the project context tabs were).
 // Usage: NODE_PATH=<dir with playwright> node scripts/review/kopf-setup.cjs [ui base] [api base]
 const { openOrchestrator } = require('./thread-panel-open.cjs');
 
@@ -21,9 +22,25 @@ const paneIds = (p) =>
     ...new Set(els.filter((e) => e.offsetParent).map((e) => e.getAttribute('data-agent-pane'))),
   ]);
 
+const BUSY_TABS = [
+  'Checkout refactor',
+  'Changelog draft',
+  'Dependency audit',
+  'Docs migration',
+  'Webhook test on CI',
+  'Index tuning',
+];
+
 /** Opens the busy state in `p`: split = false leaves the orchestrator alone in its tab */
 async function openBusy(p, UI, API, { split = true } = {}) {
   const api = call(API);
+  await p.goto(`${UI}/agents`);
+  for (const name of BUSY_TABS) {
+    const row = p.getByText(name).first();
+    await row.waitFor({ timeout: 20_000 });
+    await row.dblclick();
+    await p.waitForTimeout(300);
+  }
   await openOrchestrator(p, UI);
   if (split && (await paneIds(p)).length < 2) {
     await p.getByText('Pricing page copy').first().dblclick();

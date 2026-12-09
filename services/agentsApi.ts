@@ -535,7 +535,7 @@ interface ChatStream {
 /**
  * One chat SSE per agent target (instance), shared by every view of the window. A stream per
  * view held one of Chromium's 6 HTTP/1.1 connections per host each: with 5 UI views and the
- * agents stream open, every other request (context switch, deletes, polls) queued forever.
+ * agents stream open, every other request (route switches, deletes, polls) queued forever.
  */
 const chatStreams = new Map<string, ChatStream>();
 

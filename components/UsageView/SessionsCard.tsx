@@ -9,7 +9,6 @@ import {
   sessionDuration,
   type SessionSort,
 } from '../../utils/usage';
-import { inProjectScope } from '../../utils/projectScope';
 
 const DAYS = 7;
 const TABS: { id: SessionSort; label: string }[] = [
@@ -30,12 +29,10 @@ const baseName = (p: string | null) => (p ? p.replace(/\/+$/, '').split('/').pop
 
 interface SessionsCardProps {
   active: boolean;
-  /** Context dashboard: only sessions whose cwd lies in these projects */
-  projectPaths?: string[];
 }
 
 /** Dashboard card (#184): sessions of the last 7 days, by newest, most tokens or longest run */
-export const SessionsCard: React.FC<SessionsCardProps> = ({ active, projectPaths }) => {
+export const SessionsCard: React.FC<SessionsCardProps> = ({ active }) => {
   const [tab, setTab] = useState<SessionSort>('recent');
   const [data, setData] = useState<UsageSessionsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,11 +53,7 @@ export const SessionsCard: React.FC<SessionsCardProps> = ({ active, projectPaths
     if (active) load();
   }, [active, load]);
 
-  const rows = useMemo(
-    () =>
-      data ? rankSessions(data.sessions, tab, (cwd) => inProjectScope(cwd, projectPaths)) : [],
-    [data, tab, projectPaths]
-  );
+  const rows = useMemo(() => (data ? rankSessions(data.sessions, tab) : []), [data, tab]);
 
   return (
     <section className="rounded-xl border border-gray-700 bg-gray-800 p-4" aria-label="Sessions">

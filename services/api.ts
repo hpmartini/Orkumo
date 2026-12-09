@@ -110,7 +110,7 @@ export async function fetchProjects(): Promise<ProjectEntry[]> {
   return (await response.json()).projects;
 }
 
-/** Disabled projects are hidden from the rail, palette and context pickers */
+/** Disabled projects are hidden from the rail and palette */
 export const setProjectDisabled = (id: string, disabled: boolean) =>
   sendJson(`${API_BASE}/settings/archive/${encodeURIComponent(id)}`, 'PUT', { value: disabled });
 
