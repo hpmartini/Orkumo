@@ -2252,7 +2252,7 @@ const mailStateSchema = z
  * POST /api/agents/mailbox/state {ids, read?, archived?} - mark info messages read/unread and
  * archive or restore them, one or many (the inbox's bulk actions). Nothing is ever deleted.
  */
-app.post('/api/agents/mailbox/state', sameSiteOnly, (req, res) => {
+app.post('/api/agents/mailbox/state', agentLimiter, sameSiteOnly, (req, res) => {
   const parsed = mailStateSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
   const { ids, ...change } = parsed.data;

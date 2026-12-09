@@ -78,7 +78,19 @@ function relativeTime(iso: string | null, now: number): string {
 function readPrefs(): InboxPrefs {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null');
-    return saved && typeof saved === 'object' ? { ...DEFAULT_PREFS, ...saved } : DEFAULT_PREFS;
+    if (!saved || typeof saved !== 'object') return DEFAULT_PREFS;
+    const s = saved as Record<string, unknown>;
+    // a value from an older or broken save falls back to its default instead of breaking the view
+    const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T =>
+      ok.includes(v as T) ? (v as T) : d;
+    return {
+      read: pick(s.read, ['all', 'unread', 'read'], DEFAULT_PREFS.read),
+      type: typeof s.type === 'string' ? s.type : DEFAULT_PREFS.type,
+      agent: typeof s.agent === 'string' ? s.agent : DEFAULT_PREFS.agent,
+      range: pick(s.range, Object.keys(RANGES) as Range[], DEFAULT_PREFS.range),
+      group: pick(s.group, ['none', 'topic', 'agent', 'type'], DEFAULT_PREFS.group),
+      sort: pick(s.sort, ['newest', 'oldest', 'unread'], DEFAULT_PREFS.sort),
+    };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -183,7 +195,7 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange, source }: V
       live = false;
       clearTimeout(timer);
     };
-  }, [query, source]);
+  }, [query, source, messages]);
 
   const shown = useMemo(
     () => visibleMail(messages, prefs, { archived, hits, now }),
@@ -551,7 +563,7 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange, source }: V
                 </button>
               </>
             ) : archived ? (
-              <p>The archive is empty. Archived messages are hidden, never deleted.</p>
+              <p>The archive is empty. Archiving only hides a message; nothing is deleted.</p>
             ) : (
               <p>All caught up: every message is archived. Esc goes back to the agent.</p>
             )}

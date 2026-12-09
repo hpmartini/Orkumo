@@ -279,6 +279,21 @@ describe('inbox comfort', () => {
     }
   });
 
+  it('AC-7 a broken saved setting falls back to its default instead of breaking the view', async () => {
+    localStorage.setItem(
+      'orkumo.inbox.prefs',
+      JSON.stringify({ range: 'decade', group: 'x', sort: 1 })
+    );
+    try {
+      await openInbox();
+      expect(screen.getByLabelText('Time')).toHaveValue('any');
+      expect(screen.getByLabelText('Group')).toHaveValue('topic');
+      expect(screen.getByRole('button', { name: /rc\.103/ })).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem('orkumo.inbox.prefs');
+    }
+  });
+
   it('AC-7 says when the list is stale and lets you retry; a failed message says why', async () => {
     one.mockRejectedValue(new Error('Unknown message id'));
     await openInbox();
