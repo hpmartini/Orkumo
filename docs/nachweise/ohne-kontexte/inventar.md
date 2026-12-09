@@ -6,15 +6,15 @@ agents-ui `SIDE_LIST_PANE`). Tests in Klammern.
 
 ## Entfällt (Kontext-Funktion, Vertrag)
 
-| Funktion                                                                            | Vorher                                      | Nachher                                                                                                               |
-| ----------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Kontext-Tabs (All / Websites / …), wählen, sortieren, „+N“-Menü, Gruppieren, Neu, ✎ | Titelleiste                                 | entfällt; an ihrer Stelle die Agent-Tabs                                                                              |
-| Kontext-Dialog (Projekte, Board-Filter)                                             | Doppelklick/✎/+                             | entfällt                                                                                                              |
-| Cmd+1…9 „Go to context n“                                                           | Tastenkürzel                                | entfällt mit den Kontexten (Kürzel war nur Kontextwechsel); Annahme A2                                                |
-| Palette „Switch to context: …“, „New context“                                       | Befehlspalette                              | entfällt                                                                                                              |
-| Kontext-Dashboard (Roboter, `/dashboard?scope=context`)                             | Roboter-Button im Agents-Kopf               | entfällt; Rakete = Dashboard                                                                                          |
-| Pro Kontext geparkte Favoriten, Board-Slices, Agent-Tabs, Route, Browser-URL        | settings `contextState` + localStorage      | eine Ansicht; der zuletzt aktive Stand bleibt, die geparkten liegen im Backup `settings.json.bak-<zeit>` (Annahme A1) |
-| Board/Issues/Code/Palette-Projekte auf Kontext gefiltert                            | `contextFilter`, `?context=`, `contextApps` | alle Projekte (wie bisher im Kontext „All“)                                                                           |
+| Funktion                                                                            | Vorher                                      | Nachher                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kontext-Tabs (All / Websites / …), wählen, sortieren, „+N“-Menü, Gruppieren, Neu, ✎ | Titelleiste                                 | entfällt; an ihrer Stelle die Agent-Tabs                                                                                                                                          |
+| Kontext-Dialog (Projekte, Board-Filter)                                             | Doppelklick/✎/+                             | entfällt                                                                                                                                                                          |
+| Cmd+1…9 „Go to context n“                                                           | Tastenkürzel                                | neu belegt: Cmd+1…9 springt auf Agent-Tab n (Reihenfolge der Titelleiste), Entscheidung Hape 09.12. (A2, Option a); agents-ui `paneActions.test.tsx`, Hinweis im Shortcut-Fenster |
+| Palette „Switch to context: …“, „New context“                                       | Befehlspalette                              | entfällt                                                                                                                                                                          |
+| Kontext-Dashboard (Roboter, `/dashboard?scope=context`)                             | Roboter-Button im Agents-Kopf               | entfällt; Rakete = Dashboard                                                                                                                                                      |
+| Pro Kontext geparkte Favoriten, Board-Slices, Agent-Tabs, Route, Browser-URL        | settings `contextState` + localStorage      | eine Ansicht; der zuletzt aktive Stand bleibt, die geparkten liegen im Backup `settings.json.bak-<zeit>` (Annahme A1)                                                             |
+| Board/Issues/Code/Palette-Projekte auf Kontext gefiltert                            | `contextFilter`, `?context=`, `contextApps` | alle Projekte (wie bisher im Kontext „All“)                                                                                                                                       |
 
 ## Bleibt, neuer Ort
 
@@ -40,6 +40,5 @@ Board-Slices und Agent-Tabs des zuletzt aktiven Kontexts bleiben (sie lagen scho
 localStorage); die anderer Kontexte werden nicht übernommen, nur gesichert. Agents, PTYs, Panes und
 Threads liegen nicht in diesen Feldern und bleiben (Beleg AC-2).
 
-Annahme A2 (benannt, Entscheidung Hape): Cmd+1…9 entfällt, statt auf „Agent-Tab n“ umgelegt zu
-werden. Grund: der Vertrag verlangt nur das Entfernen der Kontexte; eine neue Belegung wäre ein neues
-Kürzel. Option: Cmd+1…9 → Agent-Tab n (klein, in agents-ui).
+A2 entschieden (Hape, 09.12., Option a): Cmd+1…9 springt auf Agent-Tab n in der Reihenfolge der
+Titelleiste, auch von anderen Modi aus (öffnet dann die Agents); Strg+1…9 wechselt weiter die Modi.

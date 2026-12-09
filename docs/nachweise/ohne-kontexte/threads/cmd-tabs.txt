@@ -1,0 +1,5 @@
+start: tab 7
+Meta+2: tab 2 url /agents
+Control+2 (Modus): url /status
+Meta+3 von dort: tab 3 url /agents
+console/HTTP ≥400: keine
