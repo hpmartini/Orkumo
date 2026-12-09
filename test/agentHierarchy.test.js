@@ -8,6 +8,7 @@ import {
   endedTurn,
   parseWorkerProcesses,
   openPostfach,
+  readDomainRoles,
   readPostfach,
   readSubagents,
   sessionRole,
@@ -212,6 +213,24 @@ describe('readers', () => {
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-map-'));
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  it('keeps the template order of the domain role files: website, app, main, then others', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rollen-'));
+    for (const f of [
+      'app-orchestrator.md',
+      'zeta-orchestrator.md',
+      'general-director.md',
+      'main-orchestrator.md',
+      'website-orchestrator.md',
+    ])
+      fs.writeFileSync(path.join(dir, f), '');
+    expect(readDomainRoles({ MW_ROLLEN: dir })).toEqual([
+      'website-orchestrator',
+      'app-orchestrator',
+      'main-orchestrator',
+      'zeta-orchestrator',
+    ]);
+  });
 
   it('takes the env value, not a look-alike in the prompt arguments', () => {
     const [w] = parseWorkerProcesses(

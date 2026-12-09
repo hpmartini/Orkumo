@@ -12,14 +12,14 @@
       "domain": "app",
       "orchestrator": "🧭 APPOR: APP-Orchestrator",
       "workers": [
-        "UEBR [working] 0 sub-agents",
+        "UEBR [working] 2 sub-agents",
         "OKTX [blocked] 0 sub-agents",
         "INBX [blocked] 0 sub-agents"
       ]
     },
     {
       "domain": "main",
-      "orchestrator": "main-orchestrator",
+      "orchestrator": "MAGOS-orchestrator",
       "workers": []
     },
     {
@@ -30,9 +30,9 @@
         "web-tools [blocked] 0 sub-agents",
         "ENTK [blocked] 6 sub-agents",
         "KOPF [done] 0 sub-agents",
-        "DOMO [blocked] 0 sub-agents"
+        "DOMO [done] 0 sub-agents"
       ]
     }
   ],
-  "checksum": "5b9a0ccafe7c54a693209fd7a1423c26e2e2dab7e266a6f296e499f84d79396f,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  "checksum": "b2afe22869a26530fc520fd8d4644e4def0b8f2441eeaf77f3ca24ac6b2b1540,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 }

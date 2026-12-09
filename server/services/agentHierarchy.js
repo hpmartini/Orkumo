@@ -77,7 +77,9 @@ export function readDomainRoles(env = process.env) {
       .readdirSync(dir)
       .map((f) => f.replace(/\.md$/, ''))
       .filter((r) => /^[a-z0-9]+-orchestrator$/.test(r));
-    if (roles.length) return roles;
+    // template order website · app · main, further domains after them by name (readdir sorts by name only)
+    const rank = (r) => DEFAULT_DOMAIN_ROLES.indexOf(r) + 1 || Infinity;
+    if (roles.length) return roles.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   } catch {
     // folder not there (role model not merged yet)
   }
