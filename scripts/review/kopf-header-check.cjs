@@ -41,6 +41,8 @@ function measure() {
   const inZone = (el) => {
     const pane = el.closest('[data-agent-pane]');
     if (pane) return [...heads, ...strips].some((h) => h.contains(el));
+    // the agent list scrolls to the active card; its rows are list content, not header
+    if (el.closest('[role="listbox"]')) return false;
     const r = el.getBoundingClientRect();
     return r.top >= -2 && r.bottom <= bottom + 1;
   };
@@ -179,8 +181,9 @@ function measure() {
           ''
         );
         await ctx.close();
-        // the API allows 500 requests a minute (config/defaults.js RATE_LIMIT); a page load takes ~100
-        await new Promise((r) => setTimeout(r, 15_000));
+        // agent routes allow 60 requests a minute (server agentLimiter); a page with 7 agent tabs
+        // takes a good part of that, so every view starts in a fresh window
+        await new Promise((r) => setTimeout(r, 60_000));
       }
   }
   // back to the default

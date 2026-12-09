@@ -1,6 +1,6 @@
 # Kopfzone: AC-3-Prüfung (Agent-Tabs in der Titelleiste)
 
-UI http://localhost:5691 · 2026-12-09T21:04:11.700Z
+UI http://localhost:5691 · 2026-12-09T22:00:25.186Z
 Ergebnis: PASS, 0 Befunde
 
 ## 1024-single-liste: PASS
@@ -29,21 +29,21 @@ Kopfzone bis y=145px, 46 Controls geprüft
 
 ## 1024-split-liste: PASS
 
-Kopfzone bis y=525px, 52 Controls geprüft
+Kopfzone bis y=525px, 50 Controls geprüft
 
 - info: title bar shows 3 agent tabs + "All tabs, 4 hidden"
 
 ## 1280-split-liste: PASS
 
-Kopfzone bis y=557px, 63 Controls geprüft
+Kopfzone bis y=557px, 60 Controls geprüft
 
 - info: title bar shows 4 agent tabs + "All tabs, 3 hidden"
 
 ## 1600-split-liste: PASS
 
-Kopfzone bis y=117px, 50 Controls geprüft
+Kopfzone bis y=117px, 48 Controls geprüft
 
-- info: title bar shows 6 agent tabs + "All tabs, 1 hidden"
+- info: title bar shows 5 agent tabs + "All tabs, 2 hidden"
 
 ## 2560-split-liste: PASS
 
@@ -81,7 +81,7 @@ Kopfzone bis y=143px, 63 Controls geprüft
 
 ## 1024-split-tabzeile: PASS
 
-Kopfzone bis y=555px, 58 Controls geprüft
+Kopfzone bis y=555px, 56 Controls geprüft
 
 - info: thread strip 626px shows 3 tabs
 - info: thread strip 626px shows 1 tabs
@@ -89,7 +89,7 @@ Kopfzone bis y=555px, 58 Controls geprüft
 
 ## 1280-split-tabzeile: PASS
 
-Kopfzone bis y=555px, 71 Controls geprüft
+Kopfzone bis y=555px, 68 Controls geprüft
 
 - info: thread strip 782px shows 4 tabs
 - info: thread strip 782px shows 1 tabs
@@ -97,11 +97,11 @@ Kopfzone bis y=555px, 71 Controls geprüft
 
 ## 1600-split-tabzeile: PASS
 
-Kopfzone bis y=147px, 57 Controls geprüft
+Kopfzone bis y=147px, 55 Controls geprüft
 
 - info: thread strip 548px shows 3 tabs
 - info: thread strip 548px shows 1 tabs
-- info: title bar shows 6 agent tabs + "All tabs, 1 hidden"
+- info: title bar shows 5 agent tabs + "All tabs, 2 hidden"
 
 ## 2560-split-tabzeile: PASS
 

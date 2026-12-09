@@ -1,64 +1,32 @@
 [1024-single-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1024-single-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1024-single-liste] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [1280-single-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1280-single-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1280-single-liste] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [1600-single-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1600-single-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1600-single-liste] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [2560-single-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [2560-single-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[2560-single-liste] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [1024-split-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1024-split-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1024-split-liste] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
-[1024-split-liste] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [1280-split-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1280-split-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1280-split-liste] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
-[1280-split-liste] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
-[1280-split-liste] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
-[1280-split-liste] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
 [1600-split-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1600-split-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1600-split-liste] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
-[1600-split-liste] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [2560-split-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [2560-split-liste] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[2560-split-liste] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
-[2560-split-liste] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [1024-single-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1024-single-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1024-single-tabzeile] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
-[1024-single-tabzeile] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
-[1024-single-tabzeile] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
 [1280-single-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1280-single-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1280-single-tabzeile] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [1600-single-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1600-single-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1600-single-tabzeile] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [2560-single-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [2560-single-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[2560-single-tabzeile] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [1024-split-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1024-split-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1024-split-tabzeile] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
-[1024-split-tabzeile] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [1280-split-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1280-split-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1280-split-tabzeile] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
-[1280-split-tabzeile] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
 [1600-split-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [1600-split-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[1600-split-tabzeile] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
-[1600-split-tabzeile] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
-[1600-split-tabzeile] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
-[1600-split-tabzeile] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
-[1600-split-tabzeile] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
-[1600-split-tabzeile] [error] Failed to load resource: the server responded with a status of 429 (Too Many Requests)
 [2560-split-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
 [2560-split-tabzeile] [warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
-[2560-split-tabzeile] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
-[2560-split-tabzeile] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
