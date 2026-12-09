@@ -1,13 +1,13 @@
-# AC-2: Start auf Kopie der echten settings.json + config.json (2026-12-09T20:03:34Z)
+# AC-2: Start auf Kopie der echten settings.json + config.json (2026-12-09T21:45:34Z)
 
 ## Server-Log (Fehler/Warnungen/Settings)
 
-4:[Settings] project contexts removed (backup suffix .bak-2026-12-09T20-03-26-193Z)
+4:[Settings] project contexts removed (backup suffix .bak-2026-12-09T21-45-25-527Z)
 7:⚠️ Database connection failed: password authentication failed for user "postgres"
 
 ## Backup = Original byte-gleich
 
-backup: settings.json.bak-2026-12-09T20-03-26-193Z
+backup: settings.json.bak-2026-12-09T21-45-25-527Z
 cmp: identisch
 
 ## Schlüssel vorher/nachher (nur Namen, keine Werte)
