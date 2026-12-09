@@ -111,17 +111,18 @@ const ORDER: Record<string, number> = { working: 0, blocked: 1, null: 2, done: 3
  */
 const Stack: React.FC<{
   label: string;
+  scope: string;
   items: { card: MapCard; context?: string }[];
   now: number;
   empty: string;
-}> = ({ label, items, now, empty }) => {
+}> = ({ label, scope, items, now, empty }) => {
   const [open, setOpen] = useState(false);
   const behind = Math.min(items.length - 1, 2);
   return (
     <div
       className="w-full rounded-lg border border-neutral-400/70 p-2.5"
       role="group"
-      aria-label={label}
+      aria-label={`${label} of ${scope}`}
     >
       <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-neutral-300">
         <span className="truncate">
@@ -214,6 +215,7 @@ const DomainColumn: React.FC<{ domain: MapDomain; now: number; arrowUp: boolean 
       <div className="w-full max-w-[16rem]">
         <Stack
           label="Workers"
+          scope={domain.label}
           items={workers.map((card) => ({ card }))}
           now={now}
           empty="No worker in the last 24 h"
@@ -221,7 +223,13 @@ const DomainColumn: React.FC<{ domain: MapDomain; now: number; arrowUp: boolean 
       </div>
       <UpArrow />
       <div className="w-full max-w-[16rem]">
-        <Stack label="Sub-agents" items={subagents} now={now} empty="No sub-agents" />
+        <Stack
+          label="Sub-agents"
+          scope={domain.label}
+          items={subagents}
+          now={now}
+          empty="No sub-agents"
+        />
       </div>
     </section>
   );

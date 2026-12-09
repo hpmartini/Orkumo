@@ -8,11 +8,12 @@ import { reorderIndices, stepIndices } from '@hpmartini/agents-ui/utils/agentWor
 /** Host modes; modes of loaded modules (e.g. Workflows, #165) sit between Agents and Board */
 export const MODES = [
   { path: '/agents', label: 'Agents', icon: MessagesSquare },
-  { path: '/map', label: 'Agent map', icon: Network },
   { path: '/board', label: 'Board', icon: Kanban },
   { path: '/issues', label: 'Issues', icon: CircleDot },
   { path: '/pulls', label: 'Pull Requests', icon: GitPullRequest },
   { path: '/code', label: 'Code', icon: Code2 },
+  // last, so Ctrl+1…9 of the older modes stay where they were
+  { path: '/map', label: 'Agent map', icon: Network },
 ] as const;
 
 /** Order of the activity bar the user dragged it into (mode paths) */

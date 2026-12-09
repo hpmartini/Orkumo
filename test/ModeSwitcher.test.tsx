@@ -32,7 +32,7 @@ const order = () => screen.getAllByRole('button').map((b) => b.getAttribute('ari
 
 describe('ModeSwitcher (#184)', () => {
   beforeEach(() => localStorage.removeItem(MODE_ORDER_KEY));
-  it('offers the modes in order: Agents, module modes (Workflows), Board, Issues, Pull Requests, Code', () => {
+  it('offers the modes in order: Agents, module modes (Workflows), Board, Issues, Pull Requests, Code, Agent map', () => {
     renderAt('/agents');
     expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
       'Agents',
@@ -41,6 +41,7 @@ describe('ModeSwitcher (#184)', () => {
       'Issues',
       'Pull Requests',
       'Code',
+      'Agent map',
     ]);
   });
 
@@ -78,6 +79,7 @@ describe('ModeSwitcher (#184)', () => {
       'Issues',
       'Pull Requests',
       'Code',
+      'Agent map',
     ]);
   });
 
@@ -115,13 +117,29 @@ describe('ModeSwitcher (#184)', () => {
     const { unmount } = renderAt('/agents');
     button('Code').focus();
     await userEvent.keyboard('{Alt>}{ArrowUp}{ArrowUp}{/Alt}');
-    expect(order()).toEqual(['Agents', 'Workflows', 'Board', 'Code', 'Issues', 'Pull Requests']);
+    expect(order()).toEqual([
+      'Agents',
+      'Workflows',
+      'Board',
+      'Code',
+      'Issues',
+      'Pull Requests',
+      'Agent map',
+    ]);
     // Ctrl+N follows the new order
     await userEvent.keyboard('{Control>}{5}{/Control}');
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/issues$/);
     unmount();
     renderAt('/agents');
-    expect(order()).toEqual(['Agents', 'Workflows', 'Board', 'Code', 'Issues', 'Pull Requests']);
+    expect(order()).toEqual([
+      'Agents',
+      'Workflows',
+      'Board',
+      'Code',
+      'Issues',
+      'Pull Requests',
+      'Agent map',
+    ]);
   });
 
   it('a mode the stored order does not name keeps its default place', () => {
