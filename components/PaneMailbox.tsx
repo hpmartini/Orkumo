@@ -261,7 +261,11 @@ function MailboxView({ messages, failed, onClose, onRetry, onChange, source }: V
       list.map((m) => m.id),
       change
     );
-    if (change.archived !== undefined) setSelected(new Set());
+    if (change.archived !== undefined) {
+      setSelected(new Set());
+      // the focused row leaves the list; keep the keys in the inbox instead of losing them to <body>
+      root.current?.focus();
+    }
   };
 
   const toggleRead = (list = targets()) => act({ read: list.some((m) => !m.readAt) }, list);

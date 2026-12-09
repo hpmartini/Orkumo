@@ -250,6 +250,7 @@ describe('inbox comfort', () => {
     key('k');
     key('e');
     expect(save).toHaveBeenLastCalledWith(['m-1'], { archived: true });
+    expect(view).toHaveFocus();
     key('x');
     expect(screen.getByText('1 selected')).toBeInTheDocument();
     key('?');

@@ -1,0 +1,23 @@
+PASS AC-5 button counts unread/total
+PASS AC-2 group by topic – APPOR | THRD | GD | NOVH | Logo-Varianten | No topic
+PASS AC-2 group by agent – Worker A | Worker B | Worker C | Worker D | Unknown sender
+PASS AC-2 group by type – Info | Status | Done
+PASS AC-3 full-text search "Overhead" – 2 of 14
+PASS AC-3 filter type=Status – 2 of 14
+PASS AC-3 clear filters – 14 of 14
+PASS AC-4 relative path rendered as link
+PASS AC-4 path opens via the app file route (/api/files/open*) – {"url":"/api/files/open-in-editor","path":"components/PaneMailbox.tsx","cwd":"/Users/hape/WEBSITES/walz-landing"}
+PASS AC-4 markdown table rendered
+PASS AC-4 external link opens a new window – target=_blank
+PASS AC-5 opened messages are read – 11 of 14
+PASS AC-5 bulk mark read persisted on the server – 14/14 read
+PASS AC-6 j/k + Enter open the second message
+PASS AC-6 e archives (kept on the server, hidden) – 1 archived of 14
+PASS AC-6 / focuses the search
+PASS AC-6 ? opens the help
+PASS AC-6 Esc closes the help – focus was <div tabindex="-1" aria-label="Inbox" class="relative flex-1 min-h-0 flex flex-col outline-none text-sm"><div class="flex flex-col gap-1.5 border-b border-gray- inInbox=true
+PASS AC-7 empty state with clear action
+PASS AC-7 loading state
+PASS AC-7 error state with retry
+PASS AC-7 retry clears the error
+console: 7 lines, 2 errors
