@@ -46,6 +46,41 @@ describe('agentMailbox', () => {
     expect(again.list({ unread: true })).toHaveLength(0);
   });
 
+  // AC-5 (inbox-komfort): read/unread and archive for many at once, persisted, nothing deleted
+  it('marks many read, unread and archived at once and keeps it across a restart', () => {
+    const file = tmpFile();
+    const box = createAgentMailbox({ file });
+    const ids = ['a', 'b', 'c'].map((t) => box.add({ to: { id: 'p', key: 'pane:p' }, text: t }).id);
+    expect(box.update(ids.slice(0, 2), { read: true }).map((m) => !!m.readAt)).toEqual([
+      true,
+      true,
+    ]);
+    box.update([ids[0]], { read: false });
+    box.update([ids[1], ids[2]], { archived: true });
+
+    const again = createAgentMailbox({ file });
+    const byId = Object.fromEntries(again.list().map((m) => [m.id, m]));
+    expect(byId[ids[0]]).toMatchObject({ readAt: null, archivedAt: null });
+    expect(byId[ids[1]].readAt).toEqual(expect.any(String));
+    expect(byId[ids[1]].archivedAt).toEqual(expect.any(String));
+    expect(byId[ids[2]].archivedAt).toEqual(expect.any(String));
+    // archived is hidden, never deleted: the text is still there, and it comes back
+    expect(again.get(ids[2]).text).toBe('c');
+    again.update([ids[2]], { archived: false });
+    expect(createAgentMailbox({ file }).get(ids[2]).archivedAt).toBeNull();
+    expect(again.update(['unknown'], { read: true })).toEqual([]);
+  });
+
+  it('finds messages by their whole text and sender, not only by the preview', () => {
+    const box = createAgentMailbox({ file: null });
+    box.add({ to: { id: 'p' }, text: 'Kopfzeile\n\n' + 'x '.repeat(200) + 'Nadel im Heuhaufen' });
+    box.add({ to: { id: 'p' }, text: 'andere', from: { id: 'w9', name: 'THRD: Thread-Panel' } });
+    box.add({ to: { id: 'p' }, text: 'dritte' });
+    expect(box.list({ q: 'nadel' }).map((m) => m.preview)).toEqual(['Kopfzeile']);
+    expect(box.list({ q: 'thread-panel' }).map((m) => m.preview)).toEqual(['andere']);
+    expect(box.list({ q: '  ' })).toHaveLength(3);
+  });
+
   it('keeps only the newest messages', () => {
     const box = createAgentMailbox({ file: null, max: 2 });
     for (const n of [1, 2, 3]) box.add({ to: { id: 'a', key: 'job:a' }, text: `n${n}` });

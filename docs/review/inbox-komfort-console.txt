@@ -1,0 +1,9 @@
+[warning] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation
+[debug] [vite] connecting...
+[debug] [vite] connected.
+[http 403] GET /api/agents/commands
+[error] Failed to load resource: the server responded with a status of 403 (Forbidden)
+[http 500] GET /api/agents/mailbox
+[error] Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+[http 500] GET /api/agents/mailbox
+[error] Failed to load resource: the server responded with a status of 500 (Internal Server Error)

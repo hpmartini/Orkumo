@@ -76,8 +76,15 @@ export function createAgentMailbox({
     chars: m.text.length,
     preview: preview(m.text),
     readAt: m.readAt ?? null,
+    archivedAt: m.archivedAt ?? null,
     digestedAt: m.digestedAt ?? null,
   });
+
+  /** Whole text and sender name contain `q` (case-insensitive); a blank query matches all */
+  const matches = (m, q) => {
+    const needle = q.trim().toLowerCase();
+    return !needle || `${m.text}\n${m.from?.name ?? ''}`.toLowerCase().includes(needle);
+  };
 
   /**
    * Keeps a message for `to` without delivering it.
@@ -106,11 +113,13 @@ export function createAgentMailbox({
 
   /**
    * The messages for an agent (`to.id` or `to.key`), newest first; all without `to`.
-   * `undigested`: not yet listed in a message the agent got (agentMessages.js, digest)
+   * `undigested`: not yet listed in a message the agent got (agentMessages.js, digest);
+   * `q`: full-text search over the whole text and the sender name
    */
-  const list = ({ to = null, unread = false, undigested = false } = {}) =>
+  const list = ({ to = null, unread = false, undigested = false, q = '' } = {}) =>
     messages
       .filter((m) => !to || m.to?.id === to || m.to?.key === to)
+      .filter((m) => matches(m, q))
       .filter((m) => !unread || !m.readAt)
       .filter((m) => !undigested || (!m.digestedAt && !m.readAt))
       .slice()
@@ -134,6 +143,26 @@ export function createAgentMailbox({
     return summary(m);
   };
 
+  /**
+   * Read/unread and archive for many messages at once (the inbox's triage). Archive only hides:
+   * the message and its text stay. Unknown ids are skipped; returns the changed summaries.
+   * @param {string[]} ids
+   * @param {{ read?: boolean, archived?: boolean }} change
+   */
+  const update = (ids, { read, archived } = {}) => {
+    const at = new Date(now()).toISOString();
+    const hit = messages.filter((m) => ids.includes(m.id));
+    for (const m of hit) {
+      if (read !== undefined) m.readAt = read ? (m.readAt ?? at) : null;
+      if (archived !== undefined) m.archivedAt = archived ? (m.archivedAt ?? at) : null;
+    }
+    if (hit.length) {
+      persist();
+      onChange();
+    }
+    return hit.map(summary);
+  };
+
   /** The messages were listed in a message the agent got: no second digest lists them */
   const markDigested = (ids) => {
     const at = new Date(now()).toISOString();
@@ -143,5 +172,5 @@ export function createAgentMailbox({
   };
 
   load();
-  return { add, list, get, markRead, markDigested };
+  return { add, list, get, markRead, update, markDigested };
 }
