@@ -1,3 +1,4 @@
+/* global document, localStorage -- read inside page.evaluate, in the browser */
 // Inbox comfort evidence (AC-2..AC-7) through the real UI and the real send route.
 // Needs a dev API + Vite with their own data dir (empty mailbox), and a git-init'd project dir:
 //   DEVORBIT_DATA_PATH=/tmp/inbox-dev-data SERVER_PORT=3199 VITE_PORT=3198 node server/index.js
