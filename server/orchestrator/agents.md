@@ -41,24 +41,24 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 `orkumo` is on PATH in orchestrator sessions Orkumo started. If the shell does not find it, use
 `"$ORKUMO_CLI"` or the absolute path `"{{CLI}}"`. Details: the `orkumo-orchestrator` skill.
 
-| Command                                                                                            | What it does                                                                     |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `orkumo agents [--all] [--json]`                                                                   | Agents with state, project, branch, waiting-for, PRs, last answer                |
-| `orkumo show <id> [--last N]`                                                                      | Recent transcript turns of one agent                                             |
-| `orkumo send <id> <message>`                                                                       | Message a running agent; held until its turn ends                                |
-| `orkumo send --info <id> <message>`                                                                | A status note: kept in the agent's inbox, no turn                                |
-| `orkumo inbox [--unread]`                                                                          | Info notes sent to you; `orkumo inbox read <msg-id>` for one in full             |
-| `orkumo queue [id]`                                                                                | Held messages of the agents and what was delivered                               |
-| `orkumo queue withdraw <msg-id>`                                                                   | Not available to agents for now: a held message is taken back from the Orkumo UI |
-| `orkumo start --project <path\|name> [--harness claude\|omp] [--name n] [--orchestrator] <prompt>` | Start a new agent; `--orchestrator`: with Remote Control (Claude app)            |
-| `orkumo thread open "<title>"`                                                                     | Open a thread in your chat for a topic without an agent                          |
-| `orkumo thread list` / `messages [<id>\|main]`                                                     | Your chat's threads with entry counts; entry keys of one or main                 |
-| `orkumo thread rename\|merge\|move\|bind\|close\|undo …`                                           | Name and tidy up your threads (undoable; details in the skill)                   |
-| `orkumo stop <id>`                                                                                 | Stop an agent                                                                    |
-| `orkumo handoff-reset [--pane <id>] [--auto] [--session <id>] [--json]`                            | Handoff + Reset in a pane: the agent writes a handoff, the pane resets           |
-| `orkumo projects [--json]`                                                                         | Projects Orkumo knows, with their agent counts                                   |
-| `orkumo report -`                                                                                  | Send your status report (JSON on stdin) to {{OWNER}}'s Status view               |
-| `orkumo blockade <key> <text>`                                                                     | Report a blockade once (one line ≤ 300 chars); Orkumo dedups by key              |
+| Command                                                                    | What it does                                                                     |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `orkumo agents [--all] [--json]`                                           | Agents with state, project, branch, waiting-for, PRs, last answer                |
+| `orkumo show <id> [--last N]`                                              | Recent transcript turns of one agent                                             |
+| `orkumo send <id> <message>`                                               | Message a running agent; held until its turn ends                                |
+| `orkumo send --info <id> <message>`                                        | A status note: kept in the agent's inbox, no turn                                |
+| `orkumo inbox [--unread]`                                                  | Info notes sent to you; `orkumo inbox read <msg-id>` for one in full             |
+| `orkumo queue [id]`                                                        | Held messages of the agents and what was delivered                               |
+| `orkumo queue withdraw <msg-id>`                                           | Not available to agents for now: a held message is taken back from the Orkumo UI |
+| `orkumo start --project <path\|name> [--name n] [--orchestrator] <prompt>` | Start a new agent; `--orchestrator`: with Remote Control (Claude app)            |
+| `orkumo thread open "<title>"`                                             | Open a thread in your chat for a topic without an agent                          |
+| `orkumo thread list` / `messages [<id>\|main]`                             | Your chat's threads with entry counts; entry keys of one or main                 |
+| `orkumo thread rename\|merge\|move\|bind\|close\|undo …`                   | Name and tidy up your threads (undoable; details in the skill)                   |
+| `orkumo stop <id>`                                                         | Stop an agent                                                                    |
+| `orkumo handoff-reset [--pane <id>] [--auto] [--session <id>] [--json]`    | Handoff + Reset in a pane: the agent writes a handoff, the pane resets           |
+| `orkumo projects [--json]`                                                 | Projects Orkumo knows, with their agent counts                                   |
+| `orkumo report -`                                                          | Send your status report (JSON on stdin) to {{OWNER}}'s Status view               |
+| `orkumo blockade <key> <text>`                                             | Report a blockade once (one line ≤ 300 chars); Orkumo dedups by key              |
 
 ## Workflow
 

@@ -23,7 +23,7 @@ import { TRANSCRIPT_READERS } from './chatTranscripts.js';
 /**
  * harness → what is typed. Command names verified against the live lists: Claude lists plugin
  * skills as `<plugin>:<skill>` (listSlashCommands, plugin `hape-skills`), omp as `/skill:<skill>`
- * (listOmpCommands / the skills overlay). `observeReset`: the harness exposes which session a
+ * (its skills overlay). `observeReset`: the harness exposes which session a
  * terminal runs (chatTranscripts `locate`), so the reset can be seen; pi's cannot.
  */
 export const HARNESS_STEPS = Object.freeze({

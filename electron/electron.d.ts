@@ -46,22 +46,6 @@ export interface BrowserViewNavState {
   canGoForward: boolean;
 }
 
-/** One provider's sync run (Chats mode, #280; electron/chatSync.js) */
-export interface ChatSyncStatus {
-  status: 'syncing' | 'ok' | 'needs-login' | 'error' | 'unavailable';
-  /** Conversations new / replaced in the local history so far */
-  added: number;
-  updated: number;
-  /** Conversations still to fetch (while syncing) */
-  pending?: number;
-  /** What went wrong and how to recover (needs-login, error, unavailable) */
-  reason?: string;
-  /** ms; set when a run completed */
-  syncedAt?: number;
-}
-
-export type ChatSyncResult = Record<'claude' | 'chatgpt', ChatSyncStatus>;
-
 /** Update state pushed by electron/updater.js */
 export interface UpdateStatus {
   state: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error';
@@ -101,15 +85,6 @@ export interface ElectronAPI {
   openExternal: (url: string) => Promise<ExternalUrlResult>;
   /** window.open from the app or the Web-IDE, routed back for the link setting (#140) */
   onOpenLink: (callback: (url: string) => void) => () => void;
-  /** Quick window (#251): send its prompt to the main window / hide it / receive a prompt */
-  quickSubmit: (text: string) => void;
-  quickHide: () => void;
-  onQuickPrompt: (callback: (text: string) => void) => () => void;
-  /** Quick window chat (#251): grow to show the answer / shrink back; hand its chat to the main window */
-  quickExpand: (expanded: boolean) => void;
-  quickOpenChat: (paneId: string) => void;
-  onQuickHidden: (callback: () => void) => () => void;
-  onQuickChat: (callback: (paneId: string) => void) => () => void;
 
   // Window state
   onFullscreenChange: (callback: (isFullscreen: boolean) => void) => () => void;
@@ -132,28 +107,6 @@ export interface ElectronAPI {
   // Native dialogs
   showMessageBox: (options: MessageBoxOptions) => Promise<MessageBoxResult>;
   showOpenDialog: (options: OpenDialogOptions) => Promise<OpenDialogResult>;
-
-  /** Chats mode (#280): sync claude.ai / ChatGPT through the built-in browser's login */
-  chatSync?: {
-    /** One run of both providers; a call during a run shares it */
-    run: () => Promise<ChatSyncResult>;
-    /** An image of a conversation as a data URL; null when it cannot be fetched */
-    asset: (provider: 'claude' | 'chatgpt', ref: string) => Promise<string | null>;
-    /**
-     * Types a prompt into the provider's page of conversation `id` (a built-in browser pane must
-     * show it) and presses send unless `submit` is false
-     */
-    typePrompt: (
-      provider: 'claude' | 'chatgpt',
-      id: string,
-      text: string,
-      submit?: boolean
-    ) => Promise<'sent' | 'typed' | 'no-field' | 'no-page' | 'loading'>;
-    /** Progress of a run per provider. Returns cleanup */
-    onProgress: (
-      callback: (progress: ChatSyncStatus & { provider: 'claude' | 'chatgpt' }) => void
-    ) => () => void;
-  };
 
   // Environment
   isElectron: boolean;

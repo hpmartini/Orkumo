@@ -41,7 +41,6 @@ import {
   getAllPtySessions,
 } from './services/ptyService.js';
 import { prunePtyMasters } from './services/ptyFds.js';
-import { startQuickAgent } from './services/quickAgent.js';
 import { listOmpSessions } from './services/ompSessions.js';
 import { createDeliveryQueue, TargetNotConnectedError } from './services/deliveryQueue.js';
 import {
@@ -80,7 +79,6 @@ import { settingsService } from './services/settingsService.js';
 import { ideService } from './services/ideService.js';
 import { getToolVersions } from './services/toolVersionsService.js';
 import * as agentService from './services/agentService.js';
-import { listOmpCommands } from './services/ompCommands.js';
 import { listHarnessModels } from './services/harnessModels.js';
 import * as chatService from './services/chatService.js';
 import * as chatStatus from './services/chatStatus.js';
@@ -122,12 +120,7 @@ import {
 import * as boardService from './services/boardService.js';
 import * as issueListService from './services/issueListService.js';
 import { cloneRepo, cloneTarget, listGithubRepos } from './services/githubRepos.js';
-import {
-  createChatHistory,
-  MAX_FOLDER_CHARS,
-  MAX_TITLE_CHARS,
-} from './services/chatHistoryService.js';
-import { chatsDir, createOrkumoChatScanner, ensureChatsDir } from './services/orkumoChats.js';
+import { ensureChatsDir } from './services/orkumoChats.js';
 import * as imageUpload from './services/imageUpload.js';
 import { agentFilesDir, agentFilesRouter } from './services/agentFiles.js';
 import * as workflowProvider from './services/workflowProvider.js';
@@ -146,7 +139,7 @@ import {
   resolveHarnessBinary,
   MODEL_NAME_RE,
 } from '../config/harnesses.js';
-import { DISPATCH_PROMPT_MAX, MAX_HARNESS_PROMPT } from '../config/limits.js';
+import { DISPATCH_PROMPT_MAX } from '../config/limits.js';
 
 // Load environment variables from .env.local
 dotenv.config({ path: '.env.local' });
@@ -2279,17 +2272,6 @@ app.get('/api/agents/subagents', async (req, res) => {
   }
 });
 
-/**
- * omp's `/` entries for a start prompt: skills and file/extension commands. Its built-ins are left
- * out, a start prompt hands `/model` and the like to the model as plain text
- */
-async function ompStartCommands(cwd) {
-  const list = await listOmpCommands(cwd, { bin: resolveHarnessBinary('omp') });
-  return list
-    .filter((c) => !c.builtin)
-    .map((c) => ({ name: c.name, description: c.description, source: 'omp' }));
-}
-
 /** Model × effort picker: the harness's models with their effort levels (?harness=claude|omp) */
 app.get('/api/agents/models', async (req, res) => {
   const harness = req.query.harness === 'omp' ? 'omp' : 'claude';
@@ -2303,10 +2285,7 @@ app.get('/api/agents/models', async (req, res) => {
 app.get('/api/agents/commands', async (req, res) => {
   try {
     res.json({
-      commands:
-        req.query.harness === 'omp'
-          ? await ompStartCommands(agentScopeCwd(req) || process.env.HOME)
-          : await agentService.listSlashCommands(agentScopeCwd(req) || process.env.HOME),
+      commands: await agentService.listSlashCommands(agentScopeCwd(req) || process.env.HOME),
     });
   } catch (error) {
     sendAgentError(res, error);
@@ -2434,42 +2413,7 @@ app.post(
   }
 );
 
-// A start prompt is a CLI argument as well: no leading `-` (defense in depth next to `--`)
-const startPromptSchema = (max) =>
-  typedTextSchema(max).refine((t) => !t.startsWith('-'), 'Prompt must not start with "-"');
-
-// Quick window (#251): the default harness as an agent pane of its own, shown through its transcript
-app.post(
-  '/api/agents/quick',
-  agentLimiter,
-  sameSiteOnly,
-  validate(z.object({ prompt: startPromptSchema(MAX_HARNESS_PROMPT) })),
-  async (req, res) => {
-    if (isRunningInDocker) return res.status(501).json({ error: 'Not available in Docker' });
-    const { harness, model, permissionMode } = settingsService.getAgentViewSettings().dispatch;
-    try {
-      res.status(201).json(
-        await startQuickAgent(
-          { prompt: req.body.prompt, harness, cwd: os.homedir(), model, permissionMode },
-          {
-            openAgentPty,
-            killPanePtys,
-            resolveBinary: resolveHarnessBinary,
-            ompArgs: (bin) => ompSkillsArgs(bin, os.homedir()),
-            findOmpSession: async (paneId) => {
-              const rows = await listOmpSessions({ panes: agentService.agentPanes() });
-              return rows.find((r) => r.paneId === paneId)?.sessionId ?? null;
-            },
-          }
-        )
-      );
-    } catch (error) {
-      res.status(error.status || 500).json({ error: error.message });
-    }
-  }
-);
-
-/** Types a message into an agent pane's terminal and submits it (quick window follow-ups) */
+/** Types a message into an agent pane's terminal and submits it */
 app.post(
   PANE_MESSAGE_PATH,
   agentLimiter,
@@ -2575,17 +2519,10 @@ const orchestratorTranscriptDeps = {
   projectSlug: agentService.projectSlug,
   projectsDir: agentService.paths.PROJECTS_DIR,
 };
-const orchestratorPaneDeps = (cwd) => ({
+const orchestratorPaneDeps = () => ({
   workspace: orchestrator.orchestratorDir(),
   orchestratorSettings: agentService.ORCHESTRATOR_SETTINGS,
   openAgentPty,
-  killPanePtys,
-  resolveBinary: resolveHarnessBinary,
-  ompArgs: (bin) => ompSkillsArgs(bin, cwd),
-  findOmpSession: async (paneId) => {
-    const rows = await listOmpSessions({ panes: agentService.agentPanes() });
-    return rows.find((r) => r.paneId === paneId)?.sessionId ?? null;
-  },
 });
 const orchestratorRefSchema = z.string().regex(/^[\w.:-]{1,200}$/);
 // A prompt is the CLI's last positional argument: a leading "-" would be read as a flag
@@ -3967,7 +3904,7 @@ app.get('/api/orchestrator/roles', (req, res) => {
   });
 });
 
-/** `orkumo start --harness omp`: an agent pane in a project, listed in the rail like any pane */
+/** An agent pane in a project, listed in the rail like any pane (no caller since `orkumo start --harness omp` went) */
 app.post(
   '/api/orchestrator/panes',
   agentLimiter,
@@ -3996,15 +3933,13 @@ app.post(
       const { model, permissionMode } = settingsService.getAgentViewSettings().dispatch;
       const started = await orchestrator.startAgentPane(
         { harness: req.body.harness, cwd, prompt: req.body.prompt, model, permissionMode },
-        orchestratorPaneDeps(cwd)
+        orchestratorPaneDeps()
       );
       const sid = started.sessionId;
       await openAgentThread(req.body.orchestrator, {
         threadId,
-        // the id `orkumo send` names it by: omp rows are omp-<session>
-        agents: [req.body.harness === 'omp' ? `omp-${sid}` : sid, sid],
+        agents: [sid],
         cwd,
-        // omp names its session itself, later: the task line of the prompt until then
         name: orchestratorThreads.cleanName(req.body.prompt.split('\n')[0], 40),
         now,
         prompt: req.body.prompt,
@@ -4017,15 +3952,11 @@ app.post(
   }
 );
 
-/** "New orchestrator": the default harness (Claude Code when it has no pane) in the workspace; `role` names a roles/<role>.md */
+/** "New orchestrator": Claude Code in the workspace; `role` names a roles/<role>.md */
 app.post('/api/orchestrator/start', agentLimiter, sameSiteOnly, (req, res) => {
   if (isRunningInDocker) return res.status(501).json({ error: 'Not available in Docker' });
-  const {
-    harness: wanted,
-    model,
-    permissionMode,
-  } = settingsService.getAgentViewSettings().dispatch;
-  const harness = orchestrator.PANE_HARNESSES.includes(wanted) ? wanted : 'claude';
+  const { model, permissionMode } = settingsService.getAgentViewSettings().dispatch;
+  const harness = 'claude';
   return oneStartAtATime(async () => {
     try {
       const gated = await startGateFor(req, harness);
@@ -4049,7 +3980,7 @@ app.post('/api/orchestrator/start', agentLimiter, sameSiteOnly, (req, res) => {
           permissionMode,
           orchestrator: true,
         },
-        orchestratorPaneDeps(dir)
+        orchestratorPaneDeps()
       );
       markOrchestrator(started.paneId, role);
       recordStartedPane(started.paneId, role);
@@ -4509,173 +4440,6 @@ app.put('/api/board/settings', validate(boardSettingsSchema), (req, res) => {
     sendAgentError(res, error);
   }
 });
-
-// ============================================
-// Chat history (#280): claude.ai / ChatGPT conversations, imported exports or synced by the
-// desktop app (electron/chatSync.js), local only
-// ============================================
-
-// Chats started in Orkumo (#19): sessions in the chats folder, read from their transcripts
-let orkumoChatScanner = null;
-async function scanOrkumoChats() {
-  if (!fs.existsSync(chatsDir())) return [];
-  if (!orkumoChatScanner) {
-    const dir = fs.realpathSync(chatsDir());
-    orkumoChatScanner = createOrkumoChatScanner({
-      dir,
-      claudeDir: path.join(agentService.paths.PROJECTS_DIR, agentService.projectSlug(dir)),
-    });
-  }
-  return orkumoChatScanner.scan();
-}
-const chatHistory = createChatHistory(undefined, { scanLocal: scanOrkumoChats });
-// Read the store now, in the background: the first search after a start should not wait for it
-chatHistory.list({ limit: 1 }).catch(() => {});
-const epochMs = z.coerce.number().int().nonnegative().optional();
-const chatHistoryQuerySchema = z.object({
-  q: z.string().max(200).optional(),
-  provider: z.enum(['claude', 'chatgpt', 'orkumo']).optional(),
-  project: z.string().max(200).optional(),
-  topic: z.string().max(200).optional(),
-  folder: z.string().max(MAX_FOLDER_CHARS).optional(),
-  archived: z
-    .enum(['true', '1'])
-    .transform(() => true)
-    .optional(),
-  from: epochMs,
-  to: epochMs,
-  limit: z.coerce.number().int().min(1).max(100_000).optional(),
-});
-const chatMetaSchema = z
-  .object({
-    id: z.string().min(1).max(300),
-    title: z.string().max(MAX_TITLE_CHARS).nullable().optional(),
-    pinned: z.boolean().optional(),
-    folder: z.string().max(MAX_FOLDER_CHARS).nullable().optional(),
-    archived: z.boolean().optional(),
-  })
-  .strict();
-
-// Security review M3: the history is private, and any page on any loopback port (every local dev
-// app) passes CORS. Readers: the Electron renderer (secret); this machine without an Origin (curl,
-// same-origin GETs, not a cross-site embed); pages from this server's or the Vite dev server's port.
-const ownPagePorts = new Set([String(PORT), String(process.env.VITE_PORT || PORTS.devhub)]);
-const isOwnPageOrigin = (origin) => {
-  try {
-    const url = new URL(origin);
-    return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && ownPagePorts.has(url.port);
-  } catch {
-    return false;
-  }
-};
-const chatHistoryReader = (req, res, next) => {
-  const origin = req.headers.origin;
-  const local =
-    remoteAccess.isLocalRequest(req) &&
-    (origin
-      ? isOwnPageOrigin(origin)
-      : ['same-origin', 'none', undefined].includes(req.headers['sec-fetch-site']));
-  if (local || hasRendererSecret(req)) return next();
-  res.status(403).json({ error: 'Local only' });
-};
-
-// Reads of the local store: search asks per keystroke, so only the general API limit applies
-app.get('/api/chat-history', chatHistoryReader, async (req, res) => {
-  const query = chatHistoryQuerySchema.safeParse(req.query);
-  if (!query.success) return res.status(400).json({ error: 'Invalid chat history query' });
-  try {
-    res.json(await chatHistory.list(query.data));
-  } catch (error) {
-    sendAgentError(res, error);
-  }
-});
-
-app.get('/api/chat-history/conversation', chatHistoryReader, async (req, res) => {
-  try {
-    const conversation = await chatHistory.get(String(req.query.id ?? ''));
-    if (!conversation) return res.status(404).json({ error: 'Unknown conversation' });
-    res.json(conversation);
-  } catch (error) {
-    sendAgentError(res, error);
-  }
-});
-
-// Pin, rename, file, archive (#19 AK-5): local marks in meta.json, the conversation stays as is
-app.patch('/api/chat-history/meta', agentLimiter, chatHistoryReader, async (req, res) => {
-  const body = chatMetaSchema.safeParse(req.body);
-  if (!body.success) return res.status(400).json({ error: 'Invalid chat metadata' });
-  const { id, ...patch } = body.data;
-  try {
-    const item = await chatHistory.setMeta(id, patch);
-    if (!item) return res.status(404).json({ error: 'Unknown conversation' });
-    res.json(item);
-  } catch (error) {
-    sendAgentError(res, error);
-  }
-});
-
-// The path names a folder on this machine, so only this machine may send it. The service
-// opens nothing but conversations*.json / projects.json below it and answers with counts.
-app.post('/api/chat-history/import', agentLimiter, chatHistoryReader, async (req, res) => {
-  const body = z.object({ path: z.string().min(1).max(2000) }).safeParse(req.body);
-  if (!body.success) return res.status(400).json({ error: 'Invalid import path' });
-  try {
-    res.json(await chatHistory.importFrom(body.data.path));
-  } catch (error) {
-    sendAgentError(res, error);
-  }
-});
-
-// The desktop app's sync (electron/chatSync.js, main process) posts the providers' conversations
-// here; it reads sync-state first to fetch only what changed. Local only: a client elsewhere must
-// not write into this machine's history. Own media type with its own size cap: one long
-// conversation outgrows the 1 MB JSON limit, and only this route accepts the type.
-const CHAT_INGEST_TYPE = 'application/vnd.orkumo.chats+json';
-const chatIngestSchema = z.object({
-  provider: z.enum(['claude', 'chatgpt']),
-  conversations: z.array(z.object({}).passthrough()).max(50),
-  projects: z
-    .array(z.object({ id: z.string().min(1).max(200), name: z.string().max(500) }))
-    .max(5000)
-    .optional(),
-  state: z
-    .object({
-      lastUpdatedAt: z.number().int().nonnegative().optional(),
-      orgId: z.string().max(100).optional(),
-      format: z.number().int().positive().optional(),
-    })
-    .strict()
-    .optional(),
-});
-const localChatSync = (req, res, next) =>
-  remoteAccess.isLocalRequest(req) && remoteAccess.isLoopbackOrigin(req.headers.origin)
-    ? next()
-    : res.status(403).json({ error: 'Local only' });
-
-app.get('/api/chat-history/sync-state', chatHistoryReader, async (req, res) => {
-  try {
-    res.json(await chatHistory.syncState());
-  } catch (error) {
-    sendAgentError(res, error);
-  }
-});
-
-app.post(
-  '/api/chat-history/ingest',
-  localChatSync,
-  express.json({ type: CHAT_INGEST_TYPE, limit: '32mb' }),
-  async (req, res) => {
-    if (!req.is(CHAT_INGEST_TYPE))
-      return res.status(415).json({ error: `Send the batch as ${CHAT_INGEST_TYPE}` });
-    const body = chatIngestSchema.safeParse(req.body);
-    if (!body.success) return res.status(400).json({ error: 'Invalid chat batch' });
-    try {
-      res.json(await chatHistory.ingest(body.data));
-    } catch (error) {
-      sendAgentError(res, error);
-    }
-  }
-);
 
 // ============================================
 // Project contexts (#97): title bar tabs with their own favorites, board slices, agent tabs

@@ -13,8 +13,6 @@ import fs from 'fs';
 import path from 'path';
 import { StringDecoder } from 'string_decoder';
 import { CLI_BUILTINS, CLI_INTERACTIVE_BUILTINS } from './claudeBuiltins.js';
-import { listOmpCommands, ompSnapshot } from './ompCommands.js';
-import { resolveHarnessBinary } from '../../config/harnesses.js';
 import { READ_CHUNK_BYTES, TRANSCRIPT_READERS, commandsEvent } from './chatTranscripts.js';
 import {
   artifactContent,
@@ -232,24 +230,10 @@ async function claudePicker(cwd, context) {
 }
 
 /**
- * omp's `/` list: the TUI snapshot right away (`onSnapshot`), then the probed list. The probe
- * (a short-lived `omp --mode rpc --no-session`) starts after the view is up.
- */
-function defaultOmpLister(cwd, onSnapshot) {
-  const { promise, resolve } = Promise.withResolvers();
-  setTimeout(() => {
-    onSnapshot(ompSnapshot());
-    resolve(listOmpCommands(cwd, { bin: resolveHarnessBinary('omp') }));
-  });
-  return promise;
-}
-
-/**
  * Open the UI view of an agent session: tails its transcript, never touches the agent process.
  * The same harness + session already in view returns that view.
  * Context (tests): `allowedDirs`, `transcriptDir`, `claudeSessionsDir`, `ompTerminalsDir`, `pollMs`,
- * `listCommands`, `listAgents`,
- * `listOmpCommands(cwd, onSnapshot) → Promise<commands>`.
+ * `listCommands`, `listAgents`.
  * @param {{ harness: 'claude'|'omp'|'pi', sessionId: string, cwd: string, name?: string }} opts
  * @returns {object} view summary
  */
@@ -389,14 +373,6 @@ export function viewSession(opts, context = {}) {
   if (s.harness === 'claude')
     claudePicker(s.cwd, context)
       .then((event) => s.running && record(s, event))
-      .catch(() => {
-        // no picker entries; typing still works
-      });
-  else if (s.harness === 'omp')
-    (context.listOmpCommands ?? defaultOmpLister)(s.cwd, (list) => {
-      if (s.running) record(s, commandsEvent(list));
-    })
-      .then((list) => s.running && record(s, commandsEvent(list)))
       .catch(() => {
         // no picker entries; typing still works
       });

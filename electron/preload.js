@@ -59,55 +59,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('open-link', handler);
   },
 
-  // Quick window (#251): its prompt goes to the main window
-  quickSubmit: (text) => ipcRenderer.send('quick-submit', text),
-  quickHide: () => ipcRenderer.send('quick-hide'),
-  quickExpand: (expanded) => ipcRenderer.send('quick-expand', expanded === true),
-  quickOpenChat: (chatId) => ipcRenderer.send('quick-open-chat', chatId),
-  onQuickHidden: (callback) => {
-    if (typeof callback !== 'function') {
-      throw new TypeError('Callback must be a function');
-    }
-    const handler = () => callback();
-    ipcRenderer.on('quick-hidden', handler);
-    return () => ipcRenderer.removeListener('quick-hidden', handler);
-  },
-  onQuickChat: (callback) => {
-    if (typeof callback !== 'function') {
-      throw new TypeError('Callback must be a function');
-    }
-    const handler = (event, chatId) => callback(chatId);
-    ipcRenderer.on('quick-chat', handler);
-    return () => ipcRenderer.removeListener('quick-chat', handler);
-  },
-  onQuickPrompt: (callback) => {
-    if (typeof callback !== 'function') {
-      throw new TypeError('Callback must be a function');
-    }
-    const handler = (event, text) => callback(text);
-    ipcRenderer.on('quick-prompt', handler);
-    return () => ipcRenderer.removeListener('quick-prompt', handler);
-  },
-
   // Native dialogs
   showMessageBox: (options) => ipcRenderer.invoke('show-message-box', options),
   showOpenDialog: (options) => ipcRenderer.invoke('show-open-dialog', options),
-
-  // Chats mode (#280): the sync runs in main, only its status comes here
-  chatSync: {
-    run: () => ipcRenderer.invoke('chat-sync'),
-    asset: (provider, ref) => ipcRenderer.invoke('chat-asset', { provider, ref }),
-    typePrompt: (provider, id, text, submit) =>
-      ipcRenderer.invoke('chat-type-prompt', { provider, id, text, submit }),
-    onProgress: (callback) => {
-      if (typeof callback !== 'function') {
-        throw new TypeError('Callback must be a function');
-      }
-      const handler = (_event, progress) => callback(progress);
-      ipcRenderer.on('chat-sync-progress', handler);
-      return () => ipcRenderer.removeListener('chat-sync-progress', handler);
-    },
-  },
 
   // BrowserView API for embedded browser preview with real Chrome DevTools
   browserView: {

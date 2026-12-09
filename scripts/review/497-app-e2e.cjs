@@ -32,7 +32,6 @@ const PR = 'https://github.com/octocat/Hello-World/pull/1';
     SERVER_PORT: port,
     DEVHUB_PREMIUM_DIR: path.join(home, 'no-modules'),
     ORKUMO_DISABLE_UPDATES: '1',
-    ORKUMO_QUICK_SHORTCUT: 'Alt+Shift+F9',
   };
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await _electron.launch({ executablePath: bin, env });

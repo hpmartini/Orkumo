@@ -520,10 +520,6 @@ describe('startAgentPane', () => {
     workspace: '/data/orchestrator',
     orchestratorSettings: '/home/.claude/profiles/orchestrator.json',
     openAgentPty: vi.fn(async () => ({ success: true })),
-    killPanePtys: vi.fn(),
-    resolveBinary: () => '/bin/omp',
-    ompArgs: () => ['--config', 'x'],
-    findOmpSession: vi.fn(async () => 'omp-uuid'),
   });
 
   it('starts an orchestrator in a held pane that finds the CLI on PATH', async () => {
@@ -562,31 +558,11 @@ describe('startAgentPane', () => {
     expect(deps.openAgentPty.mock.calls[0][4].args).not.toContain('--settings');
   });
 
-  it('an omp orchestrator pane gets no Remote Control flag (Claude Code only)', async () => {
-    const deps = paneDeps();
-    await startAgentPane(
-      { harness: 'omp', cwd: '/p/app', prompt: 'go', orchestrator: true, name: 'x-orchestrator' },
-      deps
-    );
-    expect(deps.openAgentPty.mock.calls[0][4].args).not.toContain('--remote-control');
-  });
-
-  it('starts a worker omp pane in a project without orchestrator tooling', async () => {
-    const deps = paneDeps();
-    const result = await startAgentPane({ harness: 'omp', cwd: '/p/app', prompt: 'fix it' }, deps);
-    expect(result).toMatchObject({ harness: 'omp', sessionId: 'omp-uuid', cwd: '/p/app' });
-    expect(result.paneId).toMatch(/^work-/);
-    const options = deps.openAgentPty.mock.calls[0][4];
-    expect(options).toEqual({
-      command: '/bin/omp',
-      args: ['--config', 'x', '--', 'fix it'],
-      detachOnClose: true,
-    });
-  });
-
   it('refuses harnesses whose sessions a pane cannot name', () => {
-    expect(() => startAgentPane({ harness: 'codex', cwd: '/p', prompt: 'x' }, paneDeps())).toThrow(
-      /Claude Code or Oh My Pi/
-    );
+    for (const harness of ['codex', 'omp']) {
+      expect(() => startAgentPane({ harness, cwd: '/p', prompt: 'x' }, paneDeps())).toThrow(
+        /Claude Code/
+      );
+    }
   });
 });
