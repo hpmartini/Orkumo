@@ -18,7 +18,7 @@ Vertrag: `~/MAGOS/briefings/2026-12-09-orkumo-ohne-kontexte.md` · Bericht: `~/M
 - `impeccable`-Skill in dieser Sitzung nicht verfügbar; UI-Konventionen der Geschwister übernommen (Priority+ wie zuvor die Kontext-Tabs, Thread-Steuerung wie Listenkopf).
 - Annahme A1: geparkte Stände anderer Kontexte nur im Backup. Annahme A2: Cmd+1…9 entfällt (Option: auf Agent-Tab n legen) – Entscheidung Hape.
 - REVIEW-2 behoben ohne Review (Runde-2-Grenze): [minor] Prettier `kopf-setup.cjs`, `thread-panel-open.cjs`; [minor] Pin-Zeile veraltet; [minor] `dropContexts`-Fehler wird nur einmal geloggt.
-- Pin: Orkumo zeigt auf agents-ui `#f81d5f4` (Branch-Head); nach Merge agents-ui#38 → Tag → Pin auf Tag.
+- Pin: Orkumo zeigt auf agents-ui `#b3c2e5f` (Branch-Head nach Rebase auf agents-ui main v0.4.73, sessionCopies-Fix enthalten); nach Merge agents-ui#38 → Tag → Pin auf Tag.
 
 # NACHWEISE – Orkumo Kopfbereich neu
 
