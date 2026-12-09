@@ -1,6 +1,6 @@
 # Kopfzone: AC-3-Prüfung (Agent-Tabs in der Titelleiste)
 
-UI http://localhost:5691 · 2026-12-09T20:35:49.562Z
+UI http://localhost:5691 · 2026-12-09T21:04:11.700Z
 Ergebnis: PASS, 0 Befunde
 
 ## 1024-single-liste: PASS
