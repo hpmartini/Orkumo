@@ -37,6 +37,8 @@ afterEach(() => {
 });
 
 describe('ContextTabs', () => {
+  const onEdit = vi.fn();
+  const onReorder = vi.fn();
   const show = (activeId: string) => {
     const onSelect = vi.fn();
     render(
@@ -44,8 +46,8 @@ describe('ContextTabs', () => {
         contexts={['a', 'b', 'c', 'd'].map(ctx)}
         activeId={activeId}
         onSelect={onSelect}
-        onReorder={vi.fn()}
-        onEdit={vi.fn()}
+        onReorder={onReorder}
+        onEdit={onEdit}
         onCreate={vi.fn()}
         apps={[]}
         projectDirs={[]}
@@ -66,6 +68,24 @@ describe('ContextTabs', () => {
     fireEvent.click(items[1]);
     expect(onSelect).toHaveBeenCalledWith('d');
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('keeps edit and a new place for a context in the menu; Escape stays in the menu', () => {
+    layout();
+    show('a');
+    const outside = vi.fn();
+    document.addEventListener('keydown', outside);
+    fireEvent.click(screen.getByRole('button', { name: '2 more contexts' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit context Context c' }));
+    expect(onEdit).toHaveBeenCalledWith('c');
+    fireEvent.click(screen.getByRole('button', { name: '2 more contexts' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move context Context d to the front' }));
+    expect(onReorder).toHaveBeenCalledWith(['d', 'a', 'b', 'c']);
+    fireEvent.click(screen.getByRole('button', { name: '2 more contexts' }));
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(outside).not.toHaveBeenCalled();
+    document.removeEventListener('keydown', outside);
   });
 
   it('names the active context on the button when its tab had to leave', () => {

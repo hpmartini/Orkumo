@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
-import { Plus, ChevronDown, Pencil, FolderTree, Check } from 'lucide-react';
+import { Plus, ChevronDown, ChevronsLeft, Pencil, FolderTree, Check } from 'lucide-react';
 import type { ProjectContext } from '../types';
 import { contextRoot, groupByRoot } from '../utils/projectDirs';
 
@@ -34,6 +34,9 @@ interface ContextTabsProps {
 export function overflowingTabs(tabs: { id: string; right: number }[], width: number): string[] {
   return tabs.filter((t) => t.right > width + 0.5).map((t) => t.id);
 }
+
+const MENU_ROW =
+  'flex items-center py-1.5 text-sm rounded hover:bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cursor';
 
 /** Project contexts (#97) as tabs in the title bar: click switches, drag sorts, double-click edits */
 export const ContextTabs: React.FC<ContextTabsProps> = ({
@@ -108,16 +111,13 @@ export const ContextTabs: React.FC<ContextTabsProps> = ({
       const target = e.target as Node;
       if (!menuRef.current?.contains(target) && !moreRef.current?.contains(target)) setMenuAt(null);
     };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setMenuAt(null);
-      moreRef.current?.focus();
-    };
+    // the menu sits at the button's place of the moment it opened
+    const close = () => setMenuAt(null);
     document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
+    window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', esc);
+      window.removeEventListener('resize', close);
     };
   }, [menuAt]);
 
@@ -263,10 +263,18 @@ export const ContextTabs: React.FC<ContextTabsProps> = ({
           aria-label="More contexts"
           style={{ top: menuAt.top, right: menuAt.right }}
           onKeyDown={(e) => {
+            // Escape ends here, not in the views below; Tab leaves and closes
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setMenuAt(null);
+              moreRef.current?.focus();
+              return;
+            }
+            if (e.key === 'Tab') return setMenuAt(null);
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
             e.preventDefault();
             const items = [
-              ...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []),
+              ...(menuRef.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []),
             ];
             const i = items.indexOf(document.activeElement as HTMLElement);
             items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
@@ -276,24 +284,55 @@ export const ContextTabs: React.FC<ContextTabsProps> = ({
           {contexts
             .filter((c) => hiddenSet.has(c.id))
             .map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={c.id === activeId}
-                onClick={() => {
-                  setMenuAt(null);
-                  onSelect(c.id);
-                }}
-                className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-sm text-gray-200 hover:bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cursor"
-              >
-                <Check
-                  size={13}
-                  aria-hidden
-                  className={c.id === activeId ? 'text-blue-400' : 'invisible'}
-                />
-                <span className="truncate">{c.name}</span>
-              </button>
+              // a context out of the bar keeps what its tab offers: select, edit, a new place
+              <div key={c.id} className="flex items-center pr-1">
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={c.id === activeId}
+                  onClick={() => {
+                    setMenuAt(null);
+                    onSelect(c.id);
+                  }}
+                  className={`${MENU_ROW} flex-1 min-w-0 gap-2 px-3 text-left text-gray-200`}
+                >
+                  <Check
+                    size={13}
+                    aria-hidden
+                    className={c.id === activeId ? 'text-blue-400' : 'invisible'}
+                  />
+                  <span className="truncate">{c.name}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuAt(null);
+                    onEdit(c.id);
+                  }}
+                  className={`${MENU_ROW} px-1.5 text-gray-500 hover:text-white`}
+                  aria-label={`Edit context ${c.name}`}
+                  title="Edit"
+                >
+                  <Pencil size={12} />
+                </button>
+                {/* the bar sorts by drag; ungrouped only, as the tabs */}
+                {!grouped && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuAt(null);
+                      onReorder([c.id, ...contexts.map((x) => x.id).filter((id) => id !== c.id)]);
+                    }}
+                    className={`${MENU_ROW} px-1.5 text-gray-500 hover:text-white`}
+                    aria-label={`Move context ${c.name} to the front`}
+                    title="Move to the front"
+                  >
+                    <ChevronsLeft size={12} />
+                  </button>
+                )}
+              </div>
             ))}
         </div>
       )}
