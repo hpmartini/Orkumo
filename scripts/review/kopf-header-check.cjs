@@ -1,8 +1,9 @@
 /* global document, getComputedStyle, innerWidth, localStorage -- page.evaluate and init scripts run in the browser */
-// AC-3 check of the header redesign: everything above the pane content (title bar, summary bar,
-// pane tabs, pane headers, thread tabs) at every width, alone and split, both thread layouts.
-// FAIL when a header element scrolls sideways, a control is clipped, off-screen or covered, or a
-// header row wraps. Runs against the isolated instance (kopf-instance.sh, kopf-fixture.mjs).
+// Header check: everything above the pane content (title bar with the agent tabs, summary bar,
+// pane headers, thread list head, thread tabs) at every width, alone and split, with the setting
+// "horizontal thread tabs" off (default) and on. FAIL when a header element scrolls sideways, a
+// control is clipped, off-screen or covered, or a header row wraps. Runs against the isolated
+// instance (kopf-instance.sh).
 // Usage: NODE_PATH=<dir with playwright> node scripts/review/kopf-header-check.cjs <out dir> [ui] [api]
 // Writes <out>/check.md, <out>/console.txt and <out>/<w>-<split|single>-<layout>.png; exit 1 on FAIL.
 const fs = require('fs');
@@ -24,7 +25,10 @@ function measure() {
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && +s.opacity > 0;
   };
   const panes = [...document.querySelectorAll('[data-agent-pane]')].filter(visible);
-  const heads = panes.map((p) => p.firstElementChild).filter(Boolean);
+  const heads = [
+    ...panes.map((p) => p.firstElementChild),
+    ...[...document.querySelectorAll('[data-thread-head]')].filter(visible),
+  ].filter(Boolean);
   const strips = [...document.querySelectorAll('[data-thread-tabs]')].filter(visible);
   const bottom = Math.max(80, ...[...heads, ...strips].map((e) => e.getBoundingClientRect().bottom));
   // inside a pane only its header and thread strip count, never the (scrolled) chat below
@@ -88,22 +92,37 @@ function measure() {
     if (s.getBoundingClientRect().height > 36) findings.push(`wraps: thread tabs ${Math.round(s.getBoundingClientRect().height)}px`);
     findings.push(`info: thread strip ${Math.round(s.getBoundingClientRect().width)}px shows ${tabs} tabs`);
   }
+  const titleTabs = document.querySelector('[data-title-tabs]');
+  const shownTabs = titleTabs ? [...titleTabs.querySelectorAll('[role="tab"]')].filter(visible).length : 0;
+  const more = titleTabs?.querySelector('button[aria-label^="All tabs"]');
+  if (!shownTabs) findings.push('missing: no agent tab in the title bar');
+  findings.push(`info: title bar shows ${shownTabs} agent tabs${more ? ` + "${name(more)}"` : ''}`);
   return { bottom: Math.round(bottom), controls: controls.length, findings };
 }
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
-  const lines = ['# Kopfbereich: AC-3-Prüfung', '', `UI ${UI} · ${new Date().toISOString()}`, ''];
+  const lines = ['# Kopfzone: AC-3-Prüfung (Agent-Tabs in der Titelleiste)', '', `UI ${UI} · ${new Date().toISOString()}`, ''];
   const consoleLines = [];
   let fails = 0;
-  for (const layout of ['side', 'tabs'])
+  const call = async (method, url, body) => {
+    const res = await fetch(`${API}${url}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', Origin: new URL(API).origin },
+      body: body && JSON.stringify(body),
+    });
+    return res.json();
+  };
+  for (const threadTabs of [false, true]) {
+    const view = await call('GET', '/settings/agent-view');
+    await call('PUT', '/settings/agent-view', { revision: view.revision, threadTabs });
     for (const split of [false, true])
       for (const w of WIDTHS) {
         const ctx = await browser.newContext({ viewport: { width: w, height: w > 2000 ? 1440 : 900 } });
-        await ctx.addInitScript((l) => localStorage.setItem('agents-ui.threadLayout', l), layout);
+        await ctx.addInitScript(() => localStorage.setItem('agents-ui.threadLayout', 'side'));
         const p = await ctx.newPage();
-        const tag = `${w}-${split ? 'split' : 'single'}-${layout}`;
+        const tag = `${w}-${split ? 'split' : 'single'}-${threadTabs ? 'tabzeile' : 'liste'}`;
         p.on('console', (m) => ['error', 'warning'].includes(m.type()) && consoleLines.push(`[${tag}] [${m.type()}] ${m.text()}`));
         p.on('pageerror', (e) => consoleLines.push(`[${tag}] [pageerror] ${e.message}`));
         await openBusy(p, UI, API, { split });
@@ -116,6 +135,10 @@ function measure() {
         // the API allows 500 requests a minute (config/defaults.js RATE_LIMIT); a page load takes ~100
         await new Promise((r) => setTimeout(r, 15_000));
       }
+  }
+  // back to the default
+  const view = await call('GET', '/settings/agent-view');
+  await call('PUT', '/settings/agent-view', { revision: view.revision, threadTabs: false });
   await browser.close();
   lines.splice(3, 0, `Ergebnis: ${fails ? `FAIL, ${fails} Befunde` : 'PASS, 0 Befunde'}`, '');
   fs.writeFileSync(path.join(out, 'check.md'), lines.join('\n'));

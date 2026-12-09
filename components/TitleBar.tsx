@@ -84,7 +84,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       <div
         ref={onTabsOutlet}
         data-title-tabs
-        className="agents-ui flex items-center h-full min-w-0 overflow-hidden"
+        className="agents-ui flex items-center h-full min-w-0"
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       />
       <div className="flex-1 h-full" />
