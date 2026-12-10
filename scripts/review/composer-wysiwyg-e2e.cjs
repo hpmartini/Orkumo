@@ -156,12 +156,9 @@ const ROUND_TRIP = [
           getComputedStyle(
             [...m.querySelectorAll('span')].find((s) => s.textContent.trim() === 'ein Zitat')
           ).color,
-        codeBlock: [...m.querySelectorAll('span')].find((s) =>
-          s.textContent.includes('const answer')
-        )
-          ? getComputedStyle(
-              [...m.querySelectorAll('span')].find((s) => s.textContent.includes('const answer'))
-            ).backgroundColor
+        // the block's surface is drawn full width behind its rows (composer code blocks)
+        codeBlock: m.querySelector('[data-code-band]')
+          ? getComputedStyle(m.querySelector('[data-code-band]')).backgroundColor
           : null,
       };
     });

@@ -1,0 +1,2 @@
+$ impeccable detect --json src/components/AgentsView/Chat/MarkdownMirror.tsx (agents-ui 884fd35)
+[]

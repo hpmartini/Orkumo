@@ -1,0 +1,4 @@
+AC-6 paste 2002 lines / 98679 chars: field 91 ms, styled 341 ms, longest task 55 ms | field 107 ms, styled 124 ms, longest task 76 ms | field 90 ms, styled 107 ms, longest task 72 ms; key to frame median 59 ms
+PASS AC-6 2,000-line paste styled within 1,000 ms (median): 124 ms
+PASS AC-6 typing in the long block: key to frame median < 100 ms: 57/58/58/58/58/59/59/59/59/68 ms
+[2]+  Terminated: 15          SERVER_PORT=$S npx vite --port "$V" --strictPort --host 127.0.0.1 > "$TMP/vite.log" 2>&1
