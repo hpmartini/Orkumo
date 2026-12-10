@@ -3644,21 +3644,6 @@ async function syncOwnerTopics(owner, rows) {
   topicAssigner.sync(owner.id, entries, threadStore.state(owner.id).tidyOverrides.entries);
 }
 
-/** What a thread shows of its topic: the id, its Postfach messages, its handoff file */
-function topicFields(thread, rows) {
-  if (!thread.slug) return {};
-  const file = path.resolve(handoffDir, `${thread.slug}.md`);
-  // a topic is a file name, never a path: one with separators or dots stays out of the dir check
-  const inDir = path.dirname(file) === path.resolve(handoffDir);
-  return {
-    slug: thread.slug,
-    mail: rows
-      .filter((r) => r.thema === thread.slug)
-      .map(({ id, ts, von, typ, text }) => ({ id, ts, from: von, type: typ, text })),
-    handoff: inDir && fs.existsSync(file) ? file : null,
-  };
-}
-
 /** GET body of the thread list: threads, report tasks, the tidy-up layer and its undo flag */
 async function threadListBody(owner) {
   const rows = topicsOn ? ownPostfachTopics(owner) : [];
@@ -3670,11 +3655,13 @@ async function threadListBody(owner) {
   const { overrides, canUndo, topics } = threadStore.state(owner.id);
   return {
     orchestrator: owner.report,
-    threads: topicsOn ? threads.map((t) => ({ ...t, ...topicFields(t, rows) })) : threads,
+    threads: topicsOn
+      ? threads.map((t) => ({ ...t, ...threadTopics.topicFields(t, rows, handoffDir) }))
+      : threads,
     tasks: reportTasks(reportStore.get(owner.report)?.report),
     overrides,
     canUndo,
-    ...(topicsOn ? { topics: threadTopics.topicsView(topics) } : {}),
+    ...(topicsOn ? { topics: threadTopics.topicsView(topics, overrides) } : {}),
   };
 }
 

@@ -223,9 +223,9 @@ describe('AC-3 split a second topic off, undo with one click, nothing lost', () 
     const undone = routed(store, items);
     expect(undone.length).toBe(before);
     expect(undone.every((e) => e.thread === threads[0].id)).toBe(true);
-    // the made thread is closed, not deleted; the dismissed suggestion does not come back
+    // the made thread is closed, not deleted; the undone suggestion is offered again
     expect(store.state('lead').threads.find((t) => t.id === news.id).closed).toBe(true);
-    expect(store.state('lead').topics.suggestions).toEqual([]);
+    expect(store.state('lead').topics.suggestions).toMatchObject([{ kind: 'split', keys: ['u2'] }]);
   });
 
   it('messages the model moved into the thread count as its topic: one stray one is a split, not a merge', () => {
@@ -539,7 +539,10 @@ describe('follow-up: one topic id across Postfach, threads and handoff', () => {
     expect(topicFields({ slug: 'Release Notes' }, [], dir).handoff).toBe(
       path.join(dir, 'release-notes.md')
     );
-    expect(topicFields({ slug: '../release-notes' }, [], dir).handoff).toBe(null);
+    // a topic spelled like a path still only finds files listed in the handoff dir
+    const traversal = topicFields({ slug: '../release-notes' }, [], dir).handoff;
+    expect(traversal === null || path.dirname(traversal) === dir).toBe(true);
+    expect(topicFields({ slug: '../../etc/passwd' }, [], dir).handoff).toBe(null);
     expect(topicFields({ slug: 'other' }, [], dir).handoff).toBe(null);
   });
 });

@@ -6,6 +6,8 @@
  * runs them inside one read-change-write.
  */
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 
 /** At or above: the message moves without a click (an unambiguous case, AC-5) */
 export const AUTO_ASSIGN_CONFIDENCE = 0.85;
@@ -24,6 +26,19 @@ export function slugify(text, max = 48) {
     .replace(/^-+|-+$/g, '');
   return slug.slice(0, max).replace(/-+$/, '');
 }
+
+/**
+ * What makes two spellings of a topic one topic (case, umlauts, accents, spaces, separators):
+ * Postfach `--thema`, thread slugs and handoff file names all compare by it. A topic without
+ * letters or digits (emoji) keeps its trimmed text. Stored slugs are never rewritten by it
+ */
+export const topicKey = (text) => slugify(text) || String(text ?? '').trim();
+
+/** Two topic spellings name the same topic (an empty one never matches) */
+export const sameTopic = (a, b) => {
+  const k = topicKey(a);
+  return k !== '' && k === topicKey(b);
+};
 
 const OPS_MAX = 50;
 
@@ -174,7 +189,7 @@ export function syncTopics(doc, entries, { now = Date.now(), cliEntries = {} } =
  */
 export function threadForTopic(doc, newTopic, addThread, now) {
   const slug = slugify(newTopic.slug || newTopic.name) || 'thema';
-  const same = doc.threads.filter((t) => t.slug === slug);
+  const same = doc.threads.filter((t) => t.slug && sameTopic(t.slug, slug));
   const open = same.find((t) => !t.closed) ?? same[0];
   if (open) {
     if (open.closed) {
@@ -295,7 +310,7 @@ export function applyVerdict(doc, job, verdict, addThread, now = Date.now()) {
   // a "new" topic whose slug a thread carries already is that thread
   const bySlug =
     !existing && verdict.newTopic
-      ? doc.threads.find((t) => !t.closed && t.slug === slugify(verdict.newTopic.slug))
+      ? doc.threads.find((t) => !t.closed && t.slug && sameTopic(t.slug, verdict.newTopic.slug))
       : null;
   const target = existing ?? (bySlug ? finalOf(bySlug.id, merged) : null);
   const suggest = target
@@ -420,6 +435,7 @@ export function applySuggestion(doc, entries, id, addThread, now = Date.now()) {
     return pushOp(topics, {
       id: crypto.randomUUID().slice(0, 8),
       kind: 'merge',
+      signature: signature(s),
       thread: s.thread,
       to: s.into,
       created: null,
@@ -440,6 +456,7 @@ export function applySuggestion(doc, entries, id, addThread, now = Date.now()) {
   return pushOp(topics, {
     id: crypto.randomUUID().slice(0, 8),
     kind: 'split',
+    signature: signature(s),
     thread: s.thread,
     to: target,
     created,
@@ -490,6 +507,8 @@ export function undoOp(doc, id, now = Date.now()) {
     if (thread && !used) thread.closed = true;
   }
   topics.ops = topics.ops.filter((o) => o.id !== id);
+  // the suggestion this step applied is offered again (an explicit dismiss stays dismissed)
+  if (op.signature) topics.dismissed = topics.dismissed.filter((sig) => sig !== op.signature);
   recomputeSuggestions(doc, now);
   return op;
 }
@@ -506,7 +525,7 @@ export function syncPostfachTopics(doc, rows, addThread) {
   for (const row of rows) {
     const thema = String(row.thema ?? '').trim();
     if (!thema || Date.parse(row.ts) < topics.since) continue;
-    if (doc.threads.some((t) => t.slug === thema)) continue;
+    if (doc.threads.some((t) => t.slug && sameTopic(t.slug, thema))) continue;
     const at = Date.parse(row.ts);
     made.push(
       addThread({
@@ -531,15 +550,20 @@ export function syncPostfachTopics(doc, rows, addThread) {
   return made;
 }
 
-/** What the UI needs of the topic layer: status per message, open suggestions, the last step */
-export function topicsView(topics) {
+/**
+ * What the UI needs of the topic layer: status per message, open suggestions, the last step. A
+ * message's thread is where it shows now: through the merges of both layers (`overrides`: the
+ * tidy-up layer), so its chip names the thread it was merged into
+ */
+export function topicsView(topics, overrides) {
   const t = { ...emptyTopics(), ...topics };
+  const merged = { ...overrides?.merged, ...t.merged };
   const entries = {};
   for (const [key, e] of Object.entries(t.entries)) {
     if (e.by === 'turn') continue;
     entries[key] = {
       status: e.status,
-      thread: e.thread,
+      thread: finalOf(e.thread, merged),
       ...(e.confidence !== undefined ? { confidence: e.confidence } : {}),
       ...(e.suggest ? { suggest: e.suggest } : {}),
     };
@@ -624,4 +648,33 @@ export function topicCandidates({ threads, overrides }) {
       name: [...new Set([t.name.project, t.name.task])].join(' · '),
       hint: t.origin?.text ?? '',
     }));
+}
+
+/**
+ * What a thread shows of its topic: the id, its Postfach rows (any spelling of the topic) and its
+ * handoff file (the exact name first, else one spelled otherwise). Only files listed in
+ * `handoffDir` count: a topic is a name, never a path
+ */
+export function topicFields(thread, rows, handoffDir) {
+  if (!thread.slug) return {};
+  let handoff = null;
+  if (handoffDir) {
+    let names = [];
+    try {
+      names = fs.readdirSync(handoffDir).filter((n) => n.endsWith('.md'));
+    } catch {
+      // no handoff dir: no file
+    }
+    const name =
+      names.find((n) => n === `${thread.slug}.md`) ??
+      names.find((n) => sameTopic(n.slice(0, -3), thread.slug));
+    if (name) handoff = path.join(handoffDir, name);
+  }
+  return {
+    slug: thread.slug,
+    mail: rows
+      .filter((r) => sameTopic(r.thema, thread.slug))
+      .map(({ id, ts, von, typ, text }) => ({ id, ts, from: von, type: typ, text })),
+    handoff,
+  };
 }
