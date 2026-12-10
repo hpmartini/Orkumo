@@ -4028,8 +4028,12 @@ app.patch(
         command,
         cancelCommand,
       });
+      const view = orchestratorThreads.threadView(thread, reportStore.get(owner.report)?.report);
+      // the same shape as in the list: the UI puts this thread in place of the listed one
       res.json({
-        thread: orchestratorThreads.threadView(thread, reportStore.get(owner.report)?.report),
+        thread: topicsOn
+          ? { ...view, ...threadTopics.topicFields(view, ownPostfachTopics(owner), handoffDir) }
+          : view,
       });
     } catch (error) {
       if (error.status === 404) return res.status(404).json({ error: error.message });

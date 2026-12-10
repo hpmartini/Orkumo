@@ -243,6 +243,20 @@ describe('topics over the HTTP path', () => {
     });
     expect((await get()).threads.filter((x) => x.slug === 'shop-relaunch')).toHaveLength(1);
   });
+  it('opening a topic thread (readAt) answers with its topic id, mail and handoff file', async () => {
+    const t = (await get()).threads.find((x) => x.slug === 'shop-relaunch');
+    const res = await fetch(`${api}/orchestrator/threads/${t.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost' },
+      body: JSON.stringify({ session: ORCH, readAt: t.createdAt + 1 }),
+    });
+    expect(res.status).toBe(200);
+    expect((await res.json()).thread).toMatchObject({
+      slug: 'shop-relaunch',
+      mail: [{ from: 'worker-7', type: 'AUFTRAG' }],
+      handoff: path.join(tmp, 'handoff', 'shop-relaunch.md'),
+    });
+  });
   it('a Postfach topic that walks out of the handoff dir shows no handoff file', async () => {
     const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
     const db = new DatabaseSync(postfachDb);
