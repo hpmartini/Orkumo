@@ -1,0 +1,941 @@
+{
+  "results": [
+    {
+      "id": "setup: both panes scrolled up, not at the end",
+      "ok": true,
+      "detail": {
+        "18191bfa": {
+          "key": "00sc0005-0000-4000-8000-000000000001",
+          "off": 502,
+          "dy": -1,
+          "lh": 20,
+          "text": " the code review again the release notes",
+          "scrollTop": 5232,
+          "max": 10232
+        },
+        "d5637067": {
+          "key": "msg_sc5",
+          "off": 685,
+          "dy": -10,
+          "lh": 22.75,
+          "text": " the test that covers it so a reader can",
+          "scrollTop": 5054,
+          "max": 10054
+        }
+      }
+    },
+    {
+      "id": "width: narrower (1600 → 1150)",
+      "ok": false,
+      "detail": {
+        "18191bfa": {
+          "ok": false,
+          "lines": 35.71,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -715.25,
+            "scrollTop": 5858,
+            "max": 10490
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 35.93,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5054,
+            "max": 10054,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -827.5,
+            "scrollTop": 6179,
+            "max": 10658
+          }
+        }
+      }
+    },
+    {
+      "id": "width: wider (1150 → 1600)",
+      "ok": false,
+      "detail": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.03,
+          "was": {
+            "dy": -9,
+            "scrollTop": 5858,
+            "max": 10490,
+            "text": "iew again the release notes list every c"
+          },
+          "now": {
+            "dy": -10,
+            "scrollTop": 5904,
+            "max": 10209
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 51.34,
+          "was": {
+            "dy": -13,
+            "scrollTop": 6179,
+            "max": 10658,
+            "text": "k and the test that covers it so a reade"
+          },
+          "now": {
+            "dy": -1181.5,
+            "scrollTop": 7962,
+            "max": 10999
+          }
+        }
+      }
+    },
+    {
+      "id": "width: a little (1600 → 1480)",
+      "ok": true,
+      "detail": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5904,
+            "max": 10209,
+            "text": "de review again the release notes list e"
+          },
+          "now": {
+            "dy": -10,
+            "scrollTop": 6015,
+            "max": 10586
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0.99,
+          "was": {
+            "dy": 22,
+            "scrollTop": 7962,
+            "max": 10999,
+            "text": "laude Codeclaude-opus-5-5ReplyOpen threa"
+          },
+          "now": {
+            "dy": 41.25,
+            "scrollTop": 8096,
+            "max": 11419
+          }
+        }
+      }
+    },
+    {
+      "id": "split: a third pane joins the tab",
+      "ok": false,
+      "detail": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5904,
+            "max": 10209,
+            "text": "de review again the release notes list e"
+          },
+          "now": {
+            "dy": -10,
+            "scrollTop": 5904,
+            "max": 10209
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 171.25,
+          "was": {
+            "dy": 22,
+            "scrollTop": 7962,
+            "max": 10999,
+            "text": "laude Codeclaude-opus-5-5ReplyOpen threa"
+          },
+          "now": {
+            "dy": -3403.5,
+            "scrollTop": 9415,
+            "max": 9415
+          }
+        }
+      }
+    },
+    {
+      "id": "close: the neighbour pane closes",
+      "ok": false,
+      "detail": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5904,
+            "max": 10209,
+            "text": "de review again the release notes list e"
+          },
+          "now": {
+            "dy": -10,
+            "scrollTop": 5904,
+            "max": 10209
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 17.04,
+          "was": {
+            "dy": -20,
+            "scrollTop": 9415,
+            "max": 9415,
+            "text": "right now.Copy answer"
+          },
+          "now": {
+            "dy": 367.75,
+            "scrollTop": 10054,
+            "max": 10054
+          }
+        }
+      }
+    },
+    {
+      "id": "peek: place stays on open (0/10)",
+      "ok": false,
+      "detail": [
+        {
+          "run": 1,
+          "ok": false,
+          "per": {
+            "18191bfa": {
+              "ok": false,
+              "lines": 50,
+              "was": {
+                "dy": -10,
+                "scrollTop": 5904,
+                "max": 10209,
+                "text": "de review again the release notes list e"
+              },
+              "now": {
+                "dy": -1010,
+                "scrollTop": 7248,
+                "max": 10831
+              }
+            },
+            "d5637067": {
+              "ok": false,
+              "lines": 19.4,
+              "was": {
+                "dy": -13,
+                "scrollTop": 10054,
+                "max": 10054,
+                "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+              },
+              "now": {
+                "dy": -400.75,
+                "scrollTop": 10331,
+                "max": 10331
+              }
+            }
+          }
+        },
+        {
+          "run": 2,
+          "ok": false,
+          "per": {
+            "18191bfa": {
+              "ok": false,
+              "lines": 5.2,
+              "was": {
+                "dy": 1,
+                "scrollTop": 7294,
+                "max": 10573,
+                "text": "gain the.\nwith its reason its risk and t"
+              },
+              "now": {
+                "dy": -117,
+                "scrollTop": 8798,
+                "max": 11272
+              }
+            },
+            "d5637067": {
+              "ok": false,
+              "lines": 19.4,
+              "was": {
+                "dy": -13,
+                "scrollTop": 10054,
+                "max": 10054,
+                "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+              },
+              "now": {
+                "dy": -400.75,
+                "scrollTop": 10331,
+                "max": 10331
+              }
+            }
+          }
+        },
+        {
+          "run": 3,
+          "ok": false,
+          "per": {
+            "18191bfa": {
+              "ok": false,
+              "lines": 31.57,
+              "was": {
+                "dy": -15,
+                "scrollTop": 8798,
+                "max": 11037,
+                "text": " the code review again the release notes"
+              },
+              "now": {
+                "dy": -733,
+                "scrollTop": 9568,
+                "max": 11350
+              }
+            },
+            "d5637067": {
+              "ok": false,
+              "lines": 19.4,
+              "was": {
+                "dy": -13,
+                "scrollTop": 10054,
+                "max": 10054,
+                "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+              },
+              "now": {
+                "dy": -400.75,
+                "scrollTop": 10331,
+                "max": 10331
+              }
+            }
+          }
+        },
+        {
+          "run": 4,
+          "ok": false,
+          "per": {
+            "18191bfa": {
+              "ok": false,
+              "lines": 31.43,
+              "was": {
+                "dy": -12,
+                "scrollTop": 9636,
+                "max": 11157,
+                "text": "ist every change of the module with its "
+              },
+              "now": {
+                "dy": -727.5,
+                "scrollTop": 10380,
+                "max": 11470
+              }
+            },
+            "d5637067": {
+              "ok": false,
+              "lines": 19.4,
+              "was": {
+                "dy": -13,
+                "scrollTop": 10054,
+                "max": 10054,
+                "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+              },
+              "now": {
+                "dy": -400.75,
+                "scrollTop": 10331,
+                "max": 10331
+              }
+            }
+          }
+        },
+        {
+          "run": 5,
+          "ok": false,
+          "per": {
+            "18191bfa": {
+              "ok": false,
+              "lines": 32.33,
+              "was": {
+                "dy": -18,
+                "scrollTop": 10380,
+                "max": 11209,
+                "text": "n without opening the code review.\nrisk "
+              },
+              "now": {
+                "dy": -753.5,
+                "scrollTop": 11210,
+                "max": 11610
+              }
+            },
+            "d5637067": {
+              "ok": false,
+              "lines": 19.4,
+              "was": {
+                "dy": -13,
+                "scrollTop": 10054,
+                "max": 10054,
+                "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+              },
+              "now": {
+                "dy": -400.75,
+                "scrollTop": 10331,
+                "max": 10331
+              }
+            }
+          }
+        },
+        {
+          "run": 6,
+          "ok": false,
+          "per": {
+            "18191bfa": {
+              "ok": false,
+              "lines": 18.59,
+              "was": {
+                "dy": -13,
+                "scrollTop": 11298,
+                "max": 11349,
+                "text": " the test that covers it so a reader can"
+              },
+              "now": {
+                "dy": -436,
+                "scrollTop": 11750,
+                "max": 11750
+              }
+            },
+            "d5637067": {
+              "ok": false,
+              "lines": 19.4,
+              "was": {
+                "dy": -13,
+                "scrollTop": 10054,
+                "max": 10054,
+                "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+              },
+              "now": {
+                "dy": -400.75,
+                "scrollTop": 10331,
+                "max": 10331
+              }
+            }
+          }
+        },
+        {
+          "run": 7,
+          "ok": false,
+          "per": {
+            "18191bfa": {
+              "ok": false,
+              "lines": 4.68,
+              "was": {
+                "dy": -10,
+                "scrollTop": 11349,
+                "max": 11349,
+                "text": "hange of.\nand the test that covers it so"
+              },
+              "now": {
+                "dy": -117,
+                "scrollTop": 11750,
+                "max": 11750
+              }
+            },
+            "d5637067": {
+              "ok": false,
+              "lines": 19.4,
+              "was": {
+                "dy": -13,
+                "scrollTop": 10054,
+                "max": 10054,
+                "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+              },
+              "now": {
+                "dy": -400.75,
+                "scrollTop": 10331,
+                "max": 10331
+              }
+            }
+          }
+        },
+        {
+          "run": 8,
+          "ok": false,
+          "per": {
+            "18191bfa": {
+              "ok": false,
+              "lines": 4.68,
+              "was": {
+                "dy": -10,
+                "scrollTop": 11349,
+                "max": 11349,
+                "text": "hange of.\nand the test that covers it so"
+              },
+              "now": {
+                "dy": -117,
+                "scrollTop": 11750,
+                "max": 11750
+              }
+            },
+            "d5637067": {
+              "ok": false,
+              "lines": 19.4,
+              "was": {
+                "dy": -13,
+                "scrollTop": 10054,
+                "max": 10054,
+                "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+              },
+              "now": {
+                "dy": -400.75,
+                "scrollTop": 10331,
+                "max": 10331
+              }
+            }
+          }
+        },
+        {
+          "run": 9,
+          "ok": false,
+          "per": {
+            "18191bfa": {
+              "ok": false,
+              "lines": 4.68,
+              "was": {
+                "dy": -10,
+                "scrollTop": 11349,
+                "max": 11349,
+                "text": "hange of.\nand the test that covers it so"
+              },
+              "now": {
+                "dy": -117,
+                "scrollTop": 11750,
+                "max": 11750
+              }
+            },
+            "d5637067": {
+              "ok": false,
+              "lines": 19.4,
+              "was": {
+                "dy": -13,
+                "scrollTop": 10054,
+                "max": 10054,
+                "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+              },
+              "now": {
+                "dy": -400.75,
+                "scrollTop": 10331,
+                "max": 10331
+              }
+            }
+          }
+        },
+        {
+          "run": 10,
+          "ok": false,
+          "per": {
+            "18191bfa": {
+              "ok": false,
+              "lines": 4.68,
+              "was": {
+                "dy": -10,
+                "scrollTop": 11349,
+                "max": 11349,
+                "text": "hange of.\nand the test that covers it so"
+              },
+              "now": {
+                "dy": -117,
+                "scrollTop": 11750,
+                "max": 11750
+              }
+            },
+            "d5637067": {
+              "ok": false,
+              "lines": 19.4,
+              "was": {
+                "dy": -13,
+                "scrollTop": 10054,
+                "max": 10054,
+                "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+              },
+              "now": {
+                "dy": -400.75,
+                "scrollTop": 10331,
+                "max": 10331
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "no page errors",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "peeks": [
+    {
+      "run": 1,
+      "ok": false,
+      "per": {
+        "18191bfa": {
+          "ok": false,
+          "lines": 50,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5904,
+            "max": 10209,
+            "text": "de review again the release notes list e"
+          },
+          "now": {
+            "dy": -1010,
+            "scrollTop": 7248,
+            "max": 10831
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 19.4,
+          "was": {
+            "dy": -13,
+            "scrollTop": 10054,
+            "max": 10054,
+            "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+          },
+          "now": {
+            "dy": -400.75,
+            "scrollTop": 10331,
+            "max": 10331
+          }
+        }
+      }
+    },
+    {
+      "run": 2,
+      "ok": false,
+      "per": {
+        "18191bfa": {
+          "ok": false,
+          "lines": 5.2,
+          "was": {
+            "dy": 1,
+            "scrollTop": 7294,
+            "max": 10573,
+            "text": "gain the.\nwith its reason its risk and t"
+          },
+          "now": {
+            "dy": -117,
+            "scrollTop": 8798,
+            "max": 11272
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 19.4,
+          "was": {
+            "dy": -13,
+            "scrollTop": 10054,
+            "max": 10054,
+            "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+          },
+          "now": {
+            "dy": -400.75,
+            "scrollTop": 10331,
+            "max": 10331
+          }
+        }
+      }
+    },
+    {
+      "run": 3,
+      "ok": false,
+      "per": {
+        "18191bfa": {
+          "ok": false,
+          "lines": 31.57,
+          "was": {
+            "dy": -15,
+            "scrollTop": 8798,
+            "max": 11037,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -733,
+            "scrollTop": 9568,
+            "max": 11350
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 19.4,
+          "was": {
+            "dy": -13,
+            "scrollTop": 10054,
+            "max": 10054,
+            "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+          },
+          "now": {
+            "dy": -400.75,
+            "scrollTop": 10331,
+            "max": 10331
+          }
+        }
+      }
+    },
+    {
+      "run": 4,
+      "ok": false,
+      "per": {
+        "18191bfa": {
+          "ok": false,
+          "lines": 31.43,
+          "was": {
+            "dy": -12,
+            "scrollTop": 9636,
+            "max": 11157,
+            "text": "ist every change of the module with its "
+          },
+          "now": {
+            "dy": -727.5,
+            "scrollTop": 10380,
+            "max": 11470
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 19.4,
+          "was": {
+            "dy": -13,
+            "scrollTop": 10054,
+            "max": 10054,
+            "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+          },
+          "now": {
+            "dy": -400.75,
+            "scrollTop": 10331,
+            "max": 10331
+          }
+        }
+      }
+    },
+    {
+      "run": 5,
+      "ok": false,
+      "per": {
+        "18191bfa": {
+          "ok": false,
+          "lines": 32.33,
+          "was": {
+            "dy": -18,
+            "scrollTop": 10380,
+            "max": 11209,
+            "text": "n without opening the code review.\nrisk "
+          },
+          "now": {
+            "dy": -753.5,
+            "scrollTop": 11210,
+            "max": 11610
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 19.4,
+          "was": {
+            "dy": -13,
+            "scrollTop": 10054,
+            "max": 10054,
+            "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+          },
+          "now": {
+            "dy": -400.75,
+            "scrollTop": 10331,
+            "max": 10331
+          }
+        }
+      }
+    },
+    {
+      "run": 6,
+      "ok": false,
+      "per": {
+        "18191bfa": {
+          "ok": false,
+          "lines": 18.59,
+          "was": {
+            "dy": -13,
+            "scrollTop": 11298,
+            "max": 11349,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -436,
+            "scrollTop": 11750,
+            "max": 11750
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 19.4,
+          "was": {
+            "dy": -13,
+            "scrollTop": 10054,
+            "max": 10054,
+            "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+          },
+          "now": {
+            "dy": -400.75,
+            "scrollTop": 10331,
+            "max": 10331
+          }
+        }
+      }
+    },
+    {
+      "run": 7,
+      "ok": false,
+      "per": {
+        "18191bfa": {
+          "ok": false,
+          "lines": 4.68,
+          "was": {
+            "dy": -10,
+            "scrollTop": 11349,
+            "max": 11349,
+            "text": "hange of.\nand the test that covers it so"
+          },
+          "now": {
+            "dy": -117,
+            "scrollTop": 11750,
+            "max": 11750
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 19.4,
+          "was": {
+            "dy": -13,
+            "scrollTop": 10054,
+            "max": 10054,
+            "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+          },
+          "now": {
+            "dy": -400.75,
+            "scrollTop": 10331,
+            "max": 10331
+          }
+        }
+      }
+    },
+    {
+      "run": 8,
+      "ok": false,
+      "per": {
+        "18191bfa": {
+          "ok": false,
+          "lines": 4.68,
+          "was": {
+            "dy": -10,
+            "scrollTop": 11349,
+            "max": 11349,
+            "text": "hange of.\nand the test that covers it so"
+          },
+          "now": {
+            "dy": -117,
+            "scrollTop": 11750,
+            "max": 11750
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 19.4,
+          "was": {
+            "dy": -13,
+            "scrollTop": 10054,
+            "max": 10054,
+            "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+          },
+          "now": {
+            "dy": -400.75,
+            "scrollTop": 10331,
+            "max": 10331
+          }
+        }
+      }
+    },
+    {
+      "run": 9,
+      "ok": false,
+      "per": {
+        "18191bfa": {
+          "ok": false,
+          "lines": 4.68,
+          "was": {
+            "dy": -10,
+            "scrollTop": 11349,
+            "max": 11349,
+            "text": "hange of.\nand the test that covers it so"
+          },
+          "now": {
+            "dy": -117,
+            "scrollTop": 11750,
+            "max": 11750
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 19.4,
+          "was": {
+            "dy": -13,
+            "scrollTop": 10054,
+            "max": 10054,
+            "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+          },
+          "now": {
+            "dy": -400.75,
+            "scrollTop": 10331,
+            "max": 10331
+          }
+        }
+      }
+    },
+    {
+      "run": 10,
+      "ok": false,
+      "per": {
+        "18191bfa": {
+          "ok": false,
+          "lines": 4.68,
+          "was": {
+            "dy": -10,
+            "scrollTop": 11349,
+            "max": 11349,
+            "text": "hange of.\nand the test that covers it so"
+          },
+          "now": {
+            "dy": -117,
+            "scrollTop": 11750,
+            "max": 11750
+          }
+        },
+        "d5637067": {
+          "ok": false,
+          "lines": 19.4,
+          "was": {
+            "dy": -13,
+            "scrollTop": 10054,
+            "max": 10054,
+            "text": "e-opus-5-5ReplyOpen thread04:15Here is t"
+          },
+          "now": {
+            "dy": -400.75,
+            "scrollTop": 10331,
+            "max": 10331
+          }
+        }
+      }
+    }
+  ]
+}
