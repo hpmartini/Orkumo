@@ -30,6 +30,6 @@ Monospace im Overlay über dem Textarea gemessen: max. **64,3 px** Caret-Versatz
 
 ## CI
 
-(wird nach Push ergänzt)
+Orkumo#401: Woodpecker #562 `ci` pass (Kopf 4d87efe; Lint, Typecheck, Tests). agents-ui#39: keine CI konfiguriert; lokal `bun run typecheck` grün, `bun run test` 1182/1182.
 
 Übergabepunkt Merge: PR offen, Wort angefragt.
