@@ -1,0 +1,16 @@
+PASS AC-1 plan in the side panel with progress — Plan 6/7
+PASS AC-1 no plan in the conversation
+PASS AC-2 no chips in the conversation
+PASS AC-2 shell row with status — Watch the staging deploy of shop-web until every pod is healthy Shell running · 393m
+PASS AC-2 monitor row with status — Webhook retries Watch running · 362m
+PASS AC-2 subagent row with status — Review the retry policy Subagent working
+PASS AC-2 shell row shows runtime — Watch the staging deploy of shop-web until every pod is healthy Shell running · 393m
+PASS AC-2 rows look the same — 3 rows
+PASS AC-5 loading state
+PASS AC-5 error state — Shell output unavailable
+PASS AC-1 plan updates live to 7/7 without reload
+PASS AC-2 worker panel: shell and sub-agent, one look — shell,subagent
+PASS AC-5 empty state: no panel without plan or work — 553b5df9
+PASS AC-3 both settings on: plan and chips in the conversation after reload
+PASS AC-3 plan setting alone: plan in the panel, chips in the conversation
+PASS AC-3 settings off again: back in the panel after reload
