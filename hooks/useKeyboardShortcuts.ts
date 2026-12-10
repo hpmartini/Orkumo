@@ -13,6 +13,21 @@ interface UseKeyboardShortcutsOptions {
 }
 
 /**
+ * Saved shortcuts over the defaults, known actions only: a settings file from before an action
+ * existed gets its default, one of a removed action (sidebar shortcuts, #119) is dropped
+ */
+export function withDefaultShortcuts(
+  stored: Partial<KeyboardShortcuts> | null | undefined
+): KeyboardShortcuts {
+  const merged = { ...DEFAULT_KEYBOARD_SHORTCUTS };
+  for (const id of Object.keys(merged) as (keyof KeyboardShortcuts)[]) {
+    const saved = stored?.[id];
+    if (saved && typeof saved.key === 'string') merged[id] = saved;
+  }
+  return merged;
+}
+
+/**
  * Format a shortcut for display (e.g., "⌘1" or "Ctrl+1")
  */
 export function formatShortcut(shortcut: KeyboardShortcut): string {
@@ -88,11 +103,7 @@ export function useKeyboardShortcuts({
   enabled = true,
 }: UseKeyboardShortcutsOptions): void {
   // Merge stored shortcuts with defaults (stored shortcuts override defaults, but new defaults are added)
-  const effectiveShortcuts = useMemo(() => {
-    if (!shortcuts) return DEFAULT_KEYBOARD_SHORTCUTS;
-    // Merge: defaults first, then override with stored shortcuts
-    return { ...DEFAULT_KEYBOARD_SHORTCUTS, ...shortcuts };
-  }, [shortcuts]);
+  const effectiveShortcuts = useMemo(() => withDefaultShortcuts(shortcuts), [shortcuts]);
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
@@ -135,6 +146,36 @@ export function useKeyboardShortcuts({
       document.removeEventListener('keydown', handleKeyDown, { capture: true });
     };
   }, [handleKeyDown]);
+
+  // Keys typed into the built-in browser (a native view) never reach this document: Electron
+  // hands the Cmd/Ctrl chords back by action id (electron/browserViewNav.js)
+  const browserView = typeof window !== 'undefined' ? window.electronAPI?.browserView : undefined;
+  useEffect(() => {
+    if (!browserView?.setAppChords) return;
+    browserView.setAppChords(
+      enabled
+        ? actions.flatMap(({ id }) => {
+            const s = effectiveShortcuts[id];
+            const m = s?.modifiers ?? {};
+            return s && (m.meta || m.ctrl)
+              ? [
+                  {
+                    id,
+                    key: s.key,
+                    meta: !!m.meta,
+                    ctrl: !!m.ctrl,
+                    alt: !!m.alt,
+                    shift: !!m.shift,
+                  },
+                ]
+              : [];
+          })
+        : []
+    );
+    return browserView.onAppChord?.((id) => {
+      actions.find((a) => a.id === id)?.handler();
+    });
+  }, [browserView, enabled, actions, effectiveShortcuts]);
 }
 
 /**
@@ -144,10 +185,6 @@ export function getShortcutString(
   shortcuts: KeyboardShortcuts | null | undefined,
   actionId: keyof KeyboardShortcuts
 ): string {
-  // Merge with defaults to ensure new shortcuts are always available
-  const effectiveShortcuts = shortcuts
-    ? { ...DEFAULT_KEYBOARD_SHORTCUTS, ...shortcuts }
-    : DEFAULT_KEYBOARD_SHORTCUTS;
-  const shortcut = effectiveShortcuts[actionId];
+  const shortcut = withDefaultShortcuts(shortcuts)[actionId];
   return shortcut ? formatShortcut(shortcut) : '';
 }

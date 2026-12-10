@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { Backend } from '../utils/backendTarget';
 import type * as BackendTargetModule from '../utils/backendTarget';
 import { useModuleHost, type ModuleHost } from '../components/ModuleMount';
@@ -54,6 +54,25 @@ describe('module host', () => {
     expect(state.connect).toHaveBeenCalledWith('/modules/mesh/peer/other', 'other');
     host.disconnectBackend();
     expect(state.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('a module in a split pane keeps its query state off the /agents address (split-browser)', () => {
+    let host: ModuleHost | null = null;
+    let path = '';
+    const Probe = () => {
+      host = useModuleHost(true, undefined, null, true);
+      path = useLocation().search;
+      return null;
+    };
+    render(
+      <MemoryRouter initialEntries={['/agents?attach=job-1']}>
+        <Probe />
+      </MemoryRouter>
+    );
+    expect((host as unknown as ModuleHost).search).toBe('');
+    act(() => (host as unknown as ModuleHost).setSearch({ orchestrator: 'ops' }));
+    expect((host as unknown as ModuleHost).search).toBe('?orchestrator=ops');
+    expect(path).toBe('?attach=job-1');
   });
 
   it('backend is null on this machine', () => {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ModeSwitcher, MODES, MODE_ORDER_KEY, orderModes } from '../components/ModeSwitcher';
@@ -64,6 +64,16 @@ describe('ModeSwitcher (#184)', () => {
     await userEvent.keyboard('{Control>}{1}{/Control}');
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/agents$/);
     expect(button('Board').getAttribute('aria-keyshortcuts')).toBe('Control+3');
+  });
+
+  it('leaves Ctrl+digit to the shortcut recorder in the settings, which refuses it as taken', () => {
+    renderAt('/agents');
+    const recorder = document.createElement('input');
+    recorder.setAttribute('data-shortcut-recorder', 'splitRight');
+    document.body.appendChild(recorder);
+    fireEvent.keyDown(recorder, { key: '3', code: 'Digit3', ctrlKey: true });
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/agents$/);
+    recorder.remove();
   });
 
   it('marks Pull Requests on a deep link with filters', () => {

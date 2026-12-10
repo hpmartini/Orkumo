@@ -12,6 +12,7 @@ import {
 import {
   AgentsProvider,
   AgentsView,
+  runWorkspaceCommand,
   useHost,
   useTransport,
   type AgentsHost,
@@ -21,7 +22,7 @@ import { isElectron, isNativeApp } from './utils/apiConfig';
 import { Bot, Rocket } from 'lucide-react';
 import { PassThroughToaster } from './components/PassThroughToaster';
 import { UpdateBanner } from './components/UpdatesSection';
-import { ToolVersions, ErrorBoundary, AdminPanel, TitleBar, LoadingSkeleton } from './components';
+import { ErrorBoundary, AdminPanel, TitleBar, LoadingSkeleton } from './components';
 import { ModuleSlot, AgentsRailSlot } from './components/ModuleSlot';
 import { ModeSwitcher } from './components/ModeSwitcher';
 import { moduleIcon } from './components/moduleIcon';
@@ -39,9 +40,9 @@ import {
   type ModeEntry,
 } from './hooks/useModules';
 import { useApps } from './hooks';
-import { AgentOverview } from './components/AgentOverview';
 import { AgentMapView } from './components/AgentMap/AgentMapView';
-import { UsageView, UsageCard, SessionsCard } from './components/UsageView';
+import { UsageView } from './components/UsageView';
+import { DashboardView, useHostViews } from './components/HostViews';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import {
   CommandPaletteProvider,
@@ -138,6 +139,7 @@ function AppContent() {
   const agentsTransport = useTransport();
   const paneModes = usePaneModes(modes);
   const paneMailbox = usePaneMailbox();
+  const hostViews = useHostViews(modes, apps);
   const viewHost = useMemo<AgentsHost>(
     () => ({
       ...agentsHost,
@@ -146,8 +148,9 @@ function AppContent() {
       ),
       headerSlot: <AgentsRailSlot ids={railSlots} />,
       ...withMailbox(paneModeHost(paneModes), paneMailbox),
+      ...hostViews,
     }),
-    [agentsHost, modes, railSlots, paneModes, paneMailbox]
+    [agentsHost, modes, railSlots, paneModes, paneMailbox, hostViews]
   );
   const railModes = useMemo(() => modes.map((m) => ({ ...m, icon: moduleIcon(m.icon) })), [modes]);
   // `/agents?attach=<jobId>` (e.g. from the board): the view opens it once the session list has it
@@ -193,7 +196,9 @@ function AppContent() {
     if (app) navigate(codeUrl(app.path));
   };
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts; the agents workspace (also shown beside a `rail` mode) splits its pane
+  const splitView =
+    activeTab === 'agents' || (railModeActive && modeWorkspace) ? undefined : activeTab;
   const keyboardShortcutActions = useMemo(
     () => [
       { id: 'goToDashboard' as keyof KeyboardShortcuts, handler: handleSelectDashboard },
@@ -201,8 +206,21 @@ function AppContent() {
       { id: 'openSettings' as keyof KeyboardShortcuts, handler: () => setAdminPanelOpen(true) },
       { id: 'openSettingsAlt' as keyof KeyboardShortcuts, handler: () => setAdminPanelOpen(true) },
       { id: 'openAgents' as keyof KeyboardShortcuts, handler: () => navigate('/agents') },
+      // On a mode route the split opens that view beside an empty pane in a new agents tab
+      {
+        id: 'splitRight' as keyof KeyboardShortcuts,
+        handler: () => runWorkspaceCommand({ type: 'split', zone: 'right', view: splitView }),
+      },
+      {
+        id: 'splitDown' as keyof KeyboardShortcuts,
+        handler: () => runWorkspaceCommand({ type: 'split', zone: 'bottom', view: splitView }),
+      },
+      {
+        id: 'newBrowserTab' as keyof KeyboardShortcuts,
+        handler: () => runWorkspaceCommand({ type: 'browser-tab' }),
+      },
     ],
-    [navigate]
+    [navigate, splitView]
   );
 
   useKeyboardShortcuts({
@@ -356,20 +374,7 @@ function AppContent() {
                       activeTab === 'dashboard' ? 'absolute inset-0 overflow-auto' : 'hidden'
                     }
                   >
-                    <div className="p-4 md:p-8 max-w-7xl mx-auto pb-20 space-y-8 animate-in fade-in duration-500">
-                      <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-                        <Rocket size={18} className="text-blue-400" />
-                        Dashboard
-                      </h2>
-                      <AgentOverview active={activeTab === 'dashboard'} />
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                        <SessionsCard active={activeTab === 'dashboard'} />
-                        <div className="space-y-8">
-                          <UsageCard onOpen={() => navigate('/usage')} />
-                          <ToolVersions apps={apps} />
-                        </div>
-                      </div>
-                    </div>
+                    <DashboardView active={activeTab === 'dashboard'} apps={apps} />
                   </div>
 
                   {/* Usage per provider - polls only while active */}

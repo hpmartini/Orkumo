@@ -13,11 +13,18 @@ import { ConsoleLogEntry } from './ConsoleLogEntry';
 import { NetworkLogEntry } from './NetworkLogEntry';
 import { DevToolsErrorBoundary } from './DevToolsErrorBoundary';
 import { ElectronBrowserView } from './ElectronBrowserView';
-import { BrowserToolbar, type BrowserChromeProps, type Viewport } from './BrowserToolbar';
+import {
+  BrowserToolbar,
+  normalizeAddress,
+  type BrowserChromeProps,
+  type Viewport,
+} from './BrowserToolbar';
 
 interface BrowserPreviewPanelProps extends BrowserChromeProps {
   url: string;
   appId: string;
+  /** Workspace pane id: keeps the native view (page, history) over a remount */
+  viewKey?: string;
   /** Controlled devtools visibility */
   showDevTools?: boolean;
   /** Callback when devtools visibility changes */
@@ -43,6 +50,7 @@ const MAX_LOGS = 500;
 export const BrowserPreviewPanel = ({
   url,
   appId,
+  viewKey,
   showDevTools: controlledShowDevTools,
   onShowDevToolsChange,
   activeTab: controlledActiveTab,
@@ -54,9 +62,14 @@ export const BrowserPreviewPanel = ({
   // Check if we're running in Electron with BrowserView support
   const isElectron = typeof window !== 'undefined' && window.electronAPI?.browserView !== undefined;
 
+  // A browser tab opened empty ("+", shortcut): address field first, the view once it has one
+  if (!url && chrome.onNavigated) {
+    return <EmptyBrowserTab {...chrome} />;
+  }
+
   // If running in Electron, use the native BrowserView component
   if (isElectron) {
-    return <ElectronBrowserView url={url} appId={appId} {...chrome} />;
+    return <ElectronBrowserView url={url} appId={appId} viewKey={viewKey} {...chrome} />;
   }
 
   // Otherwise, fall back to iframe-based preview (web mode)
@@ -75,9 +88,51 @@ export const BrowserPreviewPanel = ({
   );
 };
 
+/** Browser tab without an address yet: the bar with the focused address field, a calm body */
+function EmptyBrowserTab({ onNavigated, autoFocusAddress = true, ...chrome }: BrowserChromeProps) {
+  const [address, setAddress] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const submit = () => {
+    const next = normalizeAddress(address);
+    if (next) onNavigated?.(next);
+    else setError(address.trim() ? 'Only http and https addresses can be opened' : null);
+  };
+  return (
+    <div className="h-full flex flex-col bg-gray-900" data-empty-browser>
+      <BrowserToolbar
+        {...chrome}
+        bare
+        autoFocus={autoFocusAddress}
+        url={address}
+        onUrlChange={(next) => {
+          setAddress(next);
+          setError(null);
+        }}
+        onSubmit={submit}
+        urlError={error}
+        viewport="desktop"
+        onViewportChange={() => {}}
+        devToolsOpen={false}
+        onToggleDevTools={() => {}}
+      />
+      <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center px-6">
+        <Globe size={20} className="text-gray-600" aria-hidden />
+        <p className="text-sm text-gray-400">Web pages and local dev servers</p>
+        <p className="text-xs text-gray-500">
+          e.g. <span className="font-mono">localhost:5173</span> or{' '}
+          <span className="font-mono">github.com</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
 // Iframe-based browser preview for non-Electron environments
 const IframeBrowserPreview = ({
   url,
+  onNavigated,
+  autoFocusAddress: _autoFocusAddress,
+  onActivate: _onActivate,
   showDevTools: controlledShowDevTools,
   onShowDevToolsChange,
   activeTab: controlledActiveTab,
@@ -222,18 +277,16 @@ const IframeBrowserPreview = ({
   );
 
   const handleRefresh = () => {
-    // Basic URL validation to prevent javascript: and data: URIs
-    try {
-      const parsed = new URL(currentUrl);
-      if (!['http:', 'https:'].includes(parsed.protocol)) {
-        setUrlError('Invalid protocol - only http and https are allowed');
-        return;
-      }
-      setUrlError(null);
-      setIframeKey((prev) => prev + 1);
-    } catch (e) {
-      setUrlError('Invalid URL format');
+    // Only http(s): never javascript: or data: URIs; a missing scheme is added
+    const next = normalizeAddress(currentUrl);
+    if (!next) {
+      setUrlError('Only http and https addresses can be opened');
+      return;
     }
+    setUrlError(null);
+    setCurrentUrl(next);
+    setIframeKey((prev) => prev + 1);
+    onNavigated?.(next);
   };
 
   if (!url) {

@@ -56,12 +56,13 @@ import {
   DEFAULT_KEYBOARD_SHORTCUTS,
   type BoardSource,
 } from '../types';
-import { formatShortcut } from '../hooks/useKeyboardShortcuts';
+import { formatShortcut, withDefaultShortcuts } from '../hooks/useKeyboardShortcuts';
 import { RemotePairingSection } from './RemotePairingSection';
 import { ModulesSection } from './ModulesSection';
 import { UpdatesSection } from './UpdatesSection';
 import { ProjectsSettings } from './ProjectsSettings';
 import { Choice } from '@hpmartini/agents-ui/components/Choice';
+import { blockingConflicts, shortcutConflicts } from '../utils/shortcutConflicts';
 
 interface AdminPanelProps {
   isOpen: boolean;
@@ -97,6 +98,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [shortcutsLoading, setShortcutsLoading] = useState(false);
   const [editingShortcut, setEditingShortcut] = useState<keyof KeyboardShortcuts | null>(null);
   const [shortcutsDirty, setShortcutsDirty] = useState(false);
+  /** Last recorded key: refused (taken) or accepted with a note (editor-only overlap) */
+  const [shortcutNote, setShortcutNote] = useState<{
+    id: keyof KeyboardShortcuts;
+    refused: boolean;
+    owners: string[];
+  } | null>(null);
 
   // Where clicked links open (#140)
   const [linkTarget, setLinkTarget] = useState<LinkTarget>('builtin');
@@ -144,9 +151,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const settings = await fetchSettings();
       setLinkTarget(settings.linkTarget ?? 'builtin');
       setLinkKeys({ ...DEFAULT_LINK_KEYS, ...settings.linkKeys });
-      if (settings.keyboardShortcuts) {
-        setShortcuts(settings.keyboardShortcuts);
-      }
+      setShortcuts(withDefaultShortcuts(settings.keyboardShortcuts));
       setShortcutsDirty(false);
     } catch (err) {
       console.error('Failed to load keyboard shortcuts:', err);
@@ -161,6 +166,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       await updateKeyboardShortcuts(shortcuts);
       setShortcutsDirty(false);
+      // The app reads its shortcuts from the settings: refetch so the new keys work right away
+      onConfigChange();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save keyboard shortcuts');
     } finally {
@@ -196,6 +203,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleResetShortcuts = () => {
     setShortcuts(DEFAULT_KEYBOARD_SHORTCUTS);
     setShortcutsDirty(true);
+    setShortcutNote(null);
+  };
+
+  // A refusal belongs to the recording it answered; a shared-key note stays after the key is taken
+  const stopRecording = () => {
+    setEditingShortcut(null);
+    setShortcutNote((note) => (note?.refused ? null : note));
   };
 
   const handleShortcutKeyDown = (e: React.KeyboardEvent, shortcutId: keyof KeyboardShortcuts) => {
@@ -204,6 +218,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
     // Ignore modifier-only key presses
     if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) {
+      return;
+    }
+    if (e.key === 'Escape') {
+      stopRecording();
       return;
     }
 
@@ -228,6 +246,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       delete newShortcut.modifiers;
     }
 
+    // AC-4: never take a key another action or the app already owns; keep recording instead
+    const isMac = navigator.platform.toUpperCase().includes('MAC');
+    const conflicts = shortcutConflicts(shortcutId, newShortcut, shortcuts, isMac);
+    const blocking = blockingConflicts(conflicts);
+    if (blocking.length) {
+      setShortcutNote({ id: shortcutId, refused: true, owners: blocking.map((c) => c.owner) });
+      return;
+    }
+    setShortcutNote(
+      conflicts.length
+        ? { id: shortcutId, refused: false, owners: conflicts.map((c) => c.owner) }
+        : null
+    );
     setShortcuts((prev) => ({
       ...prev,
       [shortcutId]: newShortcut,
@@ -843,30 +874,50 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     const shortcut =
                       shortcuts[shortcutId] ?? DEFAULT_KEYBOARD_SHORTCUTS[shortcutId];
                     const isEditing = editingShortcut === shortcutId;
+                    const note = shortcutNote?.id === shortcutId ? shortcutNote : null;
 
                     return (
                       <div
                         key={shortcutId}
-                        className="flex items-center justify-between p-2 bg-gray-900 rounded border border-gray-700"
+                        className="p-2 bg-gray-900 rounded border border-gray-700"
                       >
-                        <span className="text-sm text-gray-300">{shortcut.description}</span>
-                        {isEditing ? (
-                          <input
-                            type="text"
-                            autoFocus
-                            readOnly
-                            placeholder="Press keys..."
-                            onKeyDown={(e) => handleShortcutKeyDown(e, shortcutId)}
-                            onBlur={() => setEditingShortcut(null)}
-                            className="w-32 px-2 py-1 text-xs bg-blue-900/50 border border-blue-500 rounded text-white text-center focus:outline-none"
-                          />
-                        ) : (
-                          <button
-                            onClick={() => setEditingShortcut(shortcutId)}
-                            className="px-3 py-1 text-xs font-mono bg-gray-800 hover:bg-gray-700 hover:text-white text-gray-300 rounded border border-gray-600 transition-colors min-w-[80px]"
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-gray-300">{shortcut.description}</span>
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              autoFocus
+                              readOnly
+                              placeholder="Press keys..."
+                              onKeyDown={(e) => handleShortcutKeyDown(e, shortcutId)}
+                              onBlur={stopRecording}
+                              aria-label={`New key for ${shortcut.description}`}
+                              data-shortcut-recorder={shortcutId}
+                              className="w-32 px-2 py-1 text-xs bg-blue-900/50 border border-blue-500 rounded text-white text-center focus:outline-none"
+                            />
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setShortcutNote(null);
+                                setEditingShortcut(shortcutId);
+                              }}
+                              data-shortcut={shortcutId}
+                              className="px-3 py-1 text-xs font-mono bg-gray-800 hover:bg-gray-700 hover:text-white text-gray-300 rounded border border-gray-600 transition-colors min-w-[80px]"
+                            >
+                              {formatShortcut(shortcut)}
+                            </button>
+                          )}
+                        </div>
+                        {note && (
+                          <p
+                            role={note.refused ? 'alert' : 'status'}
+                            data-shortcut-note={shortcutId}
+                            className={`mt-1.5 text-xs ${note.refused ? 'text-red-400' : 'text-gray-400'}`}
                           >
-                            {formatShortcut(shortcut)}
-                          </button>
+                            {note.refused
+                              ? `Already used by ${note.owners.join(', ')}. Press another key, or Esc to keep the current one.`
+                              : `Also used by ${note.owners.join(', ')}; Orkumo leaves it to them while they have focus.`}
+                          </p>
                         )}
                       </div>
                     );

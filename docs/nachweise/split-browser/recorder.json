@@ -1,0 +1,362 @@
+{
+  "rows": [
+    {
+      "chord": "Meta+p",
+      "ok": true,
+      "note": "Already used by Command palette",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+k",
+      "ok": true,
+      "note": "Already used by Search agents, PRs and issues",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+b",
+      "ok": true,
+      "note": "Already used by Hide / show the side panel",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+o",
+      "ok": true,
+      "note": "Already used by Code: folder picker",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+Alt+n",
+      "ok": true,
+      "note": "Already used by Chat pane: new thread",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+Alt+b",
+      "ok": true,
+      "note": "Already used by Chat pane: thread list",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+Enter",
+      "ok": true,
+      "note": "Already used by Composer: dispatch",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+Shift+Enter",
+      "ok": true,
+      "note": "Already used by Composer: dispatch and attach",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+1",
+      "ok": true,
+      "note": "Already used by Agent tab 1",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+2",
+      "ok": true,
+      "note": "Already used by Agent tab 2",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+3",
+      "ok": true,
+      "note": "Already used by Agent tab 3",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+4",
+      "ok": true,
+      "note": "Already used by Agent tab 4",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+5",
+      "ok": true,
+      "note": "Already used by Agent tab 5",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+6",
+      "ok": true,
+      "note": "Already used by Agent tab 6",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+7",
+      "ok": true,
+      "note": "Already used by Agent tab 7",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+8",
+      "ok": true,
+      "note": "Already used by Agent tab 8",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+9",
+      "ok": true,
+      "note": "Already used by Agent tab 9",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+1",
+      "ok": true,
+      "note": "Already used by Mode 1",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+2",
+      "ok": true,
+      "note": "Already used by Mode 2",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+3",
+      "ok": true,
+      "note": "Already used by Mode 3",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+4",
+      "ok": true,
+      "note": "Already used by Mode 4",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+5",
+      "ok": true,
+      "note": "Already used by Mode 5",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+6",
+      "ok": true,
+      "note": "Already used by Mode 6",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+7",
+      "ok": true,
+      "note": "Already used by Mode 7",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+8",
+      "ok": true,
+      "note": "Already used by Mode 8",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+9",
+      "ok": true,
+      "note": "Already used by Mode 9",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Alt+1",
+      "ok": true,
+      "note": "Already used by Attach session 1",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Alt+2",
+      "ok": true,
+      "note": "Already used by Attach session 2",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Alt+3",
+      "ok": true,
+      "note": "Already used by Attach session 3",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Alt+4",
+      "ok": true,
+      "note": "Already used by Attach session 4",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Alt+5",
+      "ok": true,
+      "note": "Already used by Attach session 5",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Alt+6",
+      "ok": true,
+      "note": "Already used by Attach session 6",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Alt+7",
+      "ok": true,
+      "note": "Already used by Attach session 7",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Alt+8",
+      "ok": true,
+      "note": "Already used by Attach session 8",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Alt+9",
+      "ok": true,
+      "note": "Already used by Attach session 9",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+s",
+      "ok": true,
+      "note": "Already used by Rail: cycle grouping",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+t",
+      "ok": true,
+      "note": "Already used by Rail: pin / unpin",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Alt+p",
+      "ok": true,
+      "note": "Already used by Rail: pin / unpin",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+r",
+      "ok": true,
+      "note": "Already used by Rail: rename",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+x",
+      "ok": true,
+      "note": "Already used by Rail: delete session",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+z",
+      "ok": true,
+      "note": "Already used by Terminal: detach",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+c",
+      "ok": true,
+      "note": "Already used by Terminal: interrupt",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+o",
+      "ok": true,
+      "note": "Already used by Terminal: transcript mode",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+g",
+      "ok": true,
+      "note": "Already used by Composer: larger editor",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Control+j",
+      "ok": true,
+      "note": "Already used by Composer: newline",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+[",
+      "ok": true,
+      "note": "Already used by Browser: back",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+]",
+      "ok": true,
+      "note": "Already used by Browser: forward",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+,",
+      "ok": true,
+      "note": "Already used by Settings (menu), Open settings (Cmd+,)",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+0",
+      "ok": true,
+      "note": "Already used by Actual size (menu)",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+=",
+      "ok": true,
+      "note": "Already used by Zoom in (menu)",
+      "untouched": true,
+      "after": ""
+    },
+    {
+      "chord": "Meta+-",
+      "ok": true,
+      "note": "Already used by Zoom out (menu)",
+      "untouched": true,
+      "after": ""
+    }
+  ],
+  "errors": []
+}
