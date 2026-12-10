@@ -51,6 +51,14 @@ https://github.com/hpmartini/Orkumo/pull/401#issuecomment-7584126006: 0 blocker,
 - AC-2 blockiert: wartet auf Hape (führende/abschließende Leerzeichen und Umbrüche: Senderoute `agents-ui src/utils/composer.ts` trimmt seit #35; behalten oder bytegleich senden, ENTSCHEIDUNG angefragt)
 - Übergabepunkt Merge: PR offen, Wort angefragt.
 
+## Entscheidung Hape und Pin auf Tag (10.12.)
+
+- AC-1 erfüllt: Hape-Entscheidung 10.12. über GD (Monospace Option 1: Fläche in Feldschrift, kein CM6 in diesem Auftrag); Belege Fläche/Fences/Sprache oben.
+- AC-2 erfüllt: Hape-Entscheidung 10.12. über GD (Trim Option 1: Senderoute kürzt Nachrichtenenden weiter); innerhalb der Nachricht bytegleich 5/5 oben.
+- Pin: agents-ui #39 gemergt (78c857e), Tag v0.4.75; Orkumo `package.json` + `bun.lock` auf `github:hpmartini/agents-ui#v0.4.75` (Lock: 78c857e); installiertes `dist` enthält `data-code-band`.
+- Lokal: `bunx tsc --noEmit` grün; `bun run test` 2178 passed, 4 failed – nicht durch diese Änderung (Diff ändert keine `server/`- oder `test/`-Datei): `boardWriteRoutes` (2) und `remoteSetting` (1) grün ohne gesetztes `DEVORBIT_REMOTE` der Sitzung; `ptyFds` „prune … between the check and the close“ lokal (macOS) rot, in CI mit identischem Code grün (Woodpecker #566), offener Fix-Branch `fix/pty-prune-race-test`.
+- REVIEW-3 erledigt: Pin auf Tag statt Commit. REVIEW-4 erledigt: Trim per Hape-Entscheidung behalten.
+
 # NACHWEISE – Orkumo grafische Agenten-Übersicht
 
 Vertrag: `~/MAGOS/briefings/2026-12-09-orkumo-agenten-uebersicht.md` · Bericht: `~/MAGOS/system/runs/handoff/orkumo-agenten-uebersicht.md` · Branch `feat/agent-map` · Belege `docs/nachweise/agenten-uebersicht/`
