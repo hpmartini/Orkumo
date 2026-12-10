@@ -1,0 +1,6 @@
+$ ELECTRON_RUN_AS_NODE=1 open -n -a <packaged Orkumo.app mit Launcher> (Build 1e702af)
+executable: Orkumo; MacOS/: Orkumo Orkumo-app 
+after 10 s: app processes: 58124  windows: 1 server :3696 health: 200
+  PID COMMAND
+58124 /private/tmp/ern-pack/green/Orkumo.app/Contents/MacOS/Orkumo-app
+exit 0
