@@ -1,4 +1,4 @@
-$ ELECTRON_RUN_AS_NODE=1 open -n -a <packaged Orkumo.app ohne Launcher> (Build 1e702af, Launcher entfernt)
+$ ELECTRON_RUN_AS_NODE=1 open -n -a <packaged Orkumo.app ohne Launcher> (Build fc5df07, Launcher entfernt)
 executable: Orkumo; MacOS/: Orkumo 
 after 10 s: app processes: none windows: 0 server :3696 health: 000
 exit 1
