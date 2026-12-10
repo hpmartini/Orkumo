@@ -43,3 +43,10 @@ https://github.com/hpmartini/Orkumo/pull/401#issuecomment-7584126006: 0 blocker,
 - REVIEW-3 offen: [minor] Pin auf Commit statt Tag – Übergabepunkt Merge (agents-ui → Tag → Pin → CI → Merge auf Hapes Wort).
 - REVIEW-4 offen: [minor] Senderoute trimmt Nachrichtenenden (Vorbestand seit #35) – Entscheidung bei Hape.
 - AC-8: erfüllt (kein offener Blocker; PR-Kommentare R1 + R2).
+
+## Stand Lauf-Ende (Lauf 2)
+
+- Erledigt: AC-3, AC-4, AC-5, AC-6, AC-7 (CI #562 grün, PRs mit Pflichtabschnitten), AC-8 (R2 ohne Blocker); AC-1 Fläche/Fences/Sprache; AC-2 bytegleich für Text ohne Leer-/Umbruchzeichen an den Enden (5/5).
+- AC-1 blockiert: wartet auf Hape (Monospace; ENTSCHEIDUNG #122 vom 10.12., vor Ende von Lauf 1 gestellt)
+- AC-2 blockiert: wartet auf Hape (führende/abschließende Leerzeichen und Umbrüche: Senderoute `agents-ui src/utils/composer.ts` trimmt seit #35; behalten oder bytegleich senden, ENTSCHEIDUNG angefragt)
+- Übergabepunkt Merge: PR offen, Wort angefragt.
