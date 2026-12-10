@@ -441,3 +441,9 @@ export async function fetchUsage(
   }
   return response.json();
 }
+
+export async function fetchAgentMap(): Promise<import('../components/AgentMap/types').AgentMap> {
+  const response = await fetchWithRetry(`${API_BASE}/agents/hierarchy`);
+  if (!response.ok) throw new Error(`Agent map not loaded (HTTP ${response.status})`);
+  return response.json();
+}
