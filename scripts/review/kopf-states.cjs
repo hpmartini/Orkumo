@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 const { openBusy } = require('./kopf-setup.cjs');
+const { measure } = require('./kopf-header-check.cjs');
 
 const [
   out = 'docs/nachweise/kopfbereich/nachher',
@@ -66,13 +67,26 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
         () => true,
         () => false
       );
+    // the header with the error mark: nothing clipped or covered (same rule as the header check)
+    const head = (await p.evaluate(measure)).findings.filter((f) => !f.startsWith('info:'));
+    // the failure in words under the header (the tab row is off by default)
+    const card = await p
+      .locator('[data-chat-pane] div[role="alert"][data-threads-status]:visible')
+      .first()
+      .waitFor({ timeout: 5000 })
+      .then(
+        () => true,
+        () => false
+      );
     await top(p, 'fehler', 300);
     log.push(
-      `${failed ? 'PASS' : 'FAIL'} error: a failed poll shows the failure with "Try again", the last list stays (forced 500)`
+      `${failed ? 'PASS' : 'FAIL'} error: a failed poll shows the failure with "Try again", the last list stays (forced 500)`,
+      `${card ? 'PASS' : 'FAIL'} error: the failure card says so in words under the pane header`,
+      `${head.length ? 'FAIL' : 'PASS'} error: pane header at 1280 without split, list hidden: ${head.length ? head.join('; ') : 'nothing clipped or covered'}`
     );
     mode = 'slow';
     // the threads' own retry, not the transcript's "Try again" further down
-    await p.locator('[data-threads-status][role="alert"]:visible').first().click();
+    await p.locator('button[data-threads-status][role="alert"]:visible').first().click();
     const loading = await p
       .locator('[data-thread-controls] [role="status"]:visible')
       .first()
@@ -81,9 +95,11 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
         () => true,
         () => false
       );
+    const headLoading = (await p.evaluate(measure)).findings.filter((f) => !f.startsWith('info:'));
     await top(p, 'laden', 300);
     log.push(
-      `${loading ? 'PASS' : 'FAIL'} loading: "Try again" shows the loading row while the route is late (8 s delay)`
+      `${loading ? 'PASS' : 'FAIL'} loading: "Try again" shows the loading row while the route is late (8 s delay)`,
+      `${headLoading.length ? 'FAIL' : 'PASS'} loading: pane header ${headLoading.length ? headLoading.join('; ') : 'nothing clipped or covered'}`
     );
     await ctx.close();
   }
