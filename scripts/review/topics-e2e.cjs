@@ -1,3 +1,4 @@
+/* global document -- read inside page.evaluate, which runs in the browser */
 // End-to-end check of the topic layer (docs/specs/threads-themen.md) against the isolated
 // instance of topics-instance.sh on the fixture of topics-fixture.sh (synthetic data only).
 // Messages go through the real composer and send route into the fake orchestrator's PTY, which
@@ -83,11 +84,6 @@ async function openThread(page, id) {
   await page.locator(`[data-thread-panel="${id}"]`).waitFor({ timeout: 10_000 });
   await page.waitForTimeout(500);
 }
-async function openMain(page) {
-  await page.locator('[data-thread-row="main"], [data-thread-tab="main"]').first().click();
-  await page.waitForTimeout(400);
-}
-
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
