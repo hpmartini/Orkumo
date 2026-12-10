@@ -21,6 +21,12 @@ function fakeApp() {
     '#!/bin/sh\necho "RAN:${ELECTRON_RUN_AS_NODE-unset}:$#:$0"\n',
     { mode: 0o755 }
   );
+  // the oldest macOS the packaged Electron runs on
+  fs.writeFileSync(
+    path.join(app, 'Contents', 'Info.plist'),
+    '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>' +
+      '<key>LSMinimumSystemVersion</key><string>12.0</string></dict></plist>\n'
+  );
   return { app, macos };
 }
 
@@ -30,16 +36,32 @@ describe('mac launcher', () => {
     () => {
       const { app, macos } = fakeApp();
       installLauncher(app, 'Orkumo');
-      const real = path.join(macos, `Orkumo${REAL_SUFFIX}`);
+      const real = path.join(fs.realpathSync(macos), `Orkumo${REAL_SUFFIX}`);
       expect(fs.existsSync(real)).toBe(true);
-      const run = (args) =>
-        execFileSync(path.join(macos, 'Orkumo'), args, {
+      const run = (args, bin = path.join(macos, 'Orkumo')) =>
+        execFileSync(bin, args, {
           encoding: 'utf8',
           env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
         }).trim();
       expect(run([])).toBe(`RAN:unset:0:${real}`);
       expect(run(['-psn_0_12345'])).toBe(`RAN:unset:1:${real}`);
       expect(run(['/tmp/orkumo.mjs', 'send'])).toBe(`RAN:1:2:${real}`);
+      // called through a symlink (e.g. on PATH) it still finds the binary next to itself
+      const link = path.join(path.dirname(app), 'orkumo-link');
+      fs.symlinkSync(path.join(macos, 'Orkumo'), link);
+      expect(run([], link)).toBe(`RAN:unset:0:${real}`);
+    }
+  );
+
+  it.skipIf(process.platform !== 'darwin')(
+    "runs on the app's oldest macOS (LSMinimumSystemVersion), not only on the build host's",
+    () => {
+      const { app, macos } = fakeApp();
+      installLauncher(app, 'Orkumo');
+      const loads = execFileSync('otool', ['-l', path.join(macos, 'Orkumo')], { encoding: 'utf8' });
+      const minos = [...loads.matchAll(/minos (\S+)/g)].map((m) => m[1]);
+      expect(minos.length).toBeGreaterThan(0);
+      expect(new Set(minos)).toEqual(new Set(['12.0']));
     }
   );
 

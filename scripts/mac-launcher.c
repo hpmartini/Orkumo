@@ -22,9 +22,12 @@ static int launched_by_finder(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+  char called[PATH_MAX];
+  uint32_t size = sizeof called;
+  if (_NSGetExecutablePath(called, &size) != 0) return 127;
+  // the path as called may be a symlink: the real binary sits next to the launcher itself
   char self[PATH_MAX];
-  uint32_t size = sizeof self;
-  if (_NSGetExecutablePath(self, &size) != 0) return 127;
+  if (!realpath(called, self)) return 127;
   char real[PATH_MAX + sizeof REAL_SUFFIX];
   snprintf(real, sizeof real, "%s%s", self, REAL_SUFFIX);
   if (launched_by_finder(argc, argv)) unsetenv("ELECTRON_RUN_AS_NODE");
