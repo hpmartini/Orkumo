@@ -43,10 +43,9 @@ import { createRendererSecret, markRendererRequests } from './rendererSecret.js'
 
 // Before anything reads userData (single-instance lock, sessions, data dir)
 // ORKUMO_USER_DATA_DIR: an isolated instance (own lock, sessions and data), e.g. a start test
-app.setPath(
-  'userData',
-  process.env.ORKUMO_USER_DATA_DIR || path.join(app.getPath('appData'), LEGACY_USER_DATA_DIR)
-);
+const userDataDir =
+  process.env.ORKUMO_USER_DATA_DIR || path.join(app.getPath('appData'), LEGACY_USER_DATA_DIR);
+app.setPath('userData', userDataDir);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
