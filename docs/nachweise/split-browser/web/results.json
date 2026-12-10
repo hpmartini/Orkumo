@@ -1,0 +1,356 @@
+{
+  "results": [
+    {
+      "id": "AC-1 Agent-right",
+      "ok": true,
+      "focusBefore": "Message @ 18191bfa",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Agent-bottom",
+      "ok": true,
+      "focusBefore": "Message @ 18191bfa",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true
+    },
+    {
+      "id": "AC-1 VSCode-right",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true
+    },
+    {
+      "id": "AC-1 VSCode-right-route",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 VSCode-bottom",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true
+    },
+    {
+      "id": "AC-1 VSCode-bottom-route",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 Workflow-right",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Workflow-right-route",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 Workflow-bottom",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Workflow-bottom-route",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 Board-right",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Board-right-route",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 Board-bottom",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Board-bottom-route",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 Issues-right",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Issues-right-route",
+      "ok": true,
+      "focusBefore": "Issues @ outside panes",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 Issues-bottom",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Issues-bottom-route",
+      "ok": true,
+      "focusBefore": "Issues @ outside panes",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 PRs-right",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true
+    },
+    {
+      "id": "AC-1 PRs-right-route",
+      "ok": true,
+      "focusBefore": "Open pull requests @ outside panes",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 PRs-bottom",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true
+    },
+    {
+      "id": "AC-1 PRs-bottom-route",
+      "ok": true,
+      "focusBefore": "Open pull requests @ outside panes",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 Browser-right",
+      "ok": true,
+      "focusBefore": "URL @ browser:1:",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Browser-bottom",
+      "ok": true,
+      "focusBefore": "URL @ browser:1:",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Dashboard-right",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Dashboard-right-route",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 Dashboard-bottom",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Dashboard-bottom-route",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 Cluster-right",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Cluster-right-route",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "row",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-1 Cluster-bottom",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true
+    },
+    {
+      "id": "AC-1 Cluster-bottom-route",
+      "ok": true,
+      "focusBefore": "body",
+      "focusAfter": "combobox @ empty:1",
+      "dir": "column",
+      "placed": true,
+      "onAgents": true
+    },
+    {
+      "id": "AC-2 session-keyboard",
+      "ok": true,
+      "panes": ["18191bfa", "553b5df9"],
+      "stillEmpty": false
+    },
+    {
+      "id": "AC-2 view-keyboard",
+      "ok": true,
+      "panes": ["18191bfa", "view:1:issues"],
+      "stillEmpty": false
+    },
+    {
+      "id": "AC-2 browser-keyboard",
+      "ok": true,
+      "panes": ["18191bfa", "browser:1:"],
+      "stillEmpty": false,
+      "urlFocused": true
+    },
+    {
+      "id": "AC-2 agent-keyboard",
+      "ok": true,
+      "composerOpen": true,
+      "panes": ["18191bfa", "interactive-1796920856198"],
+      "stillEmpty": false
+    },
+    {
+      "id": "AC-2 session-mouse",
+      "ok": true,
+      "panes": ["18191bfa", "553b5df9"],
+      "stillEmpty": false
+    },
+    {
+      "id": "AC-2 view-mouse",
+      "ok": true,
+      "panes": ["18191bfa", "view:1:issues"],
+      "stillEmpty": false
+    },
+    {
+      "id": "AC-2 browser-mouse",
+      "ok": true,
+      "panes": ["18191bfa", "browser:1:"],
+      "stillEmpty": false,
+      "urlFocused": true
+    },
+    {
+      "id": "AC-2 agent-mouse",
+      "ok": true,
+      "composerOpen": true,
+      "panes": ["18191bfa", "interactive-1796920883835"],
+      "stillEmpty": false
+    },
+    {
+      "id": "AC-2 esc",
+      "ok": true,
+      "noMatch": 1,
+      "cleared": true,
+      "closed": true
+    },
+    {
+      "id": "AC-5 web: \"+\" opens a focused address field, typed URL loads",
+      "ok": true,
+      "focus": "URL @ browser:1:",
+      "refused": 1,
+      "loaded": 1,
+      "tabTitle": 1
+    },
+    {
+      "id": "AC-5 web: address kept over a reload",
+      "ok": true,
+      "kept": 1
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

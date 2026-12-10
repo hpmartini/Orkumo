@@ -1,0 +1,104 @@
+{
+  "results": [
+    {
+      "id": "AC-5 shortcut opens a browser tab with the focused address field, typed URL loads",
+      "ok": true,
+      "detail": {
+        "viaShortcut": true,
+        "focus": "URL @ browser:1:",
+        "loaded": true
+      }
+    },
+    {
+      "id": "AC-5 Back returns to the previous page",
+      "ok": true,
+      "detail": {
+        "atB": true,
+        "backToA": true
+      }
+    },
+    {
+      "id": "AC-5 redirecting page: address follows, Back works",
+      "ok": true,
+      "detail": {
+        "redirected": true,
+        "field": "http://127.0.0.1:53182/b",
+        "backAfterRedirect": true
+      }
+    },
+    {
+      "id": "AC-5 \"+\" opens a second, empty browser tab",
+      "ok": true,
+      "detail": {
+        "tabs": 2
+      }
+    },
+    {
+      "id": "AC-1 Browser (native view focused): Cmd+D splits beside the browser pane, picker has the keys",
+      "ok": true,
+      "detail": {
+        "panes": ["browser:1:", "empty:1"],
+        "mainFocused": true,
+        "windowFocused": true,
+        "focus": "combobox @ empty:1"
+      }
+    },
+    {
+      "id": "AC-1 Browser: keys after the chord reach the picker",
+      "ok": true,
+      "detail": {
+        "typed": "boa"
+      }
+    },
+    {
+      "id": "AC-4 settings refuse a key that is already used",
+      "ok": true,
+      "detail": {
+        "refused": "Already used by Command palette. Press another key, or Esc to keep the current one."
+      }
+    },
+    {
+      "id": "AC-3 new key saved to settings.json (old file merged, removed action dropped)",
+      "ok": true,
+      "detail": {
+        "label": "⌥⌘K",
+        "splitRight": {
+          "key": "k",
+          "modifiers": {
+            "ctrl": false,
+            "alt": true,
+            "shift": false,
+            "meta": true
+          },
+          "description": "Split side by side"
+        },
+        "keys": [
+          "goToDashboard",
+          "goToDashboardAlt",
+          "openSettings",
+          "openSettingsAlt",
+          "openAgents",
+          "splitRight",
+          "splitDown",
+          "newBrowserTab"
+        ]
+      }
+    },
+    {
+      "id": "AC-3 changed key splits at once, the old one no longer does",
+      "ok": true,
+      "detail": {
+        "newKey": true,
+        "oldKey": false
+      }
+    },
+    {
+      "id": "AC-3 changed key still splits after a restart",
+      "ok": true,
+      "detail": {
+        "afterRestart": true
+      }
+    }
+  ],
+  "errors": []
+}
