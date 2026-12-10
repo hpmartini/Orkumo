@@ -1,0 +1,63 @@
+{
+  "switches": 40,
+  "before": {
+    "gc": true,
+    "listeners": {
+      "window": 39,
+      "document": 24
+    },
+    "nodes": 4158,
+    "panes": 6,
+    "chatPanes": 3,
+    "xterms": 3,
+    "webSockets": {
+      "/": 1,
+      "/api/pty": 3
+    },
+    "eventSources": {
+      "/api/agents/stream": 1,
+      "/api/agents/chat/events": 1
+    }
+  },
+  "after20": {
+    "gc": true,
+    "listeners": {
+      "window": 39,
+      "document": 24
+    },
+    "nodes": 4971,
+    "panes": 6,
+    "chatPanes": 3,
+    "xterms": 3,
+    "webSockets": {
+      "/": 1,
+      "/api/pty": 3
+    },
+    "eventSources": {
+      "/api/agents/stream": 1,
+      "/api/agents/chat/events": 1
+    }
+  },
+  "after40": {
+    "gc": true,
+    "listeners": {
+      "window": 39,
+      "document": 24
+    },
+    "nodes": 4971,
+    "panes": 6,
+    "chatPanes": 3,
+    "xterms": 3,
+    "webSockets": {
+      "/": 1,
+      "/api/pty": 3
+    },
+    "eventSources": {
+      "/api/agents/stream": 1,
+      "/api/agents/chat/events": 1
+    }
+  },
+  "same": true,
+  "rule": "sockets, streams, panes, listeners equal before/after; DOM nodes after 40 within 2 % of after 20 (first round renders lazy views)",
+  "pageErrors": 0
+}
