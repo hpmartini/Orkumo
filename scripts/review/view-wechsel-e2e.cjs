@@ -189,7 +189,8 @@ function compare(before, after, token) {
   const draft = same(before.left.draft, after.left.draft) && same(before.right.draft, after.right.draft);
   const split =
     same(before.tree, after.tree) && same(before.orientation, after.orientation) && near(before.leftShare, after.leftShare, 2);
-  const scroll = near(before.left.scroll, after.left.scroll, 4);
+  // both logs; the right one is in a short thread (often 0/0), the left one is scrolled up
+  const scroll = near(before.left.scroll, after.left.scroll, 4) && near(before.right.scroll, after.right.scroll, 4);
   const thread = same(before.right.thread, after.right.thread) && same(before.left.thread, after.left.thread);
   const selection = same(before.activePane, after.activePane) && same(before.activeTab, after.activeTab) && same(before.domActive, after.domActive);
   const remount =
@@ -281,6 +282,13 @@ function staticSwitches() {
       back: (page) => paneAction(page, RIGHT, 'UI view'),
     },
     {
+      id: 'pane:terminal↔ui (links)',
+      select: LEFT,
+      src: 'AgentWorkspace.tsx:587 Terminal view ↔ UI view, in the scrolled-up pane',
+      go: (page) => paneAction(page, LEFT, 'Terminal view'),
+      back: (page) => paneAction(page, LEFT, 'UI view'),
+    },
+    {
       id: 'panel:peek',
       src: 'AgentsView.tsx:3366 PeekPanel beside the workspace (rail Peek, toggled)',
       go: async (page) => {
@@ -305,6 +313,21 @@ function staticSwitches() {
       check: ['draft', 'split', 'thread', 'selection'],
       go: (page) => page.setViewportSize({ width: 1150, height: 860 }),
       back: (page) => page.setViewportSize({ width: 1600, height: 860 }),
+    },
+    {
+      // last: it closes the third agent's tab. The split pane goes and comes back as a column
+      id: 'tree:split+close',
+      // a layout edit, no view switch: the panes remount (tree changes), drafts and threads come
+      // back from the pane memory; scroll restarts at the end and closing selects the neighbour
+      check: ['draft', 'split', 'thread'],
+      src: 'AgentWorkspace.tsx onSplit / onClosePane: a third pane into the split tab, closed again',
+      go: async (page) => {
+        // the split control is on the active tab: it joins its agent to the tab before it
+        await page.locator('[data-tab-id="t2"]').click();
+        await page.locator('[data-tab-id="t2"]').hover();
+        await page.getByRole('button', { name: 'Split Pricing page copy right' }).click();
+      },
+      back: (page) => page.getByRole('button', { name: 'Close Pricing page copy' }).filter({ visible: true }).first().click(),
     },
   ];
 }
@@ -424,6 +447,7 @@ function staticSwitches() {
   // AC-4: reload keeps what was persisted before (tree, active tab/pane, pane views)
   await applyState(page);
   const preReload = await capture(page);
+  if (process.env.VW_DEBUG) console.error('sizes', await page.evaluate(() => localStorage.getItem('devOrbitPaneSplitSizes')));
   await page.reload();
   await pane(page, LEFT).waitFor({ timeout: 30_000 }).catch(() => {});
   await settle(page, 3000);
@@ -443,7 +467,7 @@ function staticSwitches() {
 
   const ELEMENTS = ['draft', 'split', 'scroll', 'thread', 'selection'];
   const checked = (r) => r.check ?? ELEMENTS;
-  const cell = (r, k) => (r[k] ? '✅' : '❌') + (checked(r).includes(k) ? '' : ' (n. g.)');
+  const cell = (r, k) => (checked(r).includes(k) ? (r[k] ? '✅' : '❌') : `– (${r[k] ? 'gleich' : 'anders'})`);
   const md = [
     `# View-Wechsel × Zustand (${label})`,
     '',
@@ -456,7 +480,7 @@ function staticSwitches() {
         `| ${r.id} | ${r.src} | ${ELEMENTS.map((k) => cell(r, k)).join(' | ')} | ${r.id === 'reload' ? '–' : r.remount ? 'ja' : 'nein'} | ${r.error ?? ''} |`
     ),
     '',
-    '(n. g.) = nicht geprüft: reload prüft nur, was persistiert ist; window:narrow ist kein View-Wechsel (Scroll-Reflow, useFollowLog).',
+    '– = nicht geprüft (Klammer: gemessen): reload prüft nur, was persistiert ist; window:narrow und tree:split+close sind keine View-Wechsel (Scroll: Reflow bzw. Remount, useFollowLog).',
     '',
     `Konsolenfehler (pageerror): ${errors.length}`,
   ].join('\n');

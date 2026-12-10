@@ -1312,8 +1312,8 @@
       }
     },
     {
-      "id": "panel:peek",
-      "src": "AgentsView.tsx:3366 PeekPanel beside the workspace (rail Peek, toggled)",
+      "id": "pane:terminal↔ui (links)",
+      "src": "AgentWorkspace.tsx:587 Terminal view ↔ UI view, in the scrolled-up pane",
       "error": null,
       "draft": true,
       "split": true,
@@ -1381,8 +1381,8 @@
       }
     },
     {
-      "id": "palette:reload-modules",
-      "src": "App.tsx:249 palette \"Reload modules\" (modes refetched)",
+      "id": "panel:peek",
+      "src": "AgentsView.tsx:3366 PeekPanel beside the workspace (rail Peek, toggled)",
       "error": null,
       "draft": true,
       "split": true,
@@ -1450,8 +1450,8 @@
       }
     },
     {
-      "id": "rail:toggle",
-      "src": "AgentsView.tsx toggleRail (⌘B)",
+      "id": "palette:reload-modules",
+      "src": "App.tsx:249 palette \"Reload modules\" (modes refetched)",
       "error": null,
       "draft": true,
       "split": true,
@@ -1519,13 +1519,12 @@
       }
     },
     {
-      "id": "window:narrow",
-      "src": "AgentWorkspace.tsx:640 window narrower than two panes",
-      "check": ["draft", "split", "thread", "selection"],
+      "id": "rail:toggle",
+      "src": "AgentsView.tsx toggleRail (⌘B)",
       "error": null,
       "draft": true,
       "split": true,
-      "scroll": false,
+      "scroll": true,
       "thread": true,
       "selection": true,
       "remount": false,
@@ -1569,9 +1568,9 @@
         "left": {
           "mounted": true,
           "draft": "Entwurf links",
-          "scroll": 2329,
+          "scroll": 2229,
           "scrollMax": 4029,
-          "anchor": "Claude Codeclaude-opus-5-5Reply09:45Module 23 checked.\n\ninpu",
+          "anchor": "Claude Codeclaude-opus-5-5Reply09:43Module 22 checked.\n\ninpu",
           "thread": null,
           "markPane": "vw23",
           "markInput": "vw23"
@@ -1585,6 +1584,146 @@
           "thread": "To: Shop · Checkout flow",
           "markPane": "vw23",
           "markInput": "vw23"
+        }
+      }
+    },
+    {
+      "id": "window:narrow",
+      "src": "AgentWorkspace.tsx:640 window narrower than two panes",
+      "check": ["draft", "split", "thread", "selection"],
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": false,
+      "thread": true,
+      "selection": true,
+      "remount": false,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw23",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "anchor": "Claude Codeclaude-opus-5-5Reply09:43Module 22 checked.\n\ninpu",
+          "thread": null,
+          "markPane": "vw23",
+          "markInput": "vw23"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "anchor": null,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw23",
+          "markInput": "vw23"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw24",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2329,
+          "scrollMax": 4029,
+          "anchor": "Claude Codeclaude-opus-5-5Reply09:45Module 23 checked.\n\ninpu",
+          "thread": null,
+          "markPane": "vw24",
+          "markInput": "vw24"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "anchor": null,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw24",
+          "markInput": "vw24"
+        }
+      }
+    },
+    {
+      "id": "tree:split+close",
+      "src": "AgentWorkspace.tsx onSplit / onClosePane: a third pane into the split tab, closed again",
+      "check": ["draft", "split", "thread"],
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": false,
+      "thread": true,
+      "selection": false,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw24",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2329,
+          "scrollMax": 4029,
+          "anchor": "Claude Codeclaude-opus-5-5Reply09:45Module 23 checked.\n\ninpu",
+          "thread": null,
+          "markPane": "vw24",
+          "markInput": "vw24"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "anchor": null,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw24",
+          "markInput": "vw24"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "d5637067",
+        "domActive": "d5637067",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw25",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 4029,
+          "scrollMax": 4029,
+          "anchor": "Claude Codeclaude-opus-5-5Reply09:59Module 30 checked.\n\ninpu",
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "anchor": null,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw25",
+          "markInput": "vw25"
         }
       }
     },
@@ -1605,16 +1744,16 @@
         "domActive": "18191bfa",
         "orientation": "horizontal",
         "leftShare": 38,
-        "markPanel": "vw23",
+        "markPanel": "vw25",
         "left": {
           "mounted": true,
           "draft": "Entwurf links",
-          "scroll": 2329,
+          "scroll": 2229,
           "scrollMax": 4029,
-          "anchor": "Claude Codeclaude-opus-5-5Reply09:45Module 23 checked.\n\ninpu",
+          "anchor": "Claude Codeclaude-opus-5-5Reply09:43Module 22 checked.\n\ninpu",
           "thread": null,
-          "markPane": "vw23",
-          "markInput": "vw23"
+          "markPane": null,
+          "markInput": null
         },
         "right": {
           "mounted": true,
@@ -1623,8 +1762,8 @@
           "scrollMax": 0,
           "anchor": null,
           "thread": "To: Shop · Checkout flow",
-          "markPane": "vw23",
-          "markInput": "vw23"
+          "markPane": "vw25",
+          "markInput": "vw25"
         }
       },
       "after": {
@@ -1648,8 +1787,8 @@
         "right": {
           "mounted": true,
           "draft": "",
-          "scroll": 3826,
-          "scrollMax": 3826,
+          "scroll": 3575,
+          "scrollMax": 3575,
           "anchor": "Claude Codeclaude-opus-5-5ReplyOpen thread04:15Here is the o",
           "thread": "To: Main",
           "markPane": null,
