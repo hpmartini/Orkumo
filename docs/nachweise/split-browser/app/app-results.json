@@ -10,11 +10,13 @@
       }
     },
     {
-      "id": "AC-5 Back returns to the previous page",
+      "id": "AC-5 Back returns to the previous page, address and Forward follow",
       "ok": true,
       "detail": {
         "atB": true,
-        "backToA": true
+        "backToA": true,
+        "field": "http://127.0.0.1:58012/a",
+        "forward": true
       }
     },
     {
@@ -22,8 +24,12 @@
       "ok": true,
       "detail": {
         "redirected": true,
-        "field": "http://127.0.0.1:53182/b",
-        "backAfterRedirect": true
+        "field": "http://127.0.0.1:58012/b",
+        "backAfterRedirect": true,
+        "entries": {
+          "at": 1,
+          "urls": ["/a", "/b"]
+        }
       }
     },
     {
@@ -48,6 +54,24 @@
       "ok": true,
       "detail": {
         "typed": "boa"
+      }
+    },
+    {
+      "id": "AC-1 Browser: the split pane keeps its page and history",
+      "ok": true,
+      "detail": {
+        "viewBefore": {
+          "id": 3,
+          "url": "http://127.0.0.1:58012/a",
+          "canGoBack": false,
+          "canGoForward": true
+        },
+        "viewAfter": {
+          "id": 3,
+          "url": "http://127.0.0.1:58012/a",
+          "canGoBack": false,
+          "canGoForward": true
+        }
       }
     },
     {
