@@ -15,7 +15,7 @@
       "detail": {
         "atB": true,
         "backToA": true,
-        "field": "http://127.0.0.1:49902/a",
+        "field": "http://127.0.0.1:53673/a",
         "forward": true
       }
     },
@@ -24,7 +24,7 @@
       "ok": true,
       "detail": {
         "redirected": true,
-        "field": "http://127.0.0.1:49902/b",
+        "field": "http://127.0.0.1:53673/b",
         "backAfterRedirect": true,
         "entries": {
           "at": 1,
@@ -62,18 +62,18 @@
       "detail": {
         "viewBefore": {
           "id": 3,
-          "url": "http://127.0.0.1:49902/a",
+          "url": "http://127.0.0.1:53673/a",
           "canGoBack": false,
           "canGoForward": true
         },
         "viewAfter": {
           "id": 3,
-          "url": "http://127.0.0.1:49902/a",
+          "url": "http://127.0.0.1:53673/a",
           "canGoBack": false,
           "canGoForward": true
         },
         "toolbarAfter": {
-          "field": "http://127.0.0.1:49902/a",
+          "field": "http://127.0.0.1:53673/a",
           "forward": true
         }
       }

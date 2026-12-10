@@ -293,7 +293,7 @@
       "id": "AC-2 agent-keyboard",
       "ok": true,
       "composerOpen": true,
-      "panes": ["18191bfa", "interactive-1796920856198"],
+      "panes": ["18191bfa", "interactive-1796926535226"],
       "stillEmpty": false
     },
     {
@@ -319,7 +319,7 @@
       "id": "AC-2 agent-mouse",
       "ok": true,
       "composerOpen": true,
-      "panes": ["18191bfa", "interactive-1796920883835"],
+      "panes": ["18191bfa", "interactive-1796926576761"],
       "stillEmpty": false
     },
     {
@@ -343,14 +343,5 @@
       "kept": 1
     }
   ],
-  "consoleErrors": [
-    "Failed to load resource: the server responded with a status of 404 (Not Found)",
-    "Failed to load resource: the server responded with a status of 404 (Not Found)",
-    "Failed to load resource: the server responded with a status of 404 (Not Found)",
-    "Failed to load resource: the server responded with a status of 404 (Not Found)",
-    "Failed to load resource: the server responded with a status of 404 (Not Found)",
-    "Failed to load resource: the server responded with a status of 404 (Not Found)",
-    "Failed to load resource: the server responded with a status of 404 (Not Found)",
-    "Failed to load resource: the server responded with a status of 404 (Not Found)"
-  ]
+  "consoleErrors": []
 }

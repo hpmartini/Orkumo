@@ -35,22 +35,13 @@
 | AC-2 session-keyboard                                        | ok     |                                    |                    | {"panes":["18191bfa","553b5df9"],"stillEmpty":false}                                      |
 | AC-2 view-keyboard                                           | ok     |                                    |                    | {"panes":["18191bfa","view:1:issues"],"stillEmpty":false}                                 |
 | AC-2 browser-keyboard                                        | ok     |                                    |                    | {"panes":["18191bfa","browser:1:"],"stillEmpty":false,"urlFocused":true}                  |
-| AC-2 agent-keyboard                                          | ok     |                                    |                    | {"composerOpen":true,"panes":["18191bfa","interactive-1796920856198"],"stillEmpty":false} |
+| AC-2 agent-keyboard                                          | ok     |                                    |                    | {"composerOpen":true,"panes":["18191bfa","interactive-1796926535226"],"stillEmpty":false} |
 | AC-2 session-mouse                                           | ok     |                                    |                    | {"panes":["18191bfa","553b5df9"],"stillEmpty":false}                                      |
 | AC-2 view-mouse                                              | ok     |                                    |                    | {"panes":["18191bfa","view:1:issues"],"stillEmpty":false}                                 |
 | AC-2 browser-mouse                                           | ok     |                                    |                    | {"panes":["18191bfa","browser:1:"],"stillEmpty":false,"urlFocused":true}                  |
-| AC-2 agent-mouse                                             | ok     |                                    |                    | {"composerOpen":true,"panes":["18191bfa","interactive-1796920883835"],"stillEmpty":false} |
+| AC-2 agent-mouse                                             | ok     |                                    |                    | {"composerOpen":true,"panes":["18191bfa","interactive-1796926576761"],"stillEmpty":false} |
 | AC-2 esc                                                     | ok     |                                    |                    | {"noMatch":1,"cleared":true,"closed":true}                                                |
 | AC-5 web: "+" opens a focused address field, typed URL loads | ok     |                                    |                    | {"focus":"URL @ browser:1:","refused":1,"loaded":1,"tabTitle":1}                          |
 | AC-5 web: address kept over a reload                         | ok     |                                    |                    | {"kept":1}                                                                                |
 
-Console errors: 8
-
-- Failed to load resource: the server responded with a status of 404 (Not Found)
-- Failed to load resource: the server responded with a status of 404 (Not Found)
-- Failed to load resource: the server responded with a status of 404 (Not Found)
-- Failed to load resource: the server responded with a status of 404 (Not Found)
-- Failed to load resource: the server responded with a status of 404 (Not Found)
-- Failed to load resource: the server responded with a status of 404 (Not Found)
-- Failed to load resource: the server responded with a status of 404 (Not Found)
-- Failed to load resource: the server responded with a status of 404 (Not Found)
+Console errors: 0
