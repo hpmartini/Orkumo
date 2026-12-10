@@ -66,3 +66,32 @@ describe('agent view settings schema (#135)', () => {
     expect(agentViewSettingsSchema.safeParse({ cardDensity: 'roomy' }).success).toBe(false);
   });
 });
+
+describe('plan, shells and sub-agents: side panel by default (sidepanel-plan-shells)', () => {
+  it('client and server agree on the side panel; old files get it; a choice persists', async () => {
+    const { DEFAULT_AGENT_VIEW_SETTINGS: server, settingsService } =
+      await import('../server/services/settingsService.js');
+    for (const key of ['planInChat', 'backgroundInChat'] as const) {
+      expect(DEFAULT_AGENT_VIEW_SETTINGS[key]).toBe(false);
+      expect(server[key]).toBe(false);
+    }
+    stored = JSON.stringify({ agentView: { grouping: 'state' }, version: 1 });
+    expect(settingsService.getAgentViewSettings()).toMatchObject({
+      planInChat: false,
+      backgroundInChat: false,
+    });
+    settingsService.updateAgentViewSettings({ planInChat: true });
+    expect(JSON.parse(stored).agentView).toMatchObject({ planInChat: true });
+    expect(settingsService.getAgentViewSettings()).toMatchObject({
+      planInChat: true,
+      backgroundInChat: false,
+    });
+  });
+
+  it('the schema takes both settings as booleans only', async () => {
+    const { agentViewSettingsSchema } = await import('../server/schemas/agentViewSettings.js');
+    expect(agentViewSettingsSchema.safeParse({ planInChat: true }).success).toBe(true);
+    expect(agentViewSettingsSchema.safeParse({ backgroundInChat: false }).success).toBe(true);
+    expect(agentViewSettingsSchema.safeParse({ planInChat: 'yes' }).success).toBe(false);
+  });
+});
