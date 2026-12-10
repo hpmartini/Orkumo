@@ -1,0 +1,6 @@
+PASS loading: field waits (disabled, says why), layer empty: {"disabled":true,"placeholder":"Terminal not connected","value":"","mirrorOpacity":"0.5"}
+PASS connected: draft rendered
+PASS error: socket lost, draft kept and rendered, faded: {"disabled":true,"placeholder":"Terminal not connected","value":"# Entwurf\n\nBleibt **erhalten**, mit `code`","mirrorOpacity":"0.5"}
+PASS console clean (beyond the forced socket close)
+ALL PASS
+[2]+  Terminated: 15          SERVER_PORT=$S npx vite --port "$V" --strictPort --host 127.0.0.1 > "$TMP/vite.log" 2>&1

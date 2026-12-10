@@ -1,0 +1,36 @@
+PASS empty: placeholder shown, layer empty: {"placeholder":"Message · Cmd/Ctrl+Enter sends · / commands · @ files","value":""}
+PASS layer holds exactly the field text
+styles {"fieldColor":"rgba(0, 0, 0, 0)","caret":"rgb(234, 239, 249)","heading":"0.35px","headingMarker":"0.5","headingColor":"rgb(246, 248, 253)","strong":"0.35px","emphasis":"italic","code":"rgba(52, 74, 123, 0.8)","del":"line-through","link":"underline","bullet":"rgb(173, 189, 224)","quote":"rgb(184, 199, 230)","codeBlock":"rgb(26, 39, 75)"}
+PASS field text transparent, caret visible
+PASS heading rendered (stroke, # faded)
+PASS bold rendered
+PASS italic rendered
+PASS inline code rendered
+PASS strikethrough rendered
+PASS link rendered
+PASS list bullet coloured
+PASS quote coloured
+PASS code block rendered
+PASS typed message: layer glyphs on the field's glyphs: 0 of 1034240 px differ
+PASS typed message: styling moves no glyph: max 0.14 px
+PASS sent = typed (keyboard): "\u001b[200~# Plan für heute\n\nBitte **gründlich** prüfen, *ohne Eile*, mit `bun test` "
+PASS field empty after send
+PASS round trip 1: "**fett** und *kursiv*, __auch fett__ _auch k"
+PASS round trip 2: "* stern-liste\n* zwei\n\n+ plus\n\n1) klammer\u001b[20"
+PASS round trip 3: "a\n\n\n\nb nach drei Leerzeilen\u001b[201~"
+PASS round trip 4: "- liste\n    - vier Leerzeichen eingerückt\n\t-"
+PASS round trip 5: "```ts\n  const x = 1;   \n\n    return x;\n```\u001b["
+PASS round trip 6: "zeile mit zwei Leerzeichen  \nhart umbrochen\\"
+PASS round trip 7: "# Titel\n\nText mit `code` und [Link](https://"
+PASS round trip 8: "> zitat\n> zweite Zeile\n\n---\n\n- [ ] offen\n- ["
+PASS round trip 9 (ends trimmed): "führende Leerzeichen\n\n\ttab\nende ohne Umbruch"
+PASS round trip 10: "kaputt **ohne Ende und `offener code\n```\nnie"
+PASS long draft: key to frame median < 100 ms (old composer 50 ms): 34779 chars, 41/41/41/41/42/42/42/43/50/66 ms
+PASS long draft: rendered once typing pauses
+PASS long draft, scrolled: layer glyphs on the field's glyphs: 0 of 1034240 px differ
+PASS long draft, scrolled: styling moves no glyph: max 0.11 px
+PASS End scrolls to the caret
+PASS long draft, after End: layer glyphs on the field's glyphs: 0 of 1034240 px differ
+PASS long draft, after End: styling moves no glyph: max 0.11 px
+PASS console clean
+ALL PASS

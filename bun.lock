@@ -5,7 +5,7 @@
     "": {
       "name": "orkumo",
       "dependencies": {
-        "@hpmartini/agents-ui": "github:hpmartini/agents-ui#v0.4.74",
+        "@hpmartini/agents-ui": "github:hpmartini/agents-ui#a1a5d7a363bc12b113ccccf4f74ec5b0dad892de",
         "@tanstack/react-virtual": "^3.13.15",
         "@xterm/addon-fit": "^0.11.0",
         "@xterm/addon-image": "0.9.0",
@@ -271,7 +271,7 @@
 
     "@hapi/topo": ["@hapi/topo@6.0.2", "", { "dependencies": { "@hapi/hoek": "^11.0.2" } }, "sha512-KR3rD5inZbGMrHmgPxsJ9dbi6zEK+C3ZwUwTa+eMwWLz7oijWUTWD2pMSNNYJAU6Qq+65NkxXjqHr/7LM2Xkqg=="],
 
-    "@hpmartini/agents-ui": ["@hpmartini/agents-ui@github:hpmartini/agents-ui#349cf9a", { "dependencies": { "@xterm/addon-fit": "^0.11.0", "@xterm/addon-image": "0.9.0", "@xterm/addon-web-links": "^0.12.0", "@xterm/xterm": "^6.0.0", "lucide-react": "^0.562.0", "mdast-util-from-markdown": "^2.0.0", "mdast-util-gfm": "^3.0.0", "micromark-extension-gfm": "^3.0.0", "react-markdown": "^10.1.0", "react-resizable-panels": "^4.3.3", "remark-gfm": "^4.0.1" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" } }, "hpmartini-agents-ui-349cf9a", "sha512-wuMAq91ZbZ/YFysx6Wz4PjVdGWsTTepYvixX/ZqH5e6HwnAHF3VETo9XHwrlaXgD50vPxWLCKK9E2R/zIqhlTQ=="],
+    "@hpmartini/agents-ui": ["@hpmartini/agents-ui@github:hpmartini/agents-ui#a1a5d7a", { "dependencies": { "@xterm/addon-fit": "^0.11.0", "@xterm/addon-image": "0.9.0", "@xterm/addon-web-links": "^0.12.0", "@xterm/xterm": "^6.0.0", "lucide-react": "^0.562.0", "mdast-util-from-markdown": "^2.0.0", "mdast-util-gfm": "^3.0.0", "micromark-extension-gfm": "^3.0.0", "react-markdown": "^10.1.0", "react-resizable-panels": "^4.3.3", "remark-gfm": "^4.0.1" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" } }, "hpmartini-agents-ui-a1a5d7a", "sha512-EMP8vw/hQ7wqPu33W4eoSupiI6Uec+hGDEE7vWEva4VY1bKWpLLFc9F4eiivuwcIcWAjpg0pSep/7DVzu3bfLg=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.1", "", {}, "sha512-5DyQ4+1JEUzejeK1JGICcideyfUbGixgS9jNgex5nqkW+cY7WZhxBigmieN5Qnw9ZosSNVC9KQKyb+GUaGyKUA=="],
 

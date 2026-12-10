@@ -1,0 +1,12 @@
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForFunction: Timeout 30000ms exceeded.
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/scripts/review/composer-e2e.cjs:35:11 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v22.22.3
+[2]+  Terminated: 15          SERVER_PORT=$S npx vite --port "$V" --strictPort --host 127.0.0.1 > "$TMP/vite.log" 2>&1
