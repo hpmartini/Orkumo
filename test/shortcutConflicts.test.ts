@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_KEYBOARD_SHORTCUTS, type KeyboardShortcuts } from '../types';
 import { blockingConflicts, chordOf, shortcutConflicts } from '../utils/shortcutConflicts';
+import { withDefaultShortcuts } from '../hooks/useKeyboardShortcuts';
 
 const ids = Object.keys(DEFAULT_KEYBOARD_SHORTCUTS) as (keyof KeyboardShortcuts)[];
 
@@ -57,5 +58,43 @@ describe('shortcut conflicts (AC-4)', () => {
     expect(chordOf(DEFAULT_KEYBOARD_SHORTCUTS.splitRight, true)).toBe('Meta+D');
     expect(chordOf(DEFAULT_KEYBOARD_SHORTCUTS.goToDashboardAlt, true)).toBe('D');
     expect(chordOf(DEFAULT_KEYBOARD_SHORTCUTS.splitDown, true)).toBe('Meta+Shift+D');
+  });
+
+  it('no default takes an existing key off macOS either (Cmd = Ctrl there)', () => {
+    const otherDefaults = {
+      ...DEFAULT_KEYBOARD_SHORTCUTS,
+      newBrowserTab: {
+        key: 't',
+        modifiers: { meta: true, shift: true },
+        description: 'New browser tab',
+      },
+    };
+    for (const id of ids) {
+      const found = blockingConflicts(
+        shortcutConflicts(id, otherDefaults[id], otherDefaults, false)
+      );
+      expect(found, id).toEqual([]);
+    }
+  });
+
+  it('the macOS browser-tab default Cmd+T is free on macOS', () => {
+    const cmdT = { key: 't', modifiers: { meta: true }, description: 'New browser tab' };
+    expect(
+      blockingConflicts(shortcutConflicts('newBrowserTab', cmdT, DEFAULT_KEYBOARD_SHORTCUTS, true))
+    ).toEqual([]);
+  });
+});
+
+describe('settings saved before the split shortcuts (AC-3)', () => {
+  it('get the new actions by default and lose removed ones', () => {
+    const old = {
+      goToDashboard: { key: 'g', description: 'Go to dashboard' },
+      toggleSidebar: { key: 'b', modifiers: { meta: true }, description: 'removed in #119' },
+    } as unknown as KeyboardShortcuts;
+    const merged = withDefaultShortcuts(old);
+    expect(merged.goToDashboard.key).toBe('g');
+    expect(merged.splitRight).toEqual(DEFAULT_KEYBOARD_SHORTCUTS.splitRight);
+    expect(merged.newBrowserTab).toEqual(DEFAULT_KEYBOARD_SHORTCUTS.newBrowserTab);
+    expect(Object.keys(merged)).not.toContain('toggleSidebar');
   });
 });

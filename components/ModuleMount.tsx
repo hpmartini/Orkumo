@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { RailOutletContext } from '@hpmartini/agents-ui/components/AgentsView/railOutlet';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -86,11 +86,15 @@ const hostToast: ModuleHost['toast'] = {
 export function useModuleHost(
   active: boolean,
   shell?: ModeShell,
-  rail: HTMLElement | null = null
+  rail: HTMLElement | null = null,
+  ownSearch = false
 ): ModuleHost {
   const navigate = useNavigate();
-  const { search } = useLocation();
+  const { search: routeSearch } = useLocation();
   const [, setSearchParams] = useSearchParams();
+  // In a split pane the module lives on /agents: its query state stays in the pane
+  const [paneSearch, setPaneSearch] = useState('');
+  const search = ownSearch ? paneSearch : routeSearch;
   const agentTarget = useAgentTarget();
   // Both change identity on every route change; refs keep updates to active/search changes
   const router = useRef({ navigate, setSearchParams });
@@ -102,7 +106,11 @@ export function useModuleHost(
       active,
       search,
       navigate: (to) => router.current.navigate(to),
-      setSearch: (params) => router.current.setSearchParams(params),
+      setSearch: (params) => {
+        if (!ownSearch) return router.current.setSearchParams(params);
+        const query = new URLSearchParams(params).toString();
+        setPaneSearch(query ? `?${query}` : '');
+      },
       apiBase: API_BASE_URL,
       toast: hostToast,
       urls,
@@ -123,7 +131,7 @@ export function useModuleHost(
       workspace: shell?.workspace ?? false,
       showWorkspace: shell?.showWorkspace ?? (() => {}),
     }),
-    [active, search, agentTarget, shell, rail]
+    [active, search, agentTarget, shell, rail, ownSearch]
   );
 }
 
@@ -182,12 +190,15 @@ export function ModuleMode({
   id,
   active,
   shell,
+  inPane = false,
 }: {
   id: string;
   active: boolean;
   shell?: ModeShell;
+  /** Shown in a split pane: own query state, never the rail column */
+  inPane?: boolean;
 }) {
   const outlet = useContext(RailOutletContext);
-  const host = useModuleHost(active, shell, shell && active ? outlet : null);
+  const host = useModuleHost(active, shell, shell && active ? outlet : null, inPane);
   return <ModuleMount id={id} host={host} className="flex-1 min-h-0" />;
 }

@@ -717,10 +717,19 @@ function setupIpcHandlers() {
         process.platform,
         (id) => {
           if (mainWindow && !mainWindow.isDestroyed()) {
+            // Native focus stays in the view otherwise: the split's picker would never get keys
+            mainWindow.webContents.focus();
             mainWindow.webContents.send('app-shortcut', id);
           }
         }
       );
+
+      // A click into the page gives no DOM event in the renderer: report it, the pane becomes active
+      view.webContents.on('focus', () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('browser-view-focus', viewId);
+        }
+      });
 
       // Set bounds
       view.setBounds({

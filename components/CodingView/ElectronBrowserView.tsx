@@ -27,6 +27,7 @@ export const ElectronBrowserView = ({
   appId,
   onNavigated,
   autoFocusAddress: _autoFocusAddress,
+  onActivate,
   ...chrome
 }: ElectronBrowserViewProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -47,6 +48,8 @@ export const ElectronBrowserView = ({
   const viewUrlRef = useRef<string | null>(null);
   const onNavigatedRef = useRef(onNavigated);
   onNavigatedRef.current = onNavigated;
+  const onActivateRef = useRef(onActivate);
+  onActivateRef.current = onActivate;
 
   const api = window.electronAPI?.browserView;
 
@@ -195,6 +198,14 @@ export const ElectronBrowserView = ({
         setCurrentUrl(navUrl);
         setUrlError(null);
         setHistory({ canGoBack, canGoForward });
+      }),
+    [api]
+  );
+
+  useEffect(
+    () =>
+      api?.onFocus?.((viewId) => {
+        if (viewId === viewIdRef.current) onActivateRef.current?.();
       }),
     [api]
   );

@@ -97,7 +97,7 @@ export function useHostViews(
         default:
           // A module mode; a `rail` mode shows its main area here, its rail stays on its route
           return modes.some((m) => m.id === view)
-            ? fill(<ModuleMode id={view} active={visible} />)
+            ? fill(<ModuleMode id={view} active={visible} inPane />)
             : null;
       }
     },

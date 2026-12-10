@@ -56,7 +56,7 @@ import {
   DEFAULT_KEYBOARD_SHORTCUTS,
   type BoardSource,
 } from '../types';
-import { formatShortcut } from '../hooks/useKeyboardShortcuts';
+import { formatShortcut, withDefaultShortcuts } from '../hooks/useKeyboardShortcuts';
 import { RemotePairingSection } from './RemotePairingSection';
 import { ModulesSection } from './ModulesSection';
 import { UpdatesSection } from './UpdatesSection';
@@ -151,9 +151,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const settings = await fetchSettings();
       setLinkTarget(settings.linkTarget ?? 'builtin');
       setLinkKeys({ ...DEFAULT_LINK_KEYS, ...settings.linkKeys });
-      if (settings.keyboardShortcuts) {
-        setShortcuts(settings.keyboardShortcuts);
-      }
+      setShortcuts(withDefaultShortcuts(settings.keyboardShortcuts));
       setShortcutsDirty(false);
     } catch (err) {
       console.error('Failed to load keyboard shortcuts:', err);
@@ -244,12 +242,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
     // AC-4: never take a key another action or the app already owns; keep recording instead
     const isMac = navigator.platform.toUpperCase().includes('MAC');
-    const conflicts = shortcutConflicts(
-      shortcutId,
-      newShortcut,
-      { ...DEFAULT_KEYBOARD_SHORTCUTS, ...shortcuts },
-      isMac
-    );
+    const conflicts = shortcutConflicts(shortcutId, newShortcut, shortcuts, isMac);
     const blocking = blockingConflicts(conflicts);
     if (blocking.length) {
       setShortcutNote({ id: shortcutId, refused: true, owners: blocking.map((c) => c.owner) });

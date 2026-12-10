@@ -36,6 +36,8 @@ export interface BrowserChromeProps {
   onNavigated?: (url: string) => void;
   /** Browser tab opened empty: the address field takes the focus */
   autoFocusAddress?: boolean;
+  /** The native page took the focus (no DOM event reaches the pane) */
+  onActivate?: () => void;
 }
 
 /**

@@ -114,9 +114,10 @@ function EmptyBrowserTab({ onNavigated, autoFocusAddress = true, ...chrome }: Br
       />
       <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center px-6">
         <Globe size={20} className="text-gray-600" aria-hidden />
-        <p className="text-sm text-gray-400">Type an address and press Enter</p>
+        <p className="text-sm text-gray-400">Web pages and local dev servers</p>
         <p className="text-xs text-gray-500">
-          A local dev server works too, e.g. <span className="font-mono">localhost:5173</span>
+          e.g. <span className="font-mono">localhost:5173</span> or{' '}
+          <span className="font-mono">github.com</span>
         </p>
       </div>
     </div>
@@ -128,6 +129,7 @@ const IframeBrowserPreview = ({
   url,
   onNavigated,
   autoFocusAddress: _autoFocusAddress,
+  onActivate: _onActivate,
   showDevTools: controlledShowDevTools,
   onShowDevToolsChange,
   activeTab: controlledActiveTab,

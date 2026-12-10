@@ -81,6 +81,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('browser-view-nav', handler);
       return () => ipcRenderer.removeListener('browser-view-nav', handler);
     },
+    onFocus: (callback) => {
+      if (typeof callback !== 'function') {
+        throw new TypeError('Callback must be a function');
+      }
+      const handler = (event, viewId) => callback(viewId);
+      ipcRenderer.on('browser-view-focus', handler);
+      return () => ipcRenderer.removeListener('browser-view-focus', handler);
+    },
     /** Chords the views hand to the renderer instead of the page: [{ id, key, meta, ctrl, alt, shift }] */
     setAppChords: (chords) => ipcRenderer.send('browser-view-app-chords', chords),
     onAppChord: (callback) => {
