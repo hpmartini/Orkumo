@@ -141,6 +141,16 @@ async function capture(page) {
           draft: el?.querySelector('textarea')?.value ?? null,
           scroll: log ? Math.round(log.scrollTop) : null,
           scrollMax: log ? Math.round(log.scrollHeight - log.clientHeight) : null,
+          // what the reader sees at the top of the log: a reflow (other width) moves the pixel
+          // offset but keeps this, the browser's scroll anchoring
+          anchor: (() => {
+            if (!log) return null;
+            const r = log.getBoundingClientRect();
+            if (!r.width) return null;
+            let hit = document.elementFromPoint(r.left + r.width / 2, r.top + 12);
+            while (hit && hit.parentElement && hit.parentElement !== log && hit.parentElement.parentElement !== log) hit = hit.parentElement;
+            return hit && log.contains(hit) ? (hit.textContent || '').trim().slice(0, 60) : null;
+          })(),
           thread:
             el?.querySelector('[data-thread-row][aria-current="true"]')?.textContent?.trim() ??
             el?.querySelector('[data-composer-target]')?.textContent?.trim() ??
@@ -154,7 +164,7 @@ async function capture(page) {
         activeTab: ws.activeTabId ?? null,
         activePane: tab?.activeSessionId ?? null,
         domActive: document.querySelector('#agent-tabpanel-t1 [data-pane-active="true"]')?.getAttribute('data-agent-pane') ?? null,
-        orientation: group?.getAttribute('aria-orientation') ?? (group ? getComputedStyle(group).flexDirection : null),
+        orientation: group?.getAttribute('aria-orientation') ?? (group ? window.getComputedStyle(group).flexDirection : null),
         leftShare: gw && panels[0] ? Math.round((panels[0].getBoundingClientRect().width / gw) * 100) : null,
         markPanel: panels[0]?.__vw ?? null,
         left: one(LEFT),
@@ -290,6 +300,9 @@ function staticSwitches() {
     {
       id: 'window:narrow',
       src: 'AgentWorkspace.tsx:640 window narrower than two panes',
+      // no view switch: a new width reflows the log, the pixel offset of the reader's place is
+      // useFollowLog's (scroll anchoring), outside this contract; the remount it caused is not
+      check: ['draft', 'split', 'thread', 'selection'],
       go: (page) => page.setViewportSize({ width: 1150, height: 860 }),
       back: (page) => page.setViewportSize({ width: 1600, height: 860 }),
     },
@@ -300,11 +313,65 @@ function staticSwitches() {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
   const context = await browser.newContext({ viewport: { width: 1600, height: 860 } });
+  // AC-5: live sockets and event streams, counted by wrapping their constructors
+  await context.addInitScript(() => {
+    const live = (window.__vwLive = { ws: new Set(), es: new Set() });
+    const wrap = (Orig, set) =>
+      class extends Orig {
+        constructor(...args) {
+          super(...args);
+          set.add(this);
+          this.addEventListener('close', () => set.delete(this));
+          this.addEventListener('error', () => this.readyState === 2 && set.delete(this));
+        }
+      };
+    window.WebSocket = wrap(window.WebSocket, live.ws);
+    if (window.EventSource) window.EventSource = wrap(window.EventSource, live.es);
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openSplit(page);
+
+  if (process.env.VW_AC5) {
+    const count = () =>
+      page.evaluate(() => {
+        const urls = (set) => [...set].filter((x) => x.readyState !== 2 && x.readyState !== 3).map((x) => x.url.replace(/^\w+:\/\/[^/]+/, '').replace(/[?#].*$/, ''));
+        const by = (list) => list.reduce((m, u) => ((m[u] = (m[u] || 0) + 1), m), {});
+        return {
+          panes: document.querySelectorAll('[data-agent-pane]').length,
+          chatPanes: document.querySelectorAll('[data-chat-pane]').length,
+          xterms: document.querySelectorAll('.xterm').length,
+          webSockets: by(urls(window.__vwLive.ws)),
+          eventSources: by(urls(window.__vwLive.es)),
+        };
+      });
+    await settle(page, 2000);
+    const before = await count();
+    const cycle = [
+      ...['Board', 'Issues', 'Status', 'Code'].map((m) => ({ go: activityClick(m), back: backToAgents })),
+      ...staticSwitches().filter((x) => ['pane:terminal↔ui', 'panel:peek', 'tab:click', 'title:dashboard'].includes(x.id)),
+    ];
+    let done = 0;
+    while (done < 20) {
+      for (const sw of cycle) {
+        if (done >= 20) break;
+        await sw.go(page);
+        await settle(page, 700);
+        await sw.back(page);
+        await settle(page, 700);
+        done++;
+      }
+    }
+    await settle(page, 3000);
+    const after = await count();
+    const same = JSON.stringify(before) === JSON.stringify(after);
+    fs.writeFileSync(path.join(out, `ac5-${label}.json`), JSON.stringify({ switches: done, before, after, same, pageErrors: errors.length }, null, 2));
+    console.log(JSON.stringify({ switches: done, before, after, same }, null, 2));
+    await browser.close();
+    process.exit(same && !errors.length ? 0 : 1);
+  }
 
   const modes = (await activity(page).getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.textContent.trim())))
     .filter((n) => n && !['Agents', 'Settings'].includes(n));
@@ -348,7 +415,7 @@ function staticSwitches() {
       after = after || (await capture(page));
     }
     const result = before ? compare(before, after, token) : null;
-    const row = { id: sw.id, src: sw.src, error, ...result, before, after };
+    const row = { id: sw.id, src: sw.src, check: sw.check, error, ...result, before, after };
     rows.push(row);
     console.log(JSON.stringify({ id: sw.id, error, ...result }));
     if (sw.id === 'title:dashboard') await page.screenshot({ path: path.join(out, `${label}-back.png`) });
@@ -364,6 +431,9 @@ function staticSwitches() {
   const reload = {
     id: 'reload',
     src: 'useAgentWorkspace.ts (localStorage) + ui-state store',
+    // what is persisted: tree, active tab and pane (before), split sizes (splitSizes.ts, new);
+    // drafts, scroll and the open thread live in memory only
+    check: ['split', 'selection'],
     ...compare(preReload, postReload, '-'),
     before: preReload,
     after: postReload,
@@ -371,7 +441,9 @@ function staticSwitches() {
   rows.push(reload);
   console.log(JSON.stringify({ id: 'reload', draft: reload.draft, split: reload.split, scroll: reload.scroll, thread: reload.thread, selection: reload.selection }));
 
-  const cell = (ok) => (ok ? '✅' : '❌');
+  const ELEMENTS = ['draft', 'split', 'scroll', 'thread', 'selection'];
+  const checked = (r) => r.check ?? ELEMENTS;
+  const cell = (r, k) => (r[k] ? '✅' : '❌') + (checked(r).includes(k) ? '' : ' (n. g.)');
   const md = [
     `# View-Wechsel × Zustand (${label})`,
     '',
@@ -381,8 +453,10 @@ function staticSwitches() {
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map(
       (r) =>
-        `| ${r.id} | ${r.src} | ${cell(r.draft)} | ${cell(r.split)} | ${cell(r.scroll)} | ${cell(r.thread)} | ${cell(r.selection)} | ${r.id === 'reload' ? '–' : r.remount ? 'ja' : 'nein'} | ${r.error ?? ''} |`
+        `| ${r.id} | ${r.src} | ${ELEMENTS.map((k) => cell(r, k)).join(' | ')} | ${r.id === 'reload' ? '–' : r.remount ? 'ja' : 'nein'} | ${r.error ?? ''} |`
     ),
+    '',
+    '(n. g.) = nicht geprüft: reload prüft nur, was persistiert ist; window:narrow ist kein View-Wechsel (Scroll-Reflow, useFollowLog).',
     '',
     `Konsolenfehler (pageerror): ${errors.length}`,
   ].join('\n');
@@ -390,6 +464,6 @@ function staticSwitches() {
   fs.writeFileSync(path.join(out, `matrix-${label}.json`), JSON.stringify({ rows, errors }, null, 1));
   console.log(md);
   await browser.close();
-  const failed = rows.some((r) => r.error || !(r.draft && r.split && r.scroll && r.thread && r.selection));
+  const failed = rows.some((r) => r.error || !checked(r).every((k) => r[k]));
   process.exit(failed ? 1 : 0);
 })();

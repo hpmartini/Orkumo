@@ -1,0 +1,31 @@
+{
+  "switches": 20,
+  "before": {
+    "panes": 6,
+    "chatPanes": 3,
+    "xterms": 3,
+    "webSockets": {
+      "/": 1,
+      "/api/pty": 3
+    },
+    "eventSources": {
+      "/api/agents/stream": 1,
+      "/api/agents/chat/events": 1
+    }
+  },
+  "after": {
+    "panes": 6,
+    "chatPanes": 3,
+    "xterms": 3,
+    "webSockets": {
+      "/": 1,
+      "/api/pty": 3
+    },
+    "eventSources": {
+      "/api/agents/stream": 1,
+      "/api/agents/chat/events": 1
+    }
+  },
+  "same": true,
+  "pageErrors": 0
+}
