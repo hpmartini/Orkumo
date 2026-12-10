@@ -446,3 +446,11 @@ Review nach Runde 2:
 - REVIEW-4 offen: [minor] geteiltes Panel: Abschnitt „Background“ ganz unter der Falz, nur per Scrollen erreichbar.
 - REVIEW-5 offen: [nit] Titel von `kopf/check.md` nennt noch „AC-3-Prüfung (Agent-Tabs)“; sticky Köpfe `bg-gray-900` minimal anderer Ton als der Panel-Grund.
 - REVIEW-6 offen: [minor, aus R1] Abschnittsköpfe ohne Tooltip/`aria-controls`; Worker-Panel erscheint erst mit der ersten Shell (Chat springt 240 px).
+
+Nachtrag 10.12. (APPOR, Merge-Vorbereitung): agents-ui #39 (v0.4.75) und Orkumo #401 auf main → main in beide Branches gemergt, kein Force-Push.
+
+| ID                | Befehl / Artefakt                                                                                                                                                   | Ergebnis                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| M-1 agents-ui     | `git merge origin/main` (78c857e) in `feat/sidepanel-plan-shells` → 6184c50; Konflikt nur `dist/styles.css` → `bun run build` neu erzeugt                           | 1194/1194, `tsc` 0; Diff zu main nur die 10 eigenen `src`-Dateien, Codeblock-Änderungen aus #39 unverändert |
+| M-2 Orkumo        | `git merge origin/main` (5690237, enthält #401) → 8c6c663; Konflikt nur Pin in `package.json`/`bun.lock` → main-Stand + Pin auf agents-ui 6184c50 (enthält v0.4.75) | `tsc` 0; vitest 2180/2185, 4 rot wie vorher nur Umgebung (PTY-Socket-Pfad, `ptyFds` auch auf main)          |
+| M-3 UI nach Merge | `sidepanel-check.cjs` → `docs/nachweise/sidepanel-plan-shells/nach-merge/`                                                                                          | 16/16 PASS, Konsole Normal 0 Fehler                                                                         |
