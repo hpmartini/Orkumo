@@ -87,7 +87,8 @@ function measure() {
       const ar = a.getBoundingClientRect();
       const sideways = r.left < ar.left - 1 || r.right > ar.right + 1;
       const vertical = r.top < ar.top - 1 || r.bottom > ar.bottom + 1;
-      if (vertical && !sideways && inPanel(el) && s.overflowY !== 'visible') {
+      // reachable only where the ancestor scrolls; hidden/clip cuts it off for good
+      if (vertical && !sideways && inPanel(el) && ['auto', 'scroll'].includes(s.overflowY)) {
         scrolledAway = true;
         continue;
       }

@@ -172,7 +172,6 @@ let page;
   );
 
   // AC-3: the settings in the UI put both back into the conversation, and stay after a reload
-  // a fresh load of the page (the reload) with the orchestrator in front
   // a fresh load of the page (the reload) with the orchestrator in front, through its title tab
   const orchestrator = async () => {
     await p.goto(`${UI}/agents`);
@@ -229,8 +228,13 @@ let page;
   await p.waitForTimeout(60_000);
   await setView({ planInChat: false, backgroundInChat: false });
   await orchestrator();
-  await p.locator('[data-side-panel]:visible [data-background]').first().waitFor({ timeout: 20_000 });
-  check('AC-3', 'settings off again: back in the panel after reload', true);
+  const back = await p
+    .locator('[data-side-panel]:visible [data-background]')
+    .first()
+    .waitFor({ timeout: 20_000 })
+    .then(() => true)
+    .catch(() => false);
+  check('AC-3', 'settings off again: back in the panel after reload', back);
   await shot(p, 'einstellung-aus.png');
 
   await b.close();
