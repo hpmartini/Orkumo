@@ -25,7 +25,7 @@ Vertrag: `~/MAGOS/briefings/2026-12-09-orkumo-ohne-kontexte.md` · Bericht: `~/M
 - REVIEW-7 behoben ohne Review (Runde-2-Grenze): [minor, GD] Laufzeit „8275m“ → „5d 17h“ (`formatMinutes`: 45m, 3h 12m, 5d 18h; de 5T 17h); agents-ui `agentSessions.test.ts` rot → grün, Bild `threads/2-aus-alle-threads.png` („5d 18h“).
 - REVIEW-8 behoben ohne Review (Runde-2-Grenze): [minor, GD] Fehlerzustand ohne Tabzeile zeigte nur rotes ↻; Fehlerkarte `ThreadsFailed` jetzt auch ohne Tabzeile; agents-ui `chatPane.test.tsx` rot → grün, `states-fehler.png`.
 - Kein drittes Review (Runde-2-Grenze); Änderungen nach Runde 2 sind REVIEW-3…8, je mit Test/Messung.
-- Pin: Orkumo zeigt auf agents-ui `#49278cd` (Branch-Head nach Rebase auf agents-ui main v0.4.73, sessionCopies-Fix enthalten); nach Merge agents-ui#38 → Tag → Pin auf Tag.
+- Pin: Orkumo zeigt auf agents-ui Tag `#v0.4.74` (349cf9a, Merge von agents-ui#38, Baum gleich 49278cd, dist gleich) (Branch-Head nach Rebase auf agents-ui main v0.4.73, sessionCopies-Fix enthalten); nach Merge agents-ui#38 → Tag → Pin auf Tag.
 
 # NACHWEISE – Orkumo Kopfbereich neu
 
