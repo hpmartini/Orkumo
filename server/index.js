@@ -79,6 +79,7 @@ import { settingsService } from './services/settingsService.js';
 import { ideService } from './services/ideService.js';
 import { getToolVersions } from './services/toolVersionsService.js';
 import * as agentService from './services/agentService.js';
+import { agentHierarchy } from './services/agentHierarchy.js';
 import { listHarnessModels } from './services/harnessModels.js';
 import * as chatService from './services/chatService.js';
 import * as chatStatus from './services/chatStatus.js';
@@ -1735,6 +1736,19 @@ app.get('/api/agents', async (req, res) => {
       cli: { installed: true, path: cliPath },
       capabilities: agentCapabilities(),
     });
+  } catch (error) {
+    sendAgentError(res, error);
+  }
+});
+
+/**
+ * GET /api/agents/hierarchy - agent map: coordinator → domain orchestrators → workers → sub-agents
+ * (sessions + Postfach DB read-only + running `mw start` workers; services/agentHierarchy.js)
+ */
+app.get('/api/agents/hierarchy', async (req, res) => {
+  try {
+    const sessions = await agentService.currentSessions();
+    res.json(await agentHierarchy({ sessions }));
   } catch (error) {
     sendAgentError(res, error);
   }

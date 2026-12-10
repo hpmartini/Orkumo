@@ -1,0 +1,79 @@
+{
+  "AC-6 1024": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 8
+  },
+  "AC-6 1024 rail": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 8
+  },
+  "AC-6 1280": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 8
+  },
+  "AC-6 1280 rail": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 8
+  },
+  "AC-6 1600": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 8
+  },
+  "AC-6 1600 rail": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 8
+  },
+  "AC-6 2560": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 8
+  },
+  "AC-6 2560 rail": {
+    "ok": true,
+    "hScroll": false,
+    "covered": [],
+    "buttons": 8
+  },
+  "AC-2 stacks open": {
+    "ok": true,
+    "cards": 14
+  },
+  "AC-3": {
+    "ok": true,
+    "clicked": "General-Director",
+    "url": "/agents?attach=c0000001",
+    "paneShown": "not checked (demo)"
+  },
+  "AC-7 states": {
+    "ok": true,
+    "loading": true,
+    "empty": true,
+    "error": true
+  },
+  "AC-4": {
+    "ok": true,
+    "worker": "BRAVO",
+    "before": "BRAVOblocked·2h 50mdemo-settings-pageno session known for this address",
+    "after": "BRAVOdone·2h 49mdemo-settings-pageno session known for this address",
+    "ms": 1371,
+    "noReload": true
+  },
+  "AC-7 console": {
+    "ok": true,
+    "lines": 47,
+    "unexpected": []
+  }
+}
