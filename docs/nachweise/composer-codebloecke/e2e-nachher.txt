@@ -1,11 +1,12 @@
-AC-6 paste 2002 lines / 98679 chars: field 91 ms, styled 366 ms, longest task 62 ms | field 97 ms, styled 114 ms, longest task 73 ms | field 97 ms, styled 113 ms, longest task 74 ms; key to frame median 58 ms
-PASS AC-6 2,000-line paste styled within 1,000 ms (median): 114 ms
-PASS AC-6 typing in the long block: key to frame median < 100 ms: 58/58/58/58/58/58/58/59/67/67 ms
+AC-6 paste 2002 lines / 98679 chars: field 144 ms, styled 412 ms, longest task 106 ms | field 106 ms, styled 123 ms, longest task 77 ms | field 115 ms, styled 128 ms, longest task 78 ms; key to frame median 68 ms
+PASS AC-6 first (cold) paste styled within 1,000 ms: 412 ms
+PASS AC-6 2,000-line paste styled within 1,000 ms (median): 128 ms
+PASS AC-6 typing in the long block: key to frame median < 100 ms: 57/66/66/66/67/68/68/68/70/72 ms
 PASS AC-6 long block keeps its surface while typing
-look {"bands":1,"bg":"rgb(26, 39, 75)","bandWidth":0.990086741016109,"bandRows":4,"fenceOpacity":0.5,"lang":"rgb(147, 197, 253)"}
+look {"bands":1,"bg":"rgb(26, 39, 75)","bandWidth":0.990086741016109,"bandRows":4,"fenceOpacity":0.5,"lang":"rgb(147, 197, 253)","codeColor":"rgb(234, 239, 249)"}
 PASS AC-1 pasted block: one surface
 PASS AC-1 surface full width, 4 rows (fence, 2 code, fence): 0.99 wide, 4 rows
-PASS AC-1 fences faded, language tinted
+PASS AC-1 fences faded, language tinted: rgb(147, 197, 253) vs rgb(234, 239, 249)
 PASS AC-1 layer text = field text
 PASS AC-1 typed block: one surface
 PASS AC-3 wrapped line + tab: layer glyphs on the field's glyphs: 0 of 756288 px differ
@@ -26,4 +27,3 @@ PASS AC-2 sent = pasted, byte equal (4): "offen:\n```sh\necho nie geschlossen\n\
 PASS AC-2 sent = pasted, byte equal (5): "```diff\n- alt\n+ neu\n```\u001b[201~"
 PASS console clean
 ALL PASS
-[2]+  Terminated: 15          SERVER_PORT=$S npx vite --port "$V" --strictPort --host 127.0.0.1 > "$TMP/vite.log" 2>&1

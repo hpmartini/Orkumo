@@ -1,12 +1,7 @@
-node:internal/process/promises:394
-    triggerUncaughtException(err, true /* fromPromise */);
-    ^
-
-page.waitForFunction: Timeout 30000ms exceeded.
-    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/scripts/review/composer-e2e.cjs:35:11 {
-  log: [],
-  name: 'TimeoutError'
-}
-
-Node.js v22.22.3
-[2]+  Terminated: 15          SERVER_PORT=$S npx vite --port "$V" --strictPort --host 127.0.0.1 > "$TMP/vite.log" 2>&1
+PASS hidden mount: one full line visible: {"height":42,"clipped":false}
+PASS split view: text not clipped: {"height":138,"clipped":false}
+PASS past the cap: scrollbar: {"height":320,"overflowY":"auto"}
+PASS drag up makes it taller: 138 -> 294
+PASS height remembered after reload: 294
+PASS double-click fits to text again: 138
+PASS disconnected: draft kept, rendered, faded: {"disabled":true,"value":"# Entwurf\n\nBleibt **erhalten**, mit `code` und *kursiv*","mirror":"# Entwurf\n\nBleibt **erhalten**, mit `code` und *kursiv*","opacity":"0.5","placeholder":"Terminal not connected"}

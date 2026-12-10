@@ -1,4 +1,4 @@
-/* global document, navigator, requestAnimationFrame, PerformanceObserver, window */
+/* global document, navigator, requestAnimationFrame, PerformanceObserver, window, getComputedStyle */
 // e2e composer code blocks: real Orkumo (scroll-stick.sh with E2E=this file: isolated instance, stub
 // agent), real clipboard and keyboard. A pasted or typed ``` block shows as a block surface with
 // faded fences (AC-1), the pane receives exactly the pasted text (AC-2), caret, click, arrows and
@@ -86,6 +86,7 @@ const frames = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(
   keys.sort((a, b) => a - b);
   console.log(`AC-6 paste ${LONG.split('\n').length} lines / ${LONG.length} chars: ${runs.map((r) => `field ${r.field} ms, styled ${r.styled} ms, longest task ${r.longtask} ms`).join(' | ')}; key to frame median ${keys[5]} ms`);
   const med = runs.map((r) => r.styled).sort((a, b) => a - b)[1];
+  check('AC-6 first (cold) paste styled within 1,000 ms', runs[0].styled < 1000, `${runs[0].styled} ms`);
   check('AC-6 2,000-line paste styled within 1,000 ms (median)', med < 1000, `${med} ms`);
   check('AC-6 typing in the long block: key to frame median < 100 ms', keys[5] < 100, `${keys.join('/')} ms`);
   if (process.env.BASELINE) { await browser.close(); process.exit(fails ? 1 : 0); }
@@ -109,13 +110,14 @@ const frames = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(
       bandRows: b ? Math.round(b.height / 24) : 0,
       fenceOpacity: fence ? Number(getComputedStyle(fence).opacity) : 1,
       lang: span('bash') ? getComputedStyle(span('bash')).color : null,
+      codeColor: getComputedStyle(m.firstElementChild).color,
       text: m.textContent,
     };
   });
   console.log('look', JSON.stringify({ ...look, text: undefined }));
   check('AC-1 pasted block: one surface', look.bands === 1 && look.bg && look.bg !== 'rgba(0, 0, 0, 0)');
   check('AC-1 surface full width, 4 rows (fence, 2 code, fence)', look.bandWidth > 0.95 && look.bandRows === 4, `${look.bandWidth.toFixed(2)} wide, ${look.bandRows} rows`);
-  check('AC-1 fences faded, language tinted', look.fenceOpacity < 1 && !!look.lang);
+  check('AC-1 fences faded, language tinted', look.fenceOpacity < 1 && !!look.lang && look.lang !== look.codeColor, `${look.lang} vs ${look.codeColor}`);
   check('AC-1 layer text = field text', look.text === (await box.inputValue()));
   // typed: the surface appears with the closing fence's row
   await clear();
@@ -203,7 +205,6 @@ const frames = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(
     await p.waitForTimeout(100);
     const n = typed.length;
     await p.keyboard.press(SEND);
-    await p.waitForFunction((k) => k, null).catch(() => {});
     await p.waitForTimeout(400);
     const got = typed.length > n ? typed.at(-1) : null;
     check(`AC-2 sent = pasted, byte equal (${i + 1})`, got === `\x1b[200~${text}\x1b[201~`, JSON.stringify(got?.slice(6, 60)));

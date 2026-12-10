@@ -1,4 +1,4 @@
-/* global document, navigator, requestAnimationFrame, performance */
+/* global document, navigator, requestAnimationFrame */
 // Probe for composer code blocks (vorher): a pasted ``` block in the UI view's input, the caret
 // offset a monospace block would cause in the textarea overlay, and the 2,000-line paste time.
 // Usage: PW=<playwright> E2E=scripts/review/composer-codebloecke-probe.cjs bash scripts/review/scroll-stick.sh
