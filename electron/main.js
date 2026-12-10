@@ -18,7 +18,7 @@ import { serverExecArgv, serverForkEnv, sendSecretWhenReady } from './serverFork
 import dotenv from 'dotenv';
 import { isValidExternalUrl, validateDialogOptions, windowOpenRoute } from './validation.js';
 import { APP_NAME, LEGACY_USER_DATA_DIR } from './constants.js';
-import { wireBrowserViewNav, goHistory, wireViewPopups } from './browserViewNav.js';
+import { wireBrowserViewNav, goHistory, wireViewPopups, setAppChords } from './browserViewNav.js';
 import { persistSessionCookies } from './cookiePersistence.js';
 import { PORTS } from '../config/defaults.js';
 import electronUpdater from 'electron-updater';
@@ -664,6 +664,11 @@ function setupIpcHandlers() {
   // BrowserView IPC Handlers for embedded browser preview
   // ============================================
 
+  // The renderer's configurable chords the views hand back (split, new browser tab)
+  ipcMain.on('browser-view-app-chords', (event, chords) => {
+    if (mainWindow && event.sender === mainWindow.webContents) setAppChords(chords);
+  });
+
   // Create a new BrowserView
   ipcMain.handle('browser-view-create', async (event, { viewId, bounds }) => {
     if (!mainWindow || mainWindow.isDestroyed()) {
@@ -702,11 +707,20 @@ function setupIpcHandlers() {
         route: windowOpenRoute,
       });
 
-      wireBrowserViewNav(view.webContents, (state) => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('browser-view-nav', { viewId, ...state });
+      wireBrowserViewNav(
+        view.webContents,
+        (state) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('browser-view-nav', { viewId, ...state });
+          }
+        },
+        process.platform,
+        (id) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('app-shortcut', id);
+          }
         }
-      });
+      );
 
       // Set bounds
       view.setBounds({

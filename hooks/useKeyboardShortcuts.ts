@@ -135,6 +135,36 @@ export function useKeyboardShortcuts({
       document.removeEventListener('keydown', handleKeyDown, { capture: true });
     };
   }, [handleKeyDown]);
+
+  // Keys typed into the built-in browser (a native view) never reach this document: Electron
+  // hands the Cmd/Ctrl chords back by action id (electron/browserViewNav.js)
+  const browserView = typeof window !== 'undefined' ? window.electronAPI?.browserView : undefined;
+  useEffect(() => {
+    if (!browserView?.setAppChords) return;
+    browserView.setAppChords(
+      enabled
+        ? actions.flatMap(({ id }) => {
+            const s = effectiveShortcuts[id];
+            const m = s?.modifiers ?? {};
+            return s && (m.meta || m.ctrl)
+              ? [
+                  {
+                    id,
+                    key: s.key,
+                    meta: !!m.meta,
+                    ctrl: !!m.ctrl,
+                    alt: !!m.alt,
+                    shift: !!m.shift,
+                  },
+                ]
+              : [];
+          })
+        : []
+    );
+    return browserView.onAppChord?.((id) => {
+      actions.find((a) => a.id === id)?.handler();
+    });
+  }, [browserView, enabled, actions, effectiveShortcuts]);
 }
 
 /**

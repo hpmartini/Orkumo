@@ -130,7 +130,17 @@ export interface KeyboardShortcuts {
   openSettings: KeyboardShortcut;
   openSettingsAlt: KeyboardShortcut;
   openAgents: KeyboardShortcut;
+  /** Split the focused tab/pane side by side; the new split is empty and offers a choice */
+  splitRight: KeyboardShortcut;
+  /** Split the focused tab/pane stacked */
+  splitDown: KeyboardShortcut;
+  /** A new tab with an empty browser (address bar) */
+  newBrowserTab: KeyboardShortcut;
 }
+
+// Off macOS a `meta` shortcut is Ctrl: Ctrl+T pins a rail row there, so the browser tab takes Ctrl+Shift+T
+const IS_MAC_PLATFORM =
+  typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC');
 
 export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcuts = {
   goToDashboard: { key: 'h', description: 'Go to dashboard' },
@@ -138,6 +148,13 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcuts = {
   openSettings: { key: 's', description: 'Open settings' },
   openSettingsAlt: { key: ',', modifiers: { meta: true }, description: 'Open settings (Cmd+,)' },
   openAgents: { key: 'a', description: 'Open Claude agents view' },
+  splitRight: { key: 'd', modifiers: { meta: true }, description: 'Split side by side' },
+  splitDown: { key: 'd', modifiers: { meta: true, shift: true }, description: 'Split stacked' },
+  newBrowserTab: {
+    key: 't',
+    modifiers: IS_MAC_PLATFORM ? { meta: true } : { meta: true, shift: true },
+    description: 'New browser tab',
+  },
 };
 
 // ---------------------------------------------------------------------------

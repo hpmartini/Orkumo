@@ -32,6 +32,29 @@ export interface BrowserChromeProps {
   actions?: ReactNode;
   /** Drag props of a split pane; render a grip so URL field and buttons stay clickable */
   dragHandleProps?: HTMLAttributes<HTMLElement>;
+  /** Browser tab: the address the view shows after a navigation (kept across restarts) */
+  onNavigated?: (url: string) => void;
+  /** Browser tab opened empty: the address field takes the focus */
+  autoFocusAddress?: boolean;
+}
+
+/**
+ * Typed address → loadable URL: no scheme gets https://, local hosts http://. Only http(s);
+ * anything else (javascript:, data:, file:) is refused with null.
+ */
+export function normalizeAddress(input: string): string | null {
+  const typed = input.trim();
+  if (!typed) return null;
+  const local = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])(:\d+)?(\/|$)/i.test(typed);
+  // `host:port` looks like a scheme to URL(); only `name:` without a port number is one
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[^/:]+:\d+(\/|$)/.test(typed);
+  const candidate = hasScheme ? typed : `${local ? 'http' : 'https'}://${typed}`;
+  try {
+    const parsed = new URL(candidate);
+    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : null;
+  } catch {
+    return null;
+  }
 }
 
 interface BrowserToolbarProps extends BrowserChromeProps {
@@ -47,6 +70,9 @@ interface BrowserToolbarProps extends BrowserChromeProps {
   /** Back/forward state of the native view; the iframe variant has no history */
   history?: { canGoBack: boolean; canGoForward: boolean };
   onGo?: (direction: 'back' | 'forward') => void;
+  /** Empty browser tab: only the address field, its pane actions and close */
+  bare?: boolean;
+  autoFocus?: boolean;
 }
 
 const iconButton = 'p-1.5 rounded text-gray-400 hover:text-white hover:bg-gray-700 shrink-0';
@@ -68,6 +94,8 @@ export function BrowserToolbar({
   dragHandleProps,
   history,
   onGo,
+  bare,
+  autoFocus,
 }: BrowserToolbarProps) {
   const historyButton = `${iconButton} disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-400`;
   return (
@@ -83,7 +111,7 @@ export function BrowserToolbar({
             <GripVertical size={14} />
           </span>
         )}
-        {onGo && (
+        {onGo && !bare && (
           <>
             <button
               onClick={() => onGo('back')}
@@ -105,56 +133,67 @@ export function BrowserToolbar({
             </button>
           </>
         )}
-        <button onClick={onSubmit} className={iconButton} title="Refresh" aria-label="Refresh">
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-        </button>
+        {!bare && (
+          <button onClick={onSubmit} className={iconButton} title="Refresh" aria-label="Refresh">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          </button>
+        )}
         <input
           value={url}
           aria-label="URL"
+          autoFocus={autoFocus}
+          placeholder={bare ? 'Type an address and press Enter' : undefined}
+          spellCheck={false}
           onChange={(e) => onUrlChange(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && onSubmit()}
-          className={`flex-1 min-w-0 bg-gray-900 px-2.5 py-1 rounded text-sm ${
+          className={`flex-1 min-w-0 bg-gray-900 px-2.5 py-1 rounded text-sm placeholder:text-gray-500 ${
             urlError ? 'border border-red-500/50' : ''
           }`}
         />
-        <div role="group" aria-label="Viewport size selector" className="flex shrink-0">
-          {(Object.keys(VIEWPORT_OPTIONS) as Viewport[]).map((key) => {
-            const { label, icon: Icon } = VIEWPORT_OPTIONS[key];
-            return (
-              <button
-                key={key}
-                onClick={() => onViewportChange(key)}
-                aria-label={`Switch to ${label} viewport`}
-                aria-pressed={viewport === key}
-                title={label}
-                className={`p-1.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                  viewport === key
-                    ? 'bg-blue-600 text-white'
-                    : 'text-gray-400 hover:text-white hover:bg-gray-700'
-                }`}
-              >
-                <Icon size={14} />
-              </button>
-            );
-          })}
-        </div>
-        <button
-          onClick={onToggleDevTools}
-          aria-pressed={devToolsOpen}
-          aria-label={devToolsOpen ? 'Close DevTools' : 'Open DevTools'}
-          title={devToolsOpen ? 'Close DevTools' : 'Open DevTools'}
-          className={devToolsOpen ? 'p-1.5 rounded bg-blue-600 text-white shrink-0' : iconButton}
-        >
-          <Wrench size={14} />
-        </button>
-        <button
-          onClick={() => openInSystemBrowser(url)}
-          className={iconButton}
-          title="Open in system browser"
-          aria-label="Open in system browser"
-        >
-          <ExternalLink size={14} />
-        </button>
+        {!bare && (
+          <>
+            <div role="group" aria-label="Viewport size selector" className="flex shrink-0">
+              {(Object.keys(VIEWPORT_OPTIONS) as Viewport[]).map((key) => {
+                const { label, icon: Icon } = VIEWPORT_OPTIONS[key];
+                return (
+                  <button
+                    key={key}
+                    onClick={() => onViewportChange(key)}
+                    aria-label={`Switch to ${label} viewport`}
+                    aria-pressed={viewport === key}
+                    title={label}
+                    className={`p-1.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                      viewport === key
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-400 hover:text-white hover:bg-gray-700'
+                    }`}
+                  >
+                    <Icon size={14} />
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={onToggleDevTools}
+              aria-pressed={devToolsOpen}
+              aria-label={devToolsOpen ? 'Close DevTools' : 'Open DevTools'}
+              title={devToolsOpen ? 'Close DevTools' : 'Open DevTools'}
+              className={
+                devToolsOpen ? 'p-1.5 rounded bg-blue-600 text-white shrink-0' : iconButton
+              }
+            >
+              <Wrench size={14} />
+            </button>
+            <button
+              onClick={() => openInSystemBrowser(url)}
+              className={iconButton}
+              title="Open in system browser"
+              aria-label="Open in system browser"
+            >
+              <ExternalLink size={14} />
+            </button>
+          </>
+        )}
         {actions}
         {onHide && (
           <button

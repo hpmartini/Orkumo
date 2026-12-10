@@ -6,6 +6,8 @@ import {
   wireBrowserViewNav,
   windowOpenTarget,
   wireViewPopups,
+  appChord,
+  setAppChords,
 } from '../electron/browserViewNav.js';
 
 const key = (key, mods = {}) => ({ type: 'keyDown', key, ...mods });
@@ -163,5 +165,46 @@ describe('wireViewPopups', () => {
       action: 'deny',
     });
     expect(wc.loadURL).toHaveBeenCalledWith('https://x.y');
+  });
+});
+
+describe('app chords typed inside the view (split-browser)', () => {
+  const chords = [
+    { id: 'splitRight', key: 'd', meta: true, ctrl: false, alt: false, shift: false },
+    { id: 'splitDown', key: 'd', meta: true, ctrl: false, alt: false, shift: true },
+  ];
+
+  it.each([
+    [key('d', { meta: true }), 'darwin', 'splitRight'],
+    [key('D', { meta: true, shift: true }), 'darwin', 'splitDown'],
+    [key('d', { control: true }), 'linux', 'splitRight'],
+    [key('d'), 'darwin', null],
+    [key('d', { control: true }), 'darwin', null],
+    [key('d', { meta: true, alt: true }), 'darwin', null],
+    [{ ...key('d', { meta: true }), type: 'keyUp' }, 'darwin', null],
+  ])('%o on %s → %s', (input, platform, expected) => {
+    expect(appChord(input, chords, platform)).toBe(expected);
+  });
+
+  it('hands a configured chord to the renderer instead of the page', () => {
+    const webContents = new EventEmitter();
+    const onAppChord = vi.fn();
+    setAppChords(chords);
+    wireBrowserViewNav(webContents, () => {}, 'darwin', onAppChord);
+    const event = { preventDefault: vi.fn() };
+    webContents.emit('before-input-event', event, key('d', { meta: true }));
+    expect(onAppChord).toHaveBeenCalledWith('splitRight');
+    expect(event.preventDefault).toHaveBeenCalled();
+    const plain = { preventDefault: vi.fn() };
+    webContents.emit('before-input-event', plain, key('d'));
+    expect(plain.preventDefault).not.toHaveBeenCalled();
+    setAppChords([]);
+  });
+
+  it('drops malformed and modifier-less chords', () => {
+    setAppChords([{ id: 'x', key: 'd' }, null, { id: 1, key: 'd', meta: true }, chords[0]]);
+    expect(appChord(key('d', { meta: true }), undefined, 'darwin')).toBe('splitRight');
+    expect(appChord(key('d'), undefined, 'darwin')).toBeNull();
+    setAppChords([]);
   });
 });

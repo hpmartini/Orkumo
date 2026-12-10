@@ -136,6 +136,8 @@ export const renderOrkumoBrowser: NonNullable<AgentsHost['renderBrowser']> = ({
   closeLabel,
   dragHandleProps,
   actions,
+  onUrlChange,
+  autoFocusAddress,
 }) => (
   // No app id: the preview's logger injection is per managed app
   <BrowserPreviewPanel
@@ -145,6 +147,8 @@ export const renderOrkumoBrowser: NonNullable<AgentsHost['renderBrowser']> = ({
     closeLabel={closeLabel}
     dragHandleProps={dragHandleProps}
     actions={actions}
+    onNavigated={onUrlChange}
+    autoFocusAddress={autoFocusAddress}
   />
 );
 

@@ -1,6 +1,11 @@
 import { useEffect, useRef, useCallback, useState, useId } from 'react';
 import { RefreshCw, ExternalLink, AlertCircle } from 'lucide-react';
-import { BrowserToolbar, type BrowserChromeProps, type Viewport } from './BrowserToolbar';
+import {
+  BrowserToolbar,
+  normalizeAddress,
+  type BrowserChromeProps,
+  type Viewport,
+} from './BrowserToolbar';
 
 interface ElectronBrowserViewProps extends BrowserChromeProps {
   url: string;
@@ -17,7 +22,13 @@ const VIEWPORT_WIDTHS: Record<Viewport, number | null> = {
  * ElectronBrowserView - Renders an embedded Chromium browser using Electron's BrowserView
  * This provides access to real Chrome DevTools instead of simulated console/network logs.
  */
-export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserViewProps) => {
+export const ElectronBrowserView = ({
+  url,
+  appId,
+  onNavigated,
+  autoFocusAddress: _autoFocusAddress,
+  ...chrome
+}: ElectronBrowserViewProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   // Views without an app (agent workspace browser panes) still need a unique native view id
   const fallbackId = useId();
@@ -32,6 +43,10 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
   const [error, setError] = useState<string | null>(null);
   const [devToolsOpen, setDevToolsOpen] = useState(false);
   const [history, setHistory] = useState({ canGoBack: false, canGoForward: false });
+  // Address the view is at: a reported navigation comes back as `url` and must not load again
+  const viewUrlRef = useRef<string | null>(null);
+  const onNavigatedRef = useRef(onNavigated);
+  onNavigatedRef.current = onNavigated;
 
   const api = window.electronAPI?.browserView;
 
@@ -163,7 +178,7 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
 
   // Handle URL changes
   useEffect(() => {
-    if (!api || !url) return;
+    if (!api || !url || url === viewUrlRef.current) return;
 
     const viewId = viewIdRef.current;
     api.navigate(viewId, url).catch(console.error);
@@ -175,6 +190,8 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
     () =>
       api?.onNavigate?.(({ viewId, url: navUrl, canGoBack, canGoForward }) => {
         if (viewId !== viewIdRef.current) return;
+        viewUrlRef.current = navUrl;
+        onNavigatedRef.current?.(navUrl);
         setCurrentUrl(navUrl);
         setUrlError(null);
         setHistory({ canGoBack, canGoForward });
@@ -189,24 +206,20 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
   const handleRefresh = async () => {
     if (!api) return;
 
-    // Validate URL
-    try {
-      const parsed = new URL(currentUrl);
-      if (!['http:', 'https:'].includes(parsed.protocol)) {
-        setUrlError('Invalid protocol - only http and https are allowed');
-        return;
-      }
-      setUrlError(null);
-    } catch {
-      setUrlError('Invalid URL format');
+    // Only http(s): never javascript: or data: URIs; a missing scheme is added
+    const next = normalizeAddress(currentUrl);
+    if (!next) {
+      setUrlError('Only http and https addresses can be opened');
       return;
     }
+    setUrlError(null);
+    setCurrentUrl(next);
 
     const viewId = viewIdRef.current;
 
     // If URL changed, navigate to new URL
-    if (currentUrl !== url) {
-      const result = await api.navigate(viewId, currentUrl);
+    if (next !== (viewUrlRef.current ?? url)) {
+      const result = await api.navigate(viewId, next);
       if (!result.success) {
         setUrlError(result.error || 'Failed to navigate');
       }

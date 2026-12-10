@@ -27,6 +27,51 @@ export function viewShortcut(input, platform = process.platform) {
   return null;
 }
 
+/**
+ * Orkumo's own configurable chords (split, new browser tab): keys typed into the view never reach
+ * the renderer, so the view hands these over instead of keeping them. The renderer sends the
+ * current bindings (`setAppChords`); only chords with Cmd/Ctrl, plain keys stay with the page.
+ */
+let appChords = [];
+const MAX_APP_CHORDS = 32;
+
+/** Replaces the forwarded chords; anything not shaped like { id, key, ...modifier flags } is dropped */
+export function setAppChords(list) {
+  if (!Array.isArray(list)) return;
+  appChords = list
+    .filter(
+      (c) =>
+        c &&
+        typeof c.id === 'string' &&
+        typeof c.key === 'string' &&
+        c.key.length > 0 &&
+        c.key.length <= 32 &&
+        (c.meta === true || c.ctrl === true)
+    )
+    .slice(0, MAX_APP_CHORDS)
+    .map((c) => ({
+      id: c.id,
+      key: c.key.toLowerCase(),
+      meta: c.meta === true,
+      ctrl: c.ctrl === true,
+      alt: c.alt === true,
+      shift: c.shift === true,
+    }));
+}
+
+/** Id of the forwarded chord `input` is, else null; Cmd means Ctrl off macOS (like the renderer) */
+export function appChord(input, chords = appChords, platform = process.platform) {
+  if (input.type !== 'keyDown') return null;
+  const mac = platform === 'darwin';
+  const hit = chords.find((c) => {
+    if (input.key.toLowerCase() !== c.key) return false;
+    if (!!input.alt !== c.alt || !!input.shift !== c.shift) return false;
+    if (mac) return !!input.meta === c.meta && !!input.control === c.ctrl;
+    return !!input.control === (c.meta || c.ctrl) && !input.meta;
+  });
+  return hit ? hit.id : null;
+}
+
 /** Back/forward; a no-op at either end of the history */
 export function goHistory(webContents, direction) {
   const history = webContents.navigationHistory;
@@ -34,9 +79,18 @@ export function goHistory(webContents, direction) {
   else if (direction === 'forward' && history.canGoForward()) history.goForward();
 }
 
-/** Wire one view's webContents; send(state) reports { url, canGoBack, canGoForward } */
-export function wireBrowserViewNav(webContents, send, platform = process.platform) {
+/**
+ * Wire one view's webContents; send(state) reports { url, canGoBack, canGoForward },
+ * onAppChord(id) gets the app's own chords typed inside the view
+ */
+export function wireBrowserViewNav(webContents, send, platform = process.platform, onAppChord) {
   webContents.on('before-input-event', (event, input) => {
+    const chord = onAppChord && appChord(input, appChords, platform);
+    if (chord) {
+      event.preventDefault();
+      onAppChord(chord);
+      return;
+    }
     const action = viewShortcut(input, platform);
     if (!action) return;
     // preventDefault also stops the menu accelerator (Cmd+R would reload the whole app)

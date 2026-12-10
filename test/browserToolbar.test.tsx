@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { BrowserPreviewPanel } from '../components/CodingView/BrowserPreviewPanel';
+import { normalizeAddress } from '../components/CodingView/BrowserToolbar';
 import { BrowserPane } from '@hpmartini/agents-ui/components/AgentsView/AgentWorkspace';
 import { renderOrkumoBrowser } from '../components/AgentsHost';
 import { withAgents } from './agents';
@@ -167,5 +168,54 @@ describe('one browser bar (#185)', () => {
       )
     );
     expect(screen.getByRole('toolbar').querySelector('[draggable="true"]')).toBeNull();
+  });
+});
+
+describe('browser tab address (split-browser AC-5)', () => {
+  it.each([
+    ['example.org', 'https://example.org/'],
+    ['localhost:5173', 'http://localhost:5173/'],
+    ['127.0.0.1:8080/a', 'http://127.0.0.1:8080/a'],
+    ['http://a.test/x', 'http://a.test/x'],
+    ['  https://a.test  ', 'https://a.test/'],
+  ])('%s loads as %s', (typed, loaded) => {
+    expect(normalizeAddress(typed)).toBe(loaded);
+  });
+
+  it.each(['', 'javascript:alert(1)', 'data:text/html,x', 'file:///etc/hosts'])(
+    'refuses %j',
+    (typed) => {
+      expect(normalizeAddress(typed)).toBeNull();
+    }
+  );
+
+  it.each([
+    ['Electron', true],
+    ['iframe', false],
+  ])(
+    '%s: an empty tab shows only the focused address field, Enter reports the URL',
+    (_, electron) => {
+      const api = electron ? useElectron() : null;
+      const onNavigated = vi.fn();
+      render(<BrowserPreviewPanel url="" appId="" onHide={() => {}} onNavigated={onNavigated} />);
+      const field = screen.getByRole('textbox', { name: 'URL' });
+      expect(document.activeElement).toBe(field);
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      expect(screen.queryByText('Application not running')).toBeNull();
+      if (api) expect(api.create).not.toHaveBeenCalled();
+      fireEvent.change(field, { target: { value: 'localhost:5173' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(onNavigated).toHaveBeenCalledWith('http://localhost:5173/');
+    }
+  );
+
+  it('an empty tab refuses a non-http address with a visible reason', () => {
+    const onNavigated = vi.fn();
+    render(<BrowserPreviewPanel url="" appId="" onNavigated={onNavigated} />);
+    const field = screen.getByRole('textbox', { name: 'URL' });
+    fireEvent.change(field, { target: { value: 'javascript:alert(1)' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onNavigated).not.toHaveBeenCalled();
+    expect(screen.getByText('Only http and https addresses can be opened')).toBeTruthy();
   });
 });
