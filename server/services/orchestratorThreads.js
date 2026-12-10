@@ -11,7 +11,7 @@ import path from 'path';
 import readline from 'readline';
 import { unwrapPasted } from './chatTranscripts.js';
 import { httpError, writeAtomic } from './orchestratorReports.js';
-import { effectiveOverrides } from './threadTopics.js';
+import { effectiveOverrides, mergeTopics } from './threadTopics.js';
 
 const NAME_MAX = 60;
 
@@ -287,6 +287,7 @@ export function createThreadStore(dir) {
         doc.overrides.entries = { ...source.overrides.entries, ...doc.overrides.entries };
         doc.overrides.merged = { ...source.overrides.merged, ...doc.overrides.merged };
         doc.undo = [...source.undo, ...doc.undo].slice(-UNDO_MAX);
+        doc.topics = mergeTopics(source.topics, doc.topics);
       });
       fs.rmSync(fileOf(from), { force: true });
       return true;

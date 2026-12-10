@@ -3647,13 +3647,15 @@ async function syncOwnerTopics(owner, rows) {
 /** What a thread shows of its topic: the id, its Postfach messages, its handoff file */
 function topicFields(thread, rows) {
   if (!thread.slug) return {};
-  const file = path.join(handoffDir, `${thread.slug}.md`);
+  const file = path.resolve(handoffDir, `${thread.slug}.md`);
+  // a topic is a file name, never a path: one with separators or dots stays out of the dir check
+  const inDir = path.dirname(file) === path.resolve(handoffDir);
   return {
     slug: thread.slug,
     mail: rows
       .filter((r) => r.thema === thread.slug)
       .map(({ id, ts, von, typ, text }) => ({ id, ts, from: von, type: typ, text })),
-    handoff: fs.existsSync(file) ? file : null,
+    handoff: inDir && fs.existsSync(file) ? file : null,
   };
 }
 

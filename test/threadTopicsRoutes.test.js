@@ -243,4 +243,21 @@ describe('topics over the HTTP path', () => {
     });
     expect((await get()).threads.filter((x) => x.slug === 'shop-relaunch')).toHaveLength(1);
   });
+  it('a Postfach topic that walks out of the handoff dir shows no handoff file', async () => {
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+    const db = new DatabaseSync(postfachDb);
+    db.prepare('INSERT INTO nachricht(ts, von, an, typ, thema, text) VALUES (?,?,?,?,?,?)').run(
+      new Date(t0 + 30).toISOString(),
+      'worker-8',
+      ORCH,
+      'STATUS',
+      '../outside',
+      'Probe'
+    );
+    db.close();
+    fs.writeFileSync(path.join(tmp, 'outside.md'), '# outside\n');
+    const t = (await get()).threads.find((x) => x.slug === '../outside');
+    expect(t).toBeDefined();
+    expect(t.handoff).toBe(null);
+  });
 });

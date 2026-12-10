@@ -8,6 +8,7 @@ import {
   SUGGEST_CONFIDENCE,
   applySuggestion,
   applyVerdict,
+  createTopicAssigner,
   assignEntry,
   dismissSuggestion,
   effectiveOverrides,
@@ -363,5 +364,109 @@ describe('AC-6 Postfach topic = thread id', () => {
     const made = store.state('lead').threads.filter((t) => t.slug);
     expect(made.map((t) => t.slug)).toEqual(['Shop Relaunch']);
     expect(made[0].origin).toMatchObject({ text: 'Build it', from: 'agent' });
+  });
+});
+
+describe('review round 1: undo stays exact, nothing is lost', () => {
+  it('an answer that arrives after the click goes back with its prompt on undo', () => {
+    const { store } = setup(['Billing']);
+    const before = [user('u1', 'Offsite?', T0 + 1)];
+    run(store, before, {});
+    const op = store.topics('lead', (doc, add) =>
+      assignEntry(doc, routed(store, before), 'u1', { name: 'Team Offsite' }, add, T0 + 40)
+    );
+    const made = store.state('lead').threads.find((t) => t.slug === 'team-offsite');
+    // the agent answers after the click; the next poll lets the answer follow its prompt
+    const items = [...before, answer('a1', 'Sure', T0 + 50)];
+    store.topics('lead', (doc) => syncTopics(doc, routed(store, items), { now: T0 + 60 }));
+    expect(routed(store, items).map((e) => e.thread)).toEqual([made.id, made.id]);
+    store.topics('lead', (doc) => undoOp(doc, op.id));
+    store.topics('lead', (doc) => syncTopics(doc, routed(store, items), { now: T0 + 70 }));
+    expect(routed(store, items).map((e) => e.thread)).toEqual([null, null]);
+    expect(store.state('lead').threads.find((t) => t.id === made.id).closed).toBe(true);
+  });
+
+  it('only the last step is undone; older ones follow one click each (a stack)', () => {
+    const { store, threads } = setup(['Billing', 'Docs']);
+    const items = [user('u1', 'VAT question', T0 + 1)];
+    run(store, items, {});
+    const first = store.topics('lead', (doc, add) =>
+      assignEntry(doc, routed(store, items), 'u1', threads[0].id, add, T0 + 40)
+    );
+    const second = store.topics('lead', (doc, add) =>
+      assignEntry(doc, routed(store, items), 'u1', threads[1].id, add, T0 + 50)
+    );
+    expect(() => store.topics('lead', (doc) => undoOp(doc, first.id))).toThrow(/later step/);
+    expect(topicsView(store.state('lead').topics).lastOp.id).toBe(second.id);
+    store.topics('lead', (doc) => undoOp(doc, second.id));
+    expect(topicsView(store.state('lead').topics).lastOp.id).toBe(first.id);
+    store.topics('lead', (doc) => undoOp(doc, first.id));
+    expect(routed(store, items)[0].thread).toBe(null);
+  });
+
+  it('after a merge no message still suggests the thread it now is in', () => {
+    const { store, threads } = setup(['Search', 'Search 2']);
+    const [a, b] = threads;
+    const items = [
+      user('u1', `${a.tag}\nSynonyms`, T0 + 1),
+      user('u2', `${b.tag}\nSynonym list for shoes`, T0 + 2),
+    ];
+    const { topics } = run(store, items, {
+      u1: { thread: a.id, confidence: 0.95 },
+      u2: { thread: a.id, confidence: 0.9 },
+    });
+    const op = store.topics('lead', (doc, add) =>
+      applySuggestion(doc, routed(store, items), topics.suggestions[0].id, add)
+    );
+    const view = topicsView(store.state('lead').topics);
+    expect(view.entries.u2.status).toBe('kept');
+    expect(view.entries.u2.suggest).toBeUndefined();
+    store.topics('lead', (doc) => undoOp(doc, op.id));
+    expect(topicsView(store.state('lead').topics).entries.u2.status).toBe('suggested');
+  });
+
+  it('a new session id (/clear) carries the topic layer to the new owner', () => {
+    const { store } = setup(['Billing']);
+    const items = [user('u1', 'Offsite?', T0 + 1)];
+    run(store, items, {});
+    store.topics('lead', (doc, add) =>
+      assignEntry(doc, routed(store, items), 'u1', { name: 'Team Offsite' }, add, T0 + 40)
+    );
+    const had = store.state('lead').topics;
+    expect(store.moveOwner('lead', 'lead-2')).toBe(true);
+    const moved = store.state('lead-2').topics;
+    expect(moved.routes).toEqual(had.routes);
+    expect(moved.entries).toEqual(had.entries);
+    expect(moved.ops.map((o) => o.id)).toEqual(had.ops.map((o) => o.id));
+    expect(moved.since).toBe(had.since);
+  });
+});
+
+describe('the background assigner', () => {
+  it('a verdict that cannot be stored is not asked again (no endless model calls)', async () => {
+    const { store } = setup(['Billing']);
+    const items = [user('u1', 'Offsite?', T0 + 1)];
+    let calls = 0;
+    const broken = {
+      ...store,
+      topics: (owner, fn) => {
+        if (fn.length === 2 && calls > 0) throw new Error('disk full');
+        return store.topics(owner, fn);
+      },
+      state: store.state,
+    };
+    const assigner = createTopicAssigner({
+      store: broken,
+      classify: async () => {
+        calls++;
+        return { thread: null, newTopic: null, confidence: 0 };
+      },
+      log: { warn: () => {} },
+    });
+    for (let i = 0; i < 3; i++) {
+      assigner.sync('lead', routed(store, items));
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(calls).toBe(1);
   });
 });

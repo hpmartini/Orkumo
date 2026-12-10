@@ -47,6 +47,25 @@ export const topicsOf = (doc) => {
 };
 
 /**
+ * The topic layer of an owner that moved (`/clear`, `/new`) joined with the new owner's: the new
+ * one's values win, nothing of the old one is dropped; suggestions are recomputed on the next pass
+ */
+export function mergeTopics(from, to) {
+  const a = { ...emptyTopics(), ...from };
+  const b = { ...emptyTopics(), ...to };
+  const since = [a.since, b.since].filter((x) => x !== null);
+  return {
+    since: since.length ? Math.min(...since) : null,
+    entries: { ...a.entries, ...b.entries },
+    routes: { ...a.routes, ...b.routes },
+    merged: { ...a.merged, ...b.merged },
+    suggestions: b.suggestions,
+    dismissed: [...new Set([...a.dismissed, ...b.dismissed])],
+    ops: [...a.ops, ...b.ops].slice(-OPS_MAX),
+  };
+}
+
+/**
  * Overrides as both routers apply them: the topic layer's automatic routes lose to a move the
  * orchestrator made (`orkumo thread move`), a correction of the user wins over both; merges of
  * either layer count
@@ -116,11 +135,19 @@ export function syncTopics(doc, entries, { now = Date.now(), cliEntries = {} } =
   const jobs = [];
   for (const e of fresh) {
     if (e.kind === 'answer') {
-      // an answer follows its prompt's route (no model): also when the prompt moved later
+      // an answer follows its prompt's route (no model), every pass anew: also when the prompt
+      // moved later or a step was undone; `turn` marks the route as derived
       const prompt = promptOf.get(e.key);
       const route = prompt && topics.routes[prompt];
-      if (route && !cliEntries[e.key] && topics.routes[e.key]?.by !== 'user')
-        topics.routes[e.key] = { to: route.to, by: route.by === 'user' ? 'user' : 'turn' };
+      if (cliEntries[e.key]) {
+        // the orchestrator's own move wins
+      } else if (route)
+        topics.routes[e.key] = {
+          to: route.to,
+          by: route.by === 'user' ? 'user' : 'turn',
+          turn: true,
+        };
+      else if (topics.routes[e.key]?.turn) delete topics.routes[e.key];
       if (!topics.entries[e.key])
         topics.entries[e.key] = { status: 'kept', by: 'turn', thread: e.thread ?? 'main', at: now };
       continue;
@@ -318,7 +345,7 @@ function routeKeys(doc, entries, keys, to, now) {
     before.entries[key] = e ? { ...e } : null;
     // an answer follows its prompt and stays an answer (never a message of its own)
     const turn = e?.by === 'turn';
-    topics.routes[key] = { to, by: turn ? 'turn' : 'user' };
+    topics.routes[key] = turn ? { to, by: 'turn', turn: true } : { to, by: 'user' };
     if (!e) continue;
     e.thread = to;
     e.at = now;
@@ -378,6 +405,18 @@ export function applySuggestion(doc, entries, id, addThread, now = Date.now()) {
   if (s.kind === 'merge') {
     const before = { [s.thread]: topics.merged[s.thread] ?? null };
     topics.merged[s.thread] = s.into;
+    // the messages that pointed at the target are on their topic now
+    const merged = { ...doc.overrides?.merged, ...topics.merged };
+    const entriesBefore = {};
+    for (const [key, e] of Object.entries(topics.entries)) {
+      if (e.status !== 'suggested' || !e.suggest?.thread) continue;
+      if (finalOf(e.suggest.thread, merged) !== finalOf(s.into, merged)) continue;
+      entriesBefore[key] = { ...e };
+      e.status = 'kept';
+      e.at = now;
+      delete e.suggest;
+    }
+    recomputeSuggestions(doc, now);
     return pushOp(topics, {
       id: crypto.randomUUID().slice(0, 8),
       kind: 'merge',
@@ -385,7 +424,7 @@ export function applySuggestion(doc, entries, id, addThread, now = Date.now()) {
       to: s.into,
       created: null,
       at: now,
-      before: { routes: {}, merged: before },
+      before: { routes: {}, entries: entriesBefore, merged: before },
     });
   }
   let created = null;
@@ -397,6 +436,7 @@ export function applySuggestion(doc, entries, id, addThread, now = Date.now()) {
     target = thread.id;
   }
   const before = routeKeys(doc, entries, s.keys, target, now);
+  recomputeSuggestions(doc, now);
   return pushOp(topics, {
     id: crypto.randomUUID().slice(0, 8),
     kind: 'split',
@@ -418,30 +458,39 @@ export function dismissSuggestion(doc, id) {
 }
 
 /**
- * Takes one step back exactly: the routes and merges it changed get their earlier values; a
- * thread it made is closed (never deleted). Nothing else changes
+ * Takes the last step back exactly (a stack: the step before is next): the routes, entries and
+ * merges it changed get their earlier values, answers follow their prompts again; a thread it
+ * made is closed (never deleted). Nothing else changes
  */
 export function undoOp(doc, id, now = Date.now()) {
   const topics = topicsOf(doc);
   doc.topics = topics;
   const op = topics.ops.find((o) => o.id === id);
   if (!op) throw Object.assign(new Error('Nothing to undo'), { status: 409 });
+  // an older step undone over a later one would bring back values the later one replaced
+  if (topics.ops.at(-1) !== op)
+    throw Object.assign(new Error('Undo the later step first'), { status: 409 });
   for (const [key, was] of Object.entries(op.before.routes)) {
     if (was) topics.routes[key] = was;
     else delete topics.routes[key];
-    const entry = op.before.entries?.[key];
-    if (entry) topics.entries[key] = { ...entry, at: now };
   }
+  for (const [key, entry] of Object.entries(op.before.entries ?? {}))
+    if (entry) topics.entries[key] = { ...entry, at: now };
+  // answers that came after the step follow their prompt again on the next pass
+  if (op.kind !== 'merge')
+    for (const [key, r] of Object.entries(topics.routes))
+      if (r.turn && r.to === op.to && !(key in op.before.routes)) delete topics.routes[key];
   for (const [thread, was] of Object.entries(op.before.merged)) {
     if (was) topics.merged[thread] = was;
     else delete topics.merged[thread];
   }
   if (op.created) {
     const thread = doc.threads.find((t) => t.id === op.created);
-    const used = Object.values(topics.routes).some((r) => r.to === op.created);
+    const used = Object.values(topics.routes).some((r) => r.to === op.created && !r.turn);
     if (thread && !used) thread.closed = true;
   }
   topics.ops = topics.ops.filter((o) => o.id !== id);
+  recomputeSuggestions(doc, now);
   return op;
 }
 
@@ -514,6 +563,8 @@ export function topicsView(topics) {
  */
 export function createTopicAssigner({ store, classify, concurrency = 2, log = console }) {
   const inflight = new Set();
+  // a verdict that could not be stored is not asked again in this process (no endless model calls)
+  const failed = new Set();
   const queue = [];
   let running = 0;
   const pump = () => {
@@ -528,7 +579,10 @@ export function createTopicAssigner({ store, classify, concurrency = 2, log = co
           return null;
         })
         .then((verdict) => store.topics(owner, (doc, add) => applyVerdict(doc, job, verdict, add)))
-        .catch((error) => log.warn?.('[topics] verdict:', error.message))
+        .catch((error) => {
+          failed.add(`${owner}\n${job.key}`);
+          log.warn?.('[topics] verdict:', error.message);
+        })
         .finally(() => {
           running--;
           inflight.delete(`${owner}\n${job.key}`);
@@ -547,7 +601,7 @@ export function createTopicAssigner({ store, classify, concurrency = 2, log = co
       const pending = store.state(owner).topics?.entries ?? {};
       for (const e of entries) {
         const id = `${owner}\n${e.key}`;
-        if (pending[e.key]?.status !== 'pending' || inflight.has(id)) continue;
+        if (pending[e.key]?.status !== 'pending' || inflight.has(id) || failed.has(id)) continue;
         inflight.add(id);
         queue.push({ owner, job: { key: e.key, text: e.text, thread: e.thread ?? null } });
       }
