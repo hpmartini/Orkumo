@@ -1,10 +1,10 @@
 PASS AC-1 plan in the side panel with progress — Plan 6/7
 PASS AC-1 no plan in the conversation
 PASS AC-2 no chips in the conversation
-PASS AC-2 shell row with status — Watch the staging deploy of shop-web until every pod is healthy Shell running · 70m
-PASS AC-2 monitor row with status — Webhook retries Watch running · 39m
+PASS AC-2 shell row with status — Watch the staging deploy of shop-web until every pod is healthy Shell running · 102m
+PASS AC-2 monitor row with status — Webhook retries Watch running · 71m
 PASS AC-2 subagent row with status — Review the retry policy Subagent working
-PASS AC-2 shell row shows runtime — Watch the staging deploy of shop-web until every pod is healthy Shell running · 70m
+PASS AC-2 shell row shows runtime — Watch the staging deploy of shop-web until every pod is healthy Shell running · 102m
 PASS AC-2 rows look the same — 3 rows
 PASS AC-5 loading state
 PASS AC-5 error state — Shell output unavailable

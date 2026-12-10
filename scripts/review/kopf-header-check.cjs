@@ -92,7 +92,8 @@ function measure() {
         scrolledAway = true;
         continue;
       }
-      if (sideways || vertical) {
+      // past a scrolling ancestor the row is reachable: outer containers cut the scroller, not it
+      if (sideways || (vertical && !scrolledAway)) {
         clipped = true;
         break;
       }
