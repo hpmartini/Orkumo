@@ -18,7 +18,13 @@ import { serverExecArgv, serverForkEnv, sendSecretWhenReady } from './serverFork
 import dotenv from 'dotenv';
 import { isValidExternalUrl, validateDialogOptions, windowOpenRoute } from './validation.js';
 import { APP_NAME, LEGACY_USER_DATA_DIR } from './constants.js';
-import { wireBrowserViewNav, goHistory, wireViewPopups } from './browserViewNav.js';
+import {
+  wireBrowserViewNav,
+  goHistory,
+  wireViewPopups,
+  setAppChords,
+  navState,
+} from './browserViewNav.js';
 import { persistSessionCookies } from './cookiePersistence.js';
 import { PORTS } from '../config/defaults.js';
 import electronUpdater from 'electron-updater';
@@ -664,13 +670,33 @@ function setupIpcHandlers() {
   // BrowserView IPC Handlers for embedded browser preview
   // ============================================
 
+  // The renderer's configurable chords the views hand back (split, new browser tab)
+  ipcMain.on('browser-view-app-chords', (event, chords) => {
+    if (mainWindow && event.sender === mainWindow.webContents) setAppChords(chords);
+  });
+
   // Create a new BrowserView
   ipcMain.handle('browser-view-create', async (event, { viewId, bounds }) => {
     if (!mainWindow || mainWindow.isDestroyed()) {
       return { success: false, error: 'Main window not available' };
     }
 
-    if (browserViews.has(viewId)) {
+    const existing = browserViews.get(viewId);
+    if (existing) {
+      // A remounted pane (split, move) takes its view over: show it again, report page and history
+      try {
+        existing.view.setBounds({
+          x: Math.round(bounds.x),
+          y: Math.round(bounds.y),
+          width: Math.round(bounds.width),
+          height: Math.round(bounds.height),
+        });
+        const state = navState(existing.view.webContents);
+        // before its first load commits a view has no page to report yet
+        if (state.url) mainWindow.webContents.send('browser-view-nav', { viewId, ...state });
+      } catch (error) {
+        return { success: false, error: error.message };
+      }
       return { success: false, error: 'View already exists' };
     }
 
@@ -702,9 +728,27 @@ function setupIpcHandlers() {
         route: windowOpenRoute,
       });
 
-      wireBrowserViewNav(view.webContents, (state) => {
+      wireBrowserViewNav(
+        view.webContents,
+        (state) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('browser-view-nav', { viewId, ...state });
+          }
+        },
+        process.platform,
+        (id) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            // Native focus stays in the view otherwise: the split's picker would never get keys
+            mainWindow.webContents.focus();
+            mainWindow.webContents.send('app-shortcut', id);
+          }
+        }
+      );
+
+      // A click into the page gives no DOM event in the renderer: report it, the pane becomes active
+      view.webContents.on('focus', () => {
         if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('browser-view-nav', { viewId, ...state });
+          mainWindow.webContents.send('browser-view-focus', viewId);
         }
       });
 

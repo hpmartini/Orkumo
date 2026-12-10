@@ -132,19 +132,29 @@ let titleBeforeView: string | null = null;
 /** Built-in browser pane: the Coding view's preview (Electron BrowserView, else an iframe) */
 export const renderOrkumoBrowser: NonNullable<AgentsHost['renderBrowser']> = ({
   url,
+  paneId,
   onClose,
   closeLabel,
   dragHandleProps,
   actions,
+  onUrlChange,
+  autoFocusAddress,
+  onActivate,
 }) => (
   // No app id: the preview's logger injection is per managed app
   <BrowserPreviewPanel
+    // a pane that gets a new id (a view opened into it) is a new page, not the old view
+    key={paneId}
     url={url}
     appId=""
+    viewKey={paneId}
     onHide={onClose}
     closeLabel={closeLabel}
     dragHandleProps={dragHandleProps}
     actions={actions}
+    onNavigated={onUrlChange}
+    autoFocusAddress={autoFocusAddress}
+    onActivate={onActivate}
   />
 );
 

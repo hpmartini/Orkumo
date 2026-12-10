@@ -46,6 +46,16 @@ export interface BrowserViewNavState {
   canGoForward: boolean;
 }
 
+/** A configurable app chord (types.ts KeyboardShortcut, flattened) by its action id */
+export interface BrowserViewAppChord {
+  id: string;
+  key: string;
+  meta: boolean;
+  ctrl: boolean;
+  alt: boolean;
+  shift: boolean;
+}
+
 /** Update state pushed by electron/updater.js */
 export interface UpdateStatus {
   state: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error';
@@ -102,6 +112,12 @@ export interface ElectronAPI {
     go: (viewId: string, direction: 'back' | 'forward') => Promise<BrowserViewResult>;
     /** Every main-frame navigation of any view; filter by viewId. Returns cleanup */
     onNavigate: (callback: (state: BrowserViewNavState) => void) => () => void;
+    /** A view's page took the focus (viewId); returns cleanup */
+    onFocus?: (callback: (viewId: string) => void) => () => void;
+    /** App chords a focused view hands back instead of keeping them (split, new browser tab) */
+    setAppChords?: (chords: BrowserViewAppChord[]) => void;
+    /** A forwarded chord was typed inside a view; returns cleanup */
+    onAppChord?: (callback: (id: string) => void) => () => void;
   };
 
   // Native dialogs

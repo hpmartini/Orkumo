@@ -1,11 +1,27 @@
 import { useEffect, useRef, useCallback, useState, useId } from 'react';
 import { RefreshCw, ExternalLink, AlertCircle } from 'lucide-react';
-import { BrowserToolbar, type BrowserChromeProps, type Viewport } from './BrowserToolbar';
+import {
+  BrowserToolbar,
+  normalizeAddress,
+  type BrowserChromeProps,
+  type Viewport,
+} from './BrowserToolbar';
 
 interface ElectronBrowserViewProps extends BrowserChromeProps {
   url: string;
   appId: string;
+  /** Workspace pane id: a remount (split, move) takes the native view over with its page and history */
+  viewKey?: string;
 }
+
+/**
+ * A pane that is split or moved unmounts and mounts again in the same commit; only such a
+ * remount takes its view over. Kept short so a tab opened later under a freed pane id
+ * (closed tab) never shows the closed tab's page.
+ */
+const REMOUNT_GRACE_MS = 100;
+const pendingDestroy = new Map<string, ReturnType<typeof setTimeout>>();
+const HIDDEN = { x: 0, y: 0, width: 0, height: 0 };
 
 const VIEWPORT_WIDTHS: Record<Viewport, number | null> = {
   desktop: null,
@@ -17,11 +33,21 @@ const VIEWPORT_WIDTHS: Record<Viewport, number | null> = {
  * ElectronBrowserView - Renders an embedded Chromium browser using Electron's BrowserView
  * This provides access to real Chrome DevTools instead of simulated console/network logs.
  */
-export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserViewProps) => {
+export const ElectronBrowserView = ({
+  url,
+  appId,
+  viewKey,
+  onNavigated,
+  autoFocusAddress: _autoFocusAddress,
+  onActivate,
+  ...chrome
+}: ElectronBrowserViewProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   // Views without an app (agent workspace browser panes) still need a unique native view id
   const fallbackId = useId();
-  const viewIdRef = useRef<string>(`browser-view-${appId || fallbackId}`);
+  const viewIdRef = useRef<string>(
+    viewKey ? `browser-pane-${viewKey}` : `browser-view-${appId || fallbackId}`
+  );
   const [viewport, setViewport] = useState<Viewport>('desktop');
   const [currentUrl, setCurrentUrl] = useState(url);
   // Create reads the latest url without depending on it: a url change navigates (effect below), no rebuild
@@ -32,6 +58,13 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
   const [error, setError] = useState<string | null>(null);
   const [devToolsOpen, setDevToolsOpen] = useState(false);
   const [history, setHistory] = useState({ canGoBack: false, canGoForward: false });
+  // Address the view is at: a reported navigation comes back as `url` and must not load again.
+  // Starts at `url`: creating the view loads it (or keeps the page of a view taken over)
+  const viewUrlRef = useRef<string | null>(url || null);
+  const onNavigatedRef = useRef(onNavigated);
+  onNavigatedRef.current = onNavigated;
+  const onActivateRef = useRef(onActivate);
+  onActivateRef.current = onActivate;
 
   const api = window.electronAPI?.browserView;
 
@@ -70,6 +103,9 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
 
     const viewId = viewIdRef.current;
     let mounted = true;
+    const remount = pendingDestroy.has(viewId);
+    clearTimeout(pendingDestroy.get(viewId));
+    pendingDestroy.delete(viewId);
 
     const initBrowserView = async () => {
       const bounds = calculateBounds();
@@ -77,6 +113,10 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
 
       setIsLoading(true);
       setError(null);
+
+      // A view main still holds under this id (closed pane, reloaded renderer) is not this pane's
+      if (viewKey && !remount) await api.destroy(viewId).catch(() => undefined);
+      if (!mounted) return;
 
       // Create the BrowserView
       const createResult = await api.create(viewId, bounds);
@@ -86,6 +126,11 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
         // If view already exists, try to use it
         if (createResult.error !== 'View already exists') {
           setError(createResult.error || 'Failed to create browser view');
+          setIsLoading(false);
+          return;
+        }
+        // This pane's own view, kept over a remount: main re-reported its page and history
+        if (remount) {
           setIsLoading(false);
           return;
         }
@@ -105,12 +150,27 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
       setIsLoading(false);
     };
 
-    initBrowserView();
+    initBrowserView().catch((err: unknown) => {
+      if (!mounted) return;
+      setError(err instanceof Error ? err.message : String(err));
+      setIsLoading(false);
+    });
 
-    // Cleanup on unmount
+    // Cleanup on unmount; a pane's view only hides first, the pane may mount again (split)
     return () => {
       mounted = false;
-      api.destroy(viewId).catch(console.error);
+      if (!viewKey) {
+        api.destroy(viewId).catch(console.error);
+        return;
+      }
+      api.resize(viewId, HIDDEN).catch(console.error);
+      pendingDestroy.set(
+        viewId,
+        setTimeout(() => {
+          pendingDestroy.delete(viewId);
+          api.destroy(viewId).catch(console.error);
+        }, REMOUNT_GRACE_MS)
+      );
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- created once per view; url changes navigate below
   }, [api]);
@@ -163,7 +223,7 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
 
   // Handle URL changes
   useEffect(() => {
-    if (!api || !url) return;
+    if (!api || !url || url === viewUrlRef.current) return;
 
     const viewId = viewIdRef.current;
     api.navigate(viewId, url).catch(console.error);
@@ -175,9 +235,19 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
     () =>
       api?.onNavigate?.(({ viewId, url: navUrl, canGoBack, canGoForward }) => {
         if (viewId !== viewIdRef.current) return;
+        viewUrlRef.current = navUrl;
+        onNavigatedRef.current?.(navUrl);
         setCurrentUrl(navUrl);
         setUrlError(null);
         setHistory({ canGoBack, canGoForward });
+      }),
+    [api]
+  );
+
+  useEffect(
+    () =>
+      api?.onFocus?.((viewId) => {
+        if (viewId === viewIdRef.current) onActivateRef.current?.();
       }),
     [api]
   );
@@ -189,24 +259,20 @@ export const ElectronBrowserView = ({ url, appId, ...chrome }: ElectronBrowserVi
   const handleRefresh = async () => {
     if (!api) return;
 
-    // Validate URL
-    try {
-      const parsed = new URL(currentUrl);
-      if (!['http:', 'https:'].includes(parsed.protocol)) {
-        setUrlError('Invalid protocol - only http and https are allowed');
-        return;
-      }
-      setUrlError(null);
-    } catch {
-      setUrlError('Invalid URL format');
+    // Only http(s): never javascript: or data: URIs; a missing scheme is added
+    const next = normalizeAddress(currentUrl);
+    if (!next) {
+      setUrlError('Only http and https addresses can be opened');
       return;
     }
+    setUrlError(null);
+    setCurrentUrl(next);
 
     const viewId = viewIdRef.current;
 
     // If URL changed, navigate to new URL
-    if (currentUrl !== url) {
-      const result = await api.navigate(viewId, currentUrl);
+    if (next !== (viewUrlRef.current ?? url)) {
+      const result = await api.navigate(viewId, next);
       if (!result.success) {
         setUrlError(result.error || 'Failed to navigate');
       }

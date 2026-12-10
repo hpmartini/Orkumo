@@ -1,0 +1,18 @@
+# vitest on base bcadf17 (main before this branch), same 3 files
+bcadf17 fix(agents): keep agents view state across view switches (#403)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/boardWriteRoutes.test.js > board write routes (#88) > AC-7: only this machine may switch the board source that backs the allow list
+AssertionError: expected 401 to be 403 // Object.is equality
+- Expected
++ Received
+ FAIL  test/boardWriteRoutes.test.js > board write routes (#88) > AC-7: every board write route refuses a repo outside the allow list with 403
+AssertionError: expected [ 403, 403, 403, 403, 403, 403, …(2) ] to deeply equal [ 403, 403, 403, 403, 403, 403, …(2) ]
+- Expected
++ Received
+ FAIL  test/ptyFds.test.js > PTY masters > prune leaves a master open that changed between the check and the close
+ FAIL  test/remoteSetting.test.js > applyRemoteSetting > saved on, no env: remote access is on, not forced by env
+AssertionError: expected 'true' to be null // Object.is equality
+- Expected: 
++ Received: 
+ Test Files  3 failed (3)
+      Tests  4 failed | 11 passed (15)
