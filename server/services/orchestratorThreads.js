@@ -11,6 +11,7 @@ import path from 'path';
 import readline from 'readline';
 import { unwrapPasted } from './chatTranscripts.js';
 import { httpError, writeAtomic } from './orchestratorReports.js';
+import { effectiveOverrides, mergeTopics } from './threadTopics.js';
 
 const NAME_MAX = 60;
 
@@ -174,6 +175,8 @@ export function createThreadStore(dir) {
       threads: doc.threads ?? [],
       overrides: { entries: { ...doc.overrides?.entries }, merged: { ...doc.overrides?.merged } },
       undo: doc.undo ?? [],
+      // the topic layer (threadTopics.js): kept as stored, absent until topics begin
+      ...(doc.topics ? { topics: doc.topics } : {}),
     };
   };
   const store = (id, doc) => {
@@ -192,7 +195,7 @@ export function createThreadStore(dir) {
 
   const newThread = (
     threads,
-    { name, binding, parentKey, agents, now, readAt, autoName, origin, topic, createdBy }
+    { name, binding, parentKey, agents, now, readAt, autoName, origin, topic, createdBy, slug }
   ) => {
     const clean = { project: cleanName(name.project), task: cleanName(name.task) || 'Thread' };
     const taken = new Set(threads.flatMap((t) => [t.tag, tagOf(t.name)]));
@@ -212,6 +215,7 @@ export function createThreadStore(dir) {
       commands: [],
       origin: origin ?? null,
       ...(topic ? { topic } : {}),
+      ...(slug ? { slug } : {}),
       ...(autoName ? { autoName: true } : {}),
       ...(createdBy ? { createdBy } : {}),
     };
@@ -231,10 +235,33 @@ export function createThreadStore(dir) {
 
   return {
     list: (id) => load(id).threads,
-    /** Threads, overrides and whether a tidy-up action can be taken back */
+    /**
+     * Threads, overrides as both routers apply them (the tidy-up layer and the topic layer) and
+     * whether a tidy-up action can be taken back; `topics`: the stored topic layer (or undefined)
+     */
     state(id) {
-      const { threads, overrides, undo } = load(id);
-      return { threads, overrides, canUndo: undo.length > 0 };
+      const { threads, overrides, undo, topics } = load(id);
+      return {
+        threads,
+        overrides: effectiveOverrides(overrides, topics),
+        /** the tidy-up layer alone (`orkumo thread move/merge`) */
+        tidyOverrides: overrides,
+        canUndo: undo.length > 0,
+        topics,
+      };
+    },
+    /**
+     * One read-change-write of the topic layer: `fn(doc, addThread)`; `addThread(init)` makes a
+     * thread (numbered name when taken) and adds it to the doc
+     */
+    topics(id, fn) {
+      return change(id, (doc) =>
+        fn(doc, (init) => {
+          const thread = newThread(doc.threads, init);
+          doc.threads.push(thread);
+          return thread;
+        })
+      );
     },
     /**
      * The orchestrator's session id changed (`/clear`, `/new`): its threads file goes to the new
@@ -260,6 +287,7 @@ export function createThreadStore(dir) {
         doc.overrides.entries = { ...source.overrides.entries, ...doc.overrides.entries };
         doc.overrides.merged = { ...source.overrides.merged, ...doc.overrides.merged };
         doc.undo = [...source.undo, ...doc.undo].slice(-UNDO_MAX);
+        doc.topics = mergeTopics(source.topics, doc.topics);
       });
       fs.rmSync(fileOf(from), { force: true });
       return true;

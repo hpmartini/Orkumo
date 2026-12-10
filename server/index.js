@@ -79,7 +79,9 @@ import { settingsService } from './services/settingsService.js';
 import { ideService } from './services/ideService.js';
 import { getToolVersions } from './services/toolVersionsService.js';
 import * as agentService from './services/agentService.js';
-import { agentHierarchy } from './services/agentHierarchy.js';
+import { agentHierarchy, postfachPath, readPostfachTopics } from './services/agentHierarchy.js';
+import * as threadTopics from './services/threadTopics.js';
+import { createClassifier } from './services/topicClassifier.js';
 import { listHarnessModels } from './services/harnessModels.js';
 import * as chatService from './services/chatService.js';
 import * as chatStatus from './services/chatStatus.js';
@@ -2619,6 +2621,18 @@ app.get('/api/orchestrator/projects', async (req, res) => {
 const reportsDir = path.join(path.dirname(orchestrator.orchestratorDir()), 'orchestrator-reports');
 const reportStore = orchestratorReports.createReportStore(reportsDir);
 const threadStore = orchestratorThreads.createThreadStore(reportsDir);
+/**
+ * Topics of orchestrator chats (docs/specs/threads-themen.md): a small model over the subscription
+ * login judges every new message in the background. `ORKUMO_TOPICS=off` turns it off
+ */
+const topicsOn = process.env.ORKUMO_TOPICS !== 'off';
+const topicAssigner = threadTopics.createTopicAssigner({
+  store: threadStore,
+  classify: createClassifier(),
+});
+/** Where `system/runs/handoff/<topic>.md` files live (MAGOS); a thread shows its file when it exists */
+const handoffDir =
+  process.env.ORKUMO_HANDOFF_DIR || path.join(os.homedir(), 'MAGOS', 'system', 'runs', 'handoff');
 
 // Marks and roles the server writes: logged by settings revision (a PUT based on an older one is
 // rebased over them, createMarkLog) and announced on the agents stream, so an open page refetches
@@ -3589,17 +3603,78 @@ const reportTasks = (report) =>
     }))
   );
 
+/** Postfach addresses of an orchestrator: its job / session ids and its role */
+const postfachAddresses = (owner) =>
+  [owner.session.id, owner.session.sessionId, owner.report].filter(Boolean);
+
+/** Postfach rows with a topic to this orchestrator since its topics began (read-only) */
+function ownPostfachTopics(owner) {
+  const since = threadStore.state(owner.id).topics?.since;
+  if (!since) return [];
+  try {
+    return readPostfachTopics(postfachPath(), {
+      addresses: postfachAddresses(owner),
+      since: new Date(since).toISOString(),
+    });
+  } catch (error) {
+    console.warn('[topics] postfach:', error.message);
+    return [];
+  }
+}
+
+/** The chat's entries as the topic layer judges them: routed, without thread tags */
+async function topicEntries(owner) {
+  const items = await ownEntries(owner);
+  const threads = ownerThreads(owner);
+  const tags = new Set(threads.map((t) => t.tag));
+  return orchestratorThreads
+    .routedEntries(items, threads, threadStore.state(owner.id).overrides)
+    .map((e) => ({ ...e, text: orchestratorThreads.stripTags(String(e.text ?? ''), tags) }));
+}
+
+/**
+ * One topic pass (never waits for the model): Postfach topics open their threads, new messages
+ * are marked and queued for the model
+ */
+async function syncOwnerTopics(owner, rows) {
+  if (!topicsOn) return;
+  if (rows.length)
+    threadStore.topics(owner.id, (doc, add) => threadTopics.syncPostfachTopics(doc, rows, add));
+  const entries = await topicEntries(owner);
+  topicAssigner.sync(owner.id, entries, threadStore.state(owner.id).tidyOverrides.entries);
+}
+
+/** What a thread shows of its topic: the id, its Postfach messages, its handoff file */
+function topicFields(thread, rows) {
+  if (!thread.slug) return {};
+  const file = path.resolve(handoffDir, `${thread.slug}.md`);
+  // a topic is a file name, never a path: one with separators or dots stays out of the dir check
+  const inDir = path.dirname(file) === path.resolve(handoffDir);
+  return {
+    slug: thread.slug,
+    mail: rows
+      .filter((r) => r.thema === thread.slug)
+      .map(({ id, ts, von, typ, text }) => ({ id, ts, from: von, type: typ, text })),
+    handoff: inDir && fs.existsSync(file) ? file : null,
+  };
+}
+
 /** GET body of the thread list: threads, report tasks, the tidy-up layer and its undo flag */
 async function threadListBody(owner) {
+  const rows = topicsOn ? ownPostfachTopics(owner) : [];
+  await syncOwnerTopics(owner, rows).catch((error) =>
+    console.warn('[topics] sync:', error.message)
+  );
   const threads = await threadList(owner);
   // the tidy-up layer and its undo stack are the session's own, never its role's
-  const { overrides, canUndo } = threadStore.state(owner.id);
+  const { overrides, canUndo, topics } = threadStore.state(owner.id);
   return {
     orchestrator: owner.report,
-    threads,
+    threads: topicsOn ? threads.map((t) => ({ ...t, ...topicFields(t, rows) })) : threads,
     tasks: reportTasks(reportStore.get(owner.report)?.report),
     overrides,
     canUndo,
+    ...(topicsOn ? { topics: threadTopics.topicsView(topics) } : {}),
   };
 }
 
@@ -3848,6 +3923,85 @@ app.post(
       sendAgentError(res, error);
     }
   }
+);
+
+/** A topic step of the UI (assign, apply / dismiss a suggestion, undo): the list after it */
+async function topicStep(req, res, step) {
+  try {
+    const owner = await chatOrchestrator(req.body.session);
+    if (!owner) return res.status(404).json({ error: 'Not an orchestrator chat' });
+    const entries = await topicEntries(owner);
+    const op = threadStore.topics(owner.id, (doc, add) => step(doc, entries, add));
+    res.json({
+      op: op?.id ? { id: op.id, kind: op.kind, to: op.to } : null,
+      ...(await threadListBody(owner)),
+    });
+  } catch (error) {
+    if (error.status && error.status < 500)
+      return res.status(error.status).json({ error: error.message });
+    sendAgentError(res, error);
+  }
+}
+
+/** Hape's correction of one message (one click): to a thread, the main chat or a new topic */
+app.post(
+  '/api/orchestrator/threads/assign',
+  agentLimiter,
+  sameSiteOnly,
+  validate(
+    z
+      .object({
+        session: orchestratorRefSchema,
+        key: z.string().min(1).max(200),
+        to: z.union([
+          z.literal('main'),
+          z.string().uuid(),
+          z.object({ name: z.string().trim().min(1).max(60) }).strict(),
+        ]),
+      })
+      .strict()
+  ),
+  (req, res) =>
+    topicStep(req, res, (doc, entries, add) =>
+      threadTopics.assignEntry(
+        doc,
+        entries,
+        orchestratorThreads.entryKey(req.body.key),
+        req.body.to,
+        add
+      )
+    )
+);
+
+/** Apply (split / merge) or dismiss a suggestion of the topic layer */
+app.post(
+  '/api/orchestrator/threads/suggestions/:id',
+  agentLimiter,
+  sameSiteOnly,
+  validateParams(z.string().min(1).max(40)),
+  validate(
+    z.object({ session: orchestratorRefSchema, action: z.enum(['apply', 'dismiss']) }).strict()
+  ),
+  (req, res) =>
+    topicStep(req, res, (doc, entries, add) =>
+      req.body.action === 'apply'
+        ? threadTopics.applySuggestion(doc, entries, req.params.id, add)
+        : threadTopics.dismissSuggestion(doc, req.params.id)
+    )
+);
+
+/** Takes one topic step back exactly (assign, split, merge) */
+app.post(
+  '/api/orchestrator/threads/ops/:id/undo',
+  agentLimiter,
+  sameSiteOnly,
+  validateParams(z.string().min(1).max(40)),
+  validate(threadOwnerSchema),
+  (req, res) =>
+    topicStep(req, res, (doc) => {
+      threadTopics.undoOp(doc, req.params.id);
+      return null;
+    })
 );
 
 /**
