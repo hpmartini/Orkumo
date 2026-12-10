@@ -18,7 +18,7 @@ if (!args.includes('-p')) {
 let input = '';
 process.stdin.on('data', (d) => (input += d));
 process.stdin.on('end', () => {
-  const [head, message = ''] = input.split('\nNachricht:\n');
+  const [head, message = ''] = input.split('\nMessage:\n');
   const candidates = [...head.matchAll(/^- (T\d+): (.+?)(?: \[([^\]]+)\])?(?: \(|$)/gm)].map((m) => ({
     ref: m[1],
     name: m[2].toLowerCase(),

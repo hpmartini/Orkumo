@@ -33,12 +33,12 @@ export function classifierEnv(env = process.env) {
 }
 
 const SYSTEM = [
-  'Du ordnest eine Chat-Nachricht genau einem Thema zu.',
-  'Kandidaten sind die offenen Themen-Threads mit Referenz (T1, T2, …).',
-  'Antworte nur mit einer Zeile JSON, ohne Markdown:',
-  '{"topic":"T<n>" oder "new" oder "none","slug":"kurzer-slug","name":"Kurzer Name","confidence":0.0-1.0}',
-  '"new": ein Thema, das kein Kandidat abdeckt (slug und name dazu). "none": Smalltalk ohne Thema.',
-  'confidence: wie sicher die Zuordnung ist; hoch nur, wenn eindeutig.',
+  'You assign one chat message to exactly one topic. Messages may be in German or English.',
+  'The candidates are the open topic threads, each with a reference (T1, T2, ...).',
+  'Answer with one line of JSON only, no Markdown:',
+  '{"topic":"T<n>" or "new" or "none","slug":"short-slug","name":"Short name","confidence":0.0-1.0}',
+  '"new": a topic no candidate covers (give slug and name, in the language of the message). "none": small talk without a topic.',
+  'confidence: how sure the assignment is; high only when it is clear.',
 ].join('\n');
 
 export const classifierArgs = () => [
@@ -69,7 +69,7 @@ export function buildPrompt({ message, candidates }) {
   });
   const text = String(message ?? '').slice(0, TEXT_MAX);
   return {
-    prompt: `Kandidaten:\n${lines.join('\n') || '(keine)'}\n\nNachricht:\n${text}\n`,
+    prompt: `Candidates:\n${lines.join('\n') || '(none)'}\n\nMessage:\n${text}\n`,
     refs,
   };
 }

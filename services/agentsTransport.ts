@@ -16,12 +16,15 @@ import {
 import type { AgentSession } from '@hpmartini/agents-ui/types';
 import * as api from './agentsApi';
 import {
+  assignTopic,
   createThread,
   fetchOrchestratorRoles,
   fetchOrchestratorWorkspace,
   fetchThreads,
   startOrchestrator,
+  topicSuggestion,
   undoTidy,
+  undoTopicStep,
   updateThread,
 } from './orchestratorApi';
 
@@ -138,7 +141,15 @@ export const orkumoTransport: AgentsTransport = {
     fetchServerStats: api.fetchServerStats,
   },
   orchestrator: { fetchOrchestratorRoles, fetchOrchestratorWorkspace, startOrchestrator },
-  threads: { fetchThreads, createThread, updateThread, undoTidy },
+  threads: {
+    fetchThreads,
+    createThread,
+    updateThread,
+    undoTidy,
+    assignTopic,
+    topicSuggestion,
+    undoTopicStep,
+  },
   files: {
     // VS Code via /files/open-in-editor, the default app or Finder via /files/open (#188)
     openFile: async (path: string, cwd: string, options: OpenFileOptions = {}) => {
