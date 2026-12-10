@@ -20,3 +20,10 @@ Monospace im Overlay über dem Textarea gemessen: max. **64,3 px** Caret-Versatz
 | AC-8 | Review                                                                                                                                                                                 | offen, siehe unten                                                                                                                                                                                                            |
 
 Impeccable: Skill in dieser Sitzung nicht verfügbar (nur `~/.claude/.impeccable` Konfig); Stil aus `ChatMarkdown.tsx` CodeBlock übernommen (`rounded-md border-gray-800 bg-gray-950`).
+
+## Stand bei Lauf-Ende (40 Turns)
+
+- Erledigt: AC-2, AC-3, AC-4, AC-5, AC-6 (Belege oben); AC-1 Fläche/Fences/Sprache.
+- Blockiert: AC-1 Monospace-Teil (wartet auf Hape, ENTSCHEIDUNG #122).
+- Offen: AC-7 CI-Status lesen; AC-8 Review-Runde 1 auswerten, blocker/major beheben, ggf. Runde 2.
+- Übergabepunkt: Merge (agents-ui #39 → Tag → Pin Orkumo auf Tag → CI → Merge #401): PR offen, Wort angefragt.
