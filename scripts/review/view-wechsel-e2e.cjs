@@ -358,8 +358,20 @@ function staticSwitches() {
   await openSplit(page);
 
   if (process.env.VW_AC5) {
-    const count = () =>
-      page.evaluate(() => {
+    // listeners on window and document (CDP, what DevTools shows) and DOM nodes
+    const cdp = await page.context().newCDPSession(page);
+    const listeners = async (expr) => {
+      const { result } = await cdp.send('Runtime.evaluate', { expression: expr });
+      const { listeners: l } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId });
+      await cdp.send('Runtime.releaseObject', { objectId: result.objectId });
+      return l.length;
+    };
+    const count = async () => ({
+      // after a garbage collection: detached nodes waiting for it are no leak
+      gc: await cdp.send('HeapProfiler.collectGarbage').then(() => true),
+      listeners: { window: await listeners('window'), document: await listeners('document') },
+      nodes: (await cdp.send('Memory.getDOMCounters')).nodes,
+      ...(await page.evaluate(() => {
         const urls = (set) => [...set].filter((x) => x.readyState !== 2 && x.readyState !== 3).map((x) => x.url.replace(/^\w+:\/\/[^/]+/, '').replace(/[?#].*$/, ''));
         const by = (list) => list.reduce((m, u) => ((m[u] = (m[u] || 0) + 1), m), {});
         return {
@@ -369,7 +381,8 @@ function staticSwitches() {
           webSockets: by(urls(window.__vwLive.ws)),
           eventSources: by(urls(window.__vwLive.es)),
         };
-      });
+      })),
+    });
     await settle(page, 2000);
     const before = await count();
     const cycle = [
@@ -377,21 +390,30 @@ function staticSwitches() {
       ...staticSwitches().filter((x) => ['pane:terminal↔ui', 'panel:peek', 'tab:click', 'title:dashboard'].includes(x.id)),
     ];
     let done = 0;
-    while (done < 20) {
-      for (const sw of cycle) {
-        if (done >= 20) break;
-        await sw.go(page);
-        await settle(page, 700);
-        await sw.back(page);
-        await settle(page, 700);
-        done++;
+    const run = async (n) => {
+      while (done < n) {
+        for (const sw of cycle) {
+          if (done >= n) break;
+          await sw.go(page);
+          await settle(page, 700);
+          await sw.back(page);
+          await settle(page, 700);
+          done++;
+        }
       }
-    }
-    await settle(page, 3000);
-    const after = await count();
-    const same = JSON.stringify(before) === JSON.stringify(after);
-    fs.writeFileSync(path.join(out, `ac5-${label}.json`), JSON.stringify({ switches: done, before, after, same, pageErrors: errors.length }, null, 2));
-    console.log(JSON.stringify({ switches: done, before, after, same }, null, 2));
+      await settle(page, 3000);
+      return count();
+    };
+    // a first round renders what is lazy (views, lists); a leak grows from round to round
+    const warm = await run(20);
+    const after = await run(40);
+    const { nodes: n0, ...restBefore } = before;
+    const { nodes: n1, ...restAfter } = after;
+    const same = JSON.stringify(restBefore) === JSON.stringify(restAfter) && Math.abs(after.nodes - warm.nodes) <= 0.02 * warm.nodes;
+    void n0;
+    void n1;
+    fs.writeFileSync(path.join(out, `ac5-${label}.json`), JSON.stringify({ switches: done, before, after20: warm, after40: after, same, rule: 'sockets, streams, panes, listeners equal before/after; DOM nodes after 40 within 2 % of after 20 (first round renders lazy views)', pageErrors: errors.length }, null, 2));
+    console.log(JSON.stringify({ switches: done, before, after20: warm, after40: after, same }, null, 2));
     await browser.close();
     process.exit(same && !errors.length ? 0 : 1);
   }
