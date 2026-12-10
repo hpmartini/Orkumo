@@ -85,6 +85,8 @@ export const ModeSwitcher: React.FC<{ modes?: ModeEntry[]; onToggleRail?: () => 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      // the settings recorder must see the chord to say it is taken
+      if ((e.target as HTMLElement | null)?.closest?.('[data-shortcut-recorder]')) return;
       const n = /^Digit([1-9])$/.exec(e.code)?.[1];
       const mode = n && all[Number(n) - 1];
       if (!mode) return;

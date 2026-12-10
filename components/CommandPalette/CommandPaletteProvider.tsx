@@ -58,6 +58,8 @@ export const CommandPaletteProvider: React.FC<{ children: React.ReactNode }> = (
   // Capture phase and no input/terminal exclusion: the palette must open from the xterm too
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      // The settings recorder takes any chord, the palette's too, to show who already owns it
+      if ((e.target as HTMLElement | null)?.closest?.('[data-shortcut-recorder]')) return;
       const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
       // Ctrl+P is readline/Claude Code history in a terminal; there the palette needs Ctrl+Shift+P
       const inTerminal = !isMac && (e.target as HTMLElement | null)?.closest?.('.xterm');
