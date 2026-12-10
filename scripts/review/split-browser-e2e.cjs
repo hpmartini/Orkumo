@@ -1,4 +1,4 @@
-/* global document, localStorage, window -- read inside page.evaluate, in the browser */
+/* global document, localStorage -- read inside page.evaluate, in the browser */
 // Split any tab and browser tabs (Vertrag 2026-12-10-orkumo-split-browser, AC-1/2/5/6), web build.
 // Against the isolated instance (scripts/review/view-wechsel-instance.sh with the workflows and
 // cluster modules linked) and the local pages (scripts/review/split-browser-pages.cjs):
