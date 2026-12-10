@@ -1,0 +1,147 @@
+[
+  {
+    "id": "AC-9 empty state",
+    "ok": true,
+    "detail": {
+      "main": 1
+    }
+  },
+  {
+    "id": "AC-9 loading state (chip \"Assigning topic…\")",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "id": "AC-8 tab, draft, caret and focus stay",
+    "ok": true,
+    "detail": {
+      "tabBefore": "main",
+      "tabAfter": "main",
+      "value": "Half-written draft, caret stays here",
+      "caret": 10,
+      "focused": true
+    }
+  },
+  {
+    "id": "AC-1 three topics, three threads; known topic joins its thread",
+    "ok": true,
+    "detail": {
+      "main": 1,
+      "newsletter": 2,
+      "team-offsite": 1,
+      "onboarding-guide": 1
+    }
+  },
+  {
+    "id": "AC-7 model failure: stays in main, \"Not assigned\"",
+    "ok": true,
+    "detail": {
+      "main": 2,
+      "newsletter": 2,
+      "team-offsite": 1,
+      "onboarding-guide": 1
+    }
+  },
+  {
+    "id": "AC-3 split: one click, nothing lost",
+    "ok": true,
+    "detail": {
+      "before": {
+        "main": 2,
+        "newsletter": 3,
+        "team-offsite": 1,
+        "onboarding-guide": 1
+      },
+      "after": {
+        "main": 2,
+        "newsletter": 2,
+        "team-offsite": 2,
+        "onboarding-guide": 1
+      }
+    }
+  },
+  {
+    "id": "AC-3 split undo: one click, counts as before",
+    "ok": true,
+    "detail": {
+      "main": 2,
+      "newsletter": 3,
+      "team-offsite": 1,
+      "onboarding-guide": 1
+    }
+  },
+  {
+    "id": "AC-2 correction visible at once and kept over reload",
+    "ok": true,
+    "detail": {
+      "main": 2,
+      "onboarding-guide": 2,
+      "team-offsite": 1,
+      "newsletter": 2
+    }
+  },
+  {
+    "id": "AC-2 correction to a new topic opens its thread",
+    "ok": true,
+    "detail": {
+      "project": "Mailing list",
+      "task": "Mailing list"
+    }
+  },
+  {
+    "id": "AC-4 merge: one click, nothing lost",
+    "ok": true,
+    "detail": {
+      "before": {
+        "main": 2,
+        "mailing-list": 3,
+        "team-offsite": 1,
+        "onboarding-guide": 1,
+        "newsletter": 2
+      },
+      "after": {
+        "main": 2,
+        "newsletter": 5,
+        "team-offsite": 1,
+        "onboarding-guide": 1
+      }
+    }
+  },
+  {
+    "id": "AC-4 merge undo: one click, counts as before",
+    "ok": true,
+    "detail": {
+      "main": 2,
+      "mailing-list": 3,
+      "team-offsite": 1,
+      "onboarding-guide": 1,
+      "newsletter": 2
+    }
+  },
+  {
+    "id": "AC-6 Postfach --thema = thread id = handoff name",
+    "ok": true,
+    "detail": {
+      "slug": "release-notes-2027",
+      "handoff": "/Users/Shared/orkumo-demo/thrd-topics/handoff/release-notes-2027.md",
+      "mail": 1
+    }
+  },
+  {
+    "id": "AC-9 error state shown at the chip",
+    "ok": true,
+    "detail": "Topic change failed: server busy (demo)"
+  },
+  {
+    "id": "AC-9 console clean",
+    "ok": true,
+    "detail": []
+  },
+  {
+    "id": "AC-7 every model call: haiku, no API key, no Postfach identity, no tools",
+    "ok": true,
+    "detail": {
+      "calls": 8
+    }
+  }
+]
