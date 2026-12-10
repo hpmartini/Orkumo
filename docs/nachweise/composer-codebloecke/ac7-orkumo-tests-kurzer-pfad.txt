@@ -1,0 +1,4 @@
+branch 9e6b48a unter /tmp/ob (vollständige Suite):
+      Tests  1 failed | 2181 passed | 1 skipped (2183)
+ FAIL  test/ptyFds.test.js > PTY masters > prune leaves a master open that changed between the check and the close
+ Test Files  1 failed | 178 passed | 1 skipped (180)

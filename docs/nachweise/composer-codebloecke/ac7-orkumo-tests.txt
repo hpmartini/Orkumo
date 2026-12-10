@@ -1,0 +1,1498 @@
+
+ RUN  v4.0.16 /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke
+
+stdout | test/ptyFds.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/ptyFds.test.js > PTY masters > a terminal of the server runs in its holder: the server opens no master for it
+[PTY] Creating session with command: /bin/sh, args: ["-c","sleep 30"], cwd: /tmp
+[PTY] Spawning shell: /bin/sh, cwd: /tmp
+
+stderr | test/ptyFds.test.js > PTY masters > a terminal of the server runs in its holder: the server opens no master for it
+[PTY] Failed to start terminal pty-leak-test-0: Error: PTY socket path is too long for a Unix socket: /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/data/pty/2ed6cd8c96200a70.sock
+    at spawnHeldPty (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/heldPty.js:172:11)
+    at startHeldSession (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/ptyService.js:288:36)
+    at openTerminalPty (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/ptyService.js:253:17)
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/ptyFds.test.js:65:44
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:145:11
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:915:26
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:1243:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:1209:10)
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:1653:37
+
+stdout | test/deliveryIntegration.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/deliveryIntegration.test.js > delivery over HTTP, queue, probe and a real PTY > gives a busy agent one message per turn
+[PTY] Reconnected agent agent-p1-1796904136434 (pid 78270)
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ❯ test/ptyFds.test.js (6 tests | 2 failed) 2724ms
+     ✓ a terminal that ends leaves no master open 156ms
+     × a terminal of the server runs in its holder: the server opens no master for it 12ms
+     × prune leaves a master open that changed between the check and the close 1168ms
+     ✓ prune closes a master no terminal uses, never a live one; a dry run closes nothing  1387ms
+     ✓ reads the holders of each path from a clean run or exit 1 (a path open nowhere) 0ms
+     ✓ gives up on output that may be cut off: timeout, signal, overflow, other exit 0ms
+stdout | test/orchestratorThreadTidy.test.js > entry keys (AC-10) > the chat stream carries the transcript key of every user message
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/deliveryIntegration.test.js > delivery over HTTP, queue, probe and a real PTY > keeps the held messages over a restart and delivers them when the pane comes back
+[PTY] Reconnected agent agent-p1-1796904140518 (pid 79712)
+
+stdout | test/deliveryIntegration.test.js > delivery over HTTP, queue, probe and a real PTY > keeps the held messages over a restart and delivers them when the pane comes back
+[PTY] Creating session with command: /bin/zsh, args: ["--login"], cwd: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/dlv-N9FsYV
+[PTY] Spawning shell: /bin/zsh, cwd: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/dlv-N9FsYV
+
+ ✓ test/releaseScripts.test.js (10 tests) 6134ms
+     ✓ counts on from the highest rc of the version: old rcN tags, drafts, other versions ignored  1474ms
+     ✓ returns the release that already targets the commit (pipeline restart), matched by sha  462ms
+     ✓ fails without a release for the commit unless --next, after a final release, on bad input  1664ms
+     ✓ uploads to the draft found by id, replacing only the asset of the same name  820ms
+     ✓ fails without a release for the tag, and after the fourth failed try of a file  1355ms
+stdout | test/deliveryIntegration.test.js > delivery over HTTP, queue, probe and a real PTY > keeps the held messages over a restart and delivers them when the pane comes back
+[PTY] Reconnected agent agent-p1-1796904141216 (pid 79832)
+
+ ✓ test/orchestratorThreadScope.test.js (6 tests) 7428ms
+     ✓ after a server restart (reload) the same split; the repair changes nothing more  2709ms
+ ✓ test/orchestratorThreadRoutes.test.js (12 tests) 7756ms
+     ✓ creates an unbound thread in the calling orchestrator and prints its tag  314ms
+     ✓ from the orchestrator: a thread named after the agent, linked to it, created before it ran  326ms
+     ✓ the same job started again (already running) gets no second thread  552ms
+     ✓ from a worker or from the UI (no sender): no thread  760ms
+     ✓ joins that thread, not one inferred from its name or prompt  303ms
+     ✓ an unknown thread refuses the start before an agent runs  548ms
+ ✓ test/deliveryIntegration.test.js (2 tests) 6635ms
+     ✓ gives a busy agent one message per turn  4089ms
+     ✓ keeps the held messages over a restart and delivers them when the pane comes back  2545ms
+stdout | test/handoffReset.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/orchestratorGuards.test.js (55 tests) 10112ms
+     ✓ orkumo start --orchestrator --name <live orchestrator>: server text on stderr, exit 1  331ms
+     ✓ the handoff-reset start does not spend the shared agent budget  2058ms
+     ✓ orkumo stop <orchestrator>: 403 message, exit 1, nothing stopped  393ms
+     ✓ a worker stops freely  544ms
+     ✓ orkumo start --harness claude over the gate: exit 1 with the gate reason, nothing started  796ms
+     ✓ within the gate orkumo start starts  435ms
+ ✓ test/orchestratorReportCli.test.js (13 tests) 6470ms
+     ✓ a non-orchestrator or a foreign id is refused and changes nothing (AC-3)  529ms
+     ✓ a valid report is stored, logged and survives a server restart (AC-2)  2975ms
+ ✓ test/orchestratorThreadTidy.test.js (9 tests) 12336ms
+     ✓ CLI rename names an auto thread for good; a manual UI rename wins over CLI and auto-naming  577ms
+     ✓ thread messages lists the same keys, routed as the UI routes  1151ms
+     ✓ one thread per project, every entry kept; undo restores the start exactly  2999ms
+     ✓ a manual UI rename after a tidy action survives its undo; bind and unknown keys  1365ms
+     ✓ names the thread after the registered project and links job id and session uuid  891ms
+ ✓ test/paneMailbox.test.tsx (12 tests) 8438ms
+     ✓ AC-3 searches the whole text on the server, filters read/type/agent/time and sorts  918ms
+     ✓ AC-5 read/unread, archive and bulk actions are saved on the server  1178ms
+     ✓ AC-7 says when the list is stale and lets you retry; a failed message says why  5509ms
+ ✓ test/electronOrigin.test.js (7 tests) 12664ms
+     ✓ lets the marked renderer open terminals and stop sessions, refuses unmarked and cross-site pages  2341ms
+     ✓ refuses Origin null before any route and without CORS header, answers its preflight  1808ms
+     ✓ refuses file:// and origin-less cross-site requests outside Electron  1288ms
+     ✓ lets a foreign Electron renderer in with the pairing token only  1776ms
+     ✓ ignores the token for file:// without remote mode  2300ms
+     ✓ serves a module ui.js to the marked renderer (Origin null / file://) inside Electron  1333ms
+     ✓ grants a module ui.js no CORS header for Origin null / file:// outside Electron  1816ms
+stderr | test/IssueModal.test.tsx > IssueModal (#104) > shows the issue as dialog with comments, stays on the route, opens the board
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `div`. It was passed a child from FlowControls. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `FlowControls`. See https://react.dev/link/warning-keys for more information.
+
+ ✓ test/claudeConfigDir.test.js (26 tests) 5812ms
+     ✓ AC-3: dispatches an agent with cwd ~/.claude  311ms
+     ✓ AC-4: lists ~/.claude as Git project, not the plugin marketplaces  832ms
+ ✓ test/projectRoutes.test.js (6 tests) 8127ms
+     ✓ lists git main checkouts only; worktrees join their main repo  511ms
+     ✓ names listed worktrees whose folder is gone in missingWorktrees  313ms
+     ✓ lists a repo that was missing at startup once it appears  549ms
+     ✓ applies disable, merge and rename to GET /api/apps; /api/projects keeps them all  1859ms
+     ✓ adds own projects only for git roots no project holds; delete removes them  1966ms
+ ✓ test/handoffReset.test.js (67 tests) 6291ms
+     ✓ 409 for a second start while a job is active, a new one is possible afterwards  391ms
+     ✓ the job detects the marker handoff.py mark writes for its key and reset id  300ms
+     ✓ paneKey equals the file name handoff.py writes (--key and env)  1357ms
+     ✓ a background job session: CLAUDE_JOB_DIR gives paneKey(jobId) for mark and the SessionStart hook; its children do not  1895ms
+stdout | test/agentProfile.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/selfUpdate.test.js (49 tests) 1633ms
+     ✓ under Electron: plain rmSync fails on app.asar (the start-up crash), removeTree and the updater clean up  1325ms
+ ✓ test/rendererSecretChannel.test.js (15 tests) 9318ms
+     ✓ a child forked that way ignores SIGUSR1 and opens no inspector  645ms
+     ✓ accepts the secret sent over IPC and keeps it out of the process environment  2396ms
+     ✓ handshake: the server announces readiness, the secret sent on that message gives 200  2530ms
+     ✓ without IPC the env variable alone is ignored: fail closed  1803ms
+     ✓ DELETE delivery-queue/:id runs behind the real guard: 403 for everyone but the app, no id probing  1802ms
+ ✓ test/orchestratorThreadOrigin.test.js (5 tests) 4434ms
+     ✓ a first send into a free thread: recorded once, served with the key of its message  327ms
+     ✓ a Status instruction is the request: a later composer message is not  324ms
+ ✓ test/blockadeServer.test.js (4 tests) 4779ms
+     ✓ a closed start gate is one incident however often it refuses, closed by the next pass  712ms
+     ✓ orkumo blockade reports once per key and says so on the second try  321ms
+ ✓ test/agentProfile.test.js (16 tests) 2390ms
+     ✓ resume: repeats --settings and the MCP flags the job was started with  1761ms
+ ✓ test/workflowRoutes.test.js (9 tests) 5191ms
+     ✓ reports start, resume, none and "no free slot" as the tool said  435ms
+ ✓ test/orchestratorThreadDraft.test.js (2 tests) 2955ms
+stdout | test/chatService.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/replySession.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/boardWriteRoutes.test.js (6 tests) 8853ms
+     ✓ AC-1/AC-4: creates with label 101+, assignee 101+, milestone 51+ on a cold cache without loading all board items  864ms
+     ✓ AC-1: an unknown label is still a 400  350ms
+     ✓ AC-7: every board write route refuses a repo outside the allow list with 403  4303ms
+     ✓ AC-7: the same routes accept a repo on the board  633ms
+ ✓ test/IssueModal.test.tsx (26 tests) 8804ms
+     ✓ shows the issue as dialog with comments, stays on the route, opens the board  1588ms
+     ✓ quote and reply fill the composer, send posts it  645ms
+     ✓ control buttons set flow labels and keep the others  312ms
+     ✓ AC-1: Umsetzen with wf:build set leaves the label, twice; without it sets it once  502ms
+     ✓ AC-1: Umsetzen without wf:build sets it (no duplicate), then starts  595ms
+     ✓ stays disabled without text  1085ms
+     ✓ posts the comment, sets wf:update, then starts now  303ms
+     ✓ is disabled when wf:update is missing in the repo  453ms
+     ✓ is disabled when wf:followup is missing in the repo  905ms
+ ✓ test/upgradeOrigin.test.js (5 tests) 2118ms
+ ✓ test/orchestratorThreadLegacy.test.js (1 test) 4001ms
+ ✓ test/orchestratorRemoteUi.test.js (4 tests) 4031ms
+ ✓ test/chatService.test.js (29 tests) 2355ms
+stdout | test/ideService.test.js > IDEService > detectInstalledIDEs > should detect installed IDEs on macOS
+[IDE] Service initialized with platform: darwin
+
+stdout | test/ideService.test.js > IDEService > detectInstalledIDEs > should return empty array when no IDEs are installed
+[IDE] Service initialized with platform: darwin
+
+stdout | test/ideService.test.js > IDEService > detectInstalledIDEs > should check multiple paths on Linux
+[IDE] Service initialized with platform: darwin
+
+stdout | test/ideService.test.js > IDEService > detectInstalledIDEs > should check multiple paths on Linux
+[IDE] Service initialized with platform: linux
+
+stdout | test/ideService.test.js > IDEService > openInIDE > should open project in IDE on macOS
+[IDE] Service initialized with platform: darwin
+
+stderr | test/replySession.test.js > replySession > ended job (no process): attach fails, falls back to --resume
+[Agents] PTY reply failed for job12345, falling back to --resume: attach exited before the prompt was ready (code 1)
+
+ ✓ test/replySession.test.js (5 tests) 2205ms
+     ✓ busy job: types into the running session, answers "queued", never resumes  1662ms
+ ✓ test/orphanServers.test.js (10 tests) 2430ms
+     ✓ lists the worktree server as orphan, the session child under its session  1704ms
+     ✓ AC-5: refuses a pid that is no orphan, stops the orphan  613ms
+ ✓ test/orchestratorUnansweredRefresh.test.js (1 test) 2964ms
+stdout | test/ideService.test.js > IDEService > openInIDE > should open project in IDE on Linux
+[IDE] Service initialized with platform: darwin
+
+stdout | test/ideService.test.js > IDEService > openInIDE > should open project in IDE on Linux
+[IDE] Service initialized with platform: linux
+
+stdout | test/ideService.test.js > IDEService > openInIDE > should reject when IDE is not installed
+[IDE] Service initialized with platform: darwin
+
+stdout | test/ideService.test.js > IDEService > openInIDE > should reject when project path does not exist
+[IDE] Service initialized with platform: darwin
+
+stdout | test/ideService.test.js > IDEService > openInIDE > should reject when IDE is not supported on platform
+[IDE] Service initialized with platform: darwin
+
+stdout | test/ideService.test.js > IDEService > openInIDE > should handle spawn errors
+[IDE] Service initialized with platform: darwin
+
+stdout | test/ideService.test.js > IDEService > Security > should not allow command injection through project path
+[IDE] Service initialized with platform: darwin
+
+ ✓ test/ideService.test.js (10 tests) 1552ms
+       ✓ should open project in IDE on macOS  509ms
+       ✓ should open project in IDE on Linux  506ms
+       ✓ should not allow command injection through project path  505ms
+stdout | test/sessionCopies.test.ts > listSessions: a respawned job reports the transcript it writes now (#236) > sessionId = resumeSessionId, sessionIds keeps the original
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/selfUpdate.e2e.test.js (3 tests) 2594ms
+     ✓ downloads, verifies, stages the newest rc and swaps it in  388ms
+     ✓ under Electron: start-up and Check for Updates clear a staged app with app.asar  1312ms
+     ✓ refuses a zip whose sha512 does not match its *-mac.yml  333ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ test/sessionCopies.test.ts (9 tests) 904ms
+     ✓ sessionId = resumeSessionId, sessionIds keeps the original  898ms
+ ✓ test/FolderPicker.test.tsx (10 tests) 1004ms
+ ✓ test/serverExposure.test.js (3 tests) 1072ms
+stderr | test/IssueView208.test.tsx > BoardItemPanel sidebar (#208 AC-1) > shows metadata, agents, PRs and sub-issues before body and comments
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `div`. It was passed a child from FlowControls. See https://react.dev/link/warning-keys for more information.
+
+ ✓ test/webApp.test.js (8 tests) 1180ms
+ ✓ test/passThroughToaster.test.tsx (6 tests) 1309ms
+     ✓ closes a toast with its × button (AC-3)  1088ms
+ ✓ test/ModeSwitcher.test.tsx (18 tests) 976ms
+ ✓ test/IssueView208.test.tsx (6 tests) 1081ms
+     ✓ shows metadata, agents, PRs and sub-issues before body and comments  395ms
+ ✓ test/issuesView.test.tsx (6 tests) 1144ms
+     ✓ lists the project issues with board badge and per-repo errors  337ms
+     ✓ filters narrow the list and live in the URL  392ms
+stdout | test/moduleLoader.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/projectsSettings.test.tsx (4 tests) 1174ms
+     ✓ lists projects with worktree and agent counts; rename applies and reports the change  492ms
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > VS Code only (no editor switcher) > renders no editor switcher, only the VS Code iframe
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > VS Code only (no editor switcher) > renders no editor switcher, only the VS Code iframe
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > VS Code only (no editor switcher) > renders no editor switcher, only the VS Code iframe
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > VS Code only (no editor switcher) > ignores a stale editorType from old per-app state
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > VS Code only (no editor switcher) > ignores a stale editorType from old per-app state
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > VS Code only (no editor switcher) > ignores a stale editorType from old per-app state
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should render iframe in the default VS Code mode
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should render iframe in the default VS Code mode
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should render iframe in the default VS Code mode
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should include /code-server/ in iframe URL once code-server is ready
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should include /code-server/ in iframe URL once code-server is ready
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should include /code-server/ in iframe URL once code-server is ready
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should keep iframe on about:blank and show loading state until ready
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should keep iframe on about:blank and show loading state until ready
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should keep iframe on about:blank and show loading state until ready
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should hide loading state after iframe loads
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should hide loading state after iframe loads
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should hide loading state after iframe loads
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should hide loading state after iframe loads
+[WebIDEPanel] Iframe loaded successfully, updated lastCodeServerReadyTime
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should show retry button on error
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stderr | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should show retry button on error
+[CodeServerManager] Error checking/starting code-server: Error: boom
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/WebIDEPanel.test.tsx:25:11
+    at Mock (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/spy/dist/index.js:285:34)
+    at checkAndStart (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:62:33)
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:185:12
+    at ensureCodeServerRunning (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:186:3)
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:495:5
+    at Object.react_stack_bottom_frame (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should show retry button on error
+[CodeServerManager] Error occurred, retrying...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should show retry button on error
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should show retry button on error
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should show retry button on error
+[CodeServerManager] Error occurred, retrying...
+
+stderr | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should show retry button on error
+[CodeServerManager] Error checking/starting code-server: Error: boom
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/WebIDEPanel.test.tsx:25:11
+    at Mock (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/spy/dist/index.js:285:34)
+    at checkAndStart (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:62:33)
+    at checkAndStart (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:140:18)
+    at ensureCodeServerRunning (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:189:20)
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should show retry button on error
+[CodeServerManager] Checking code-server status...
+
+stderr | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should show retry button on error
+[CodeServerManager] Error checking/starting code-server: Error: boom
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/WebIDEPanel.test.tsx:25:11
+    at Mock (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/spy/dist/index.js:285:34)
+    at checkAndStart (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:62:33)
+    at checkAndStart (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:140:18)
+    at ensureCodeServerRunning (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:189:20)
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should show install hint when code-server is not installed
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > code-server iframe > should show install hint when code-server is not installed
+[CodeServerManager] code-server status: { installed: false }
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stderr | test/scannerHungRoot.test.js > scan child on a hung mount > is killed after the timeout and resolves null instead of blocking
+[Scanner] /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/scan-hung-Mf17hz: no answer within 1000 ms, skipped
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping > should map Projects path to container path
+[WebIDEPanel] Mapped path: /Users/test/Projects/myapp -> /home/coder/Projects/myapp
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping > should map Projects path to container path
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping > should map Projects path to container path
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping > should handle PROJECTS (uppercase)
+[WebIDEPanel] Mapped path: /Users/test/PROJECTS/myapp -> /home/coder/PROJECTS/myapp
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping > should handle PROJECTS (uppercase)
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping > should handle PROJECTS (uppercase)
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stderr | test/scannerHungRoot.test.js > directory spelling migration > waits for a start where every root scans: a partial remap would orphan settings
+[Config] Directory spelling migration postponed, not scanned: /x/PROJECTS
+
+ ✓ test/scannerHungRoot.test.js (3 tests) 1189ms
+     ✓ is killed after the timeout and resolves null instead of blocking  1129ms
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping > should use the host path directly for a local code-server
+[WebIDEPanel] Using local path: /Users/test/Projects/myapp
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping > should use the host path directly for a local code-server
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping > should use the host path directly for a local code-server
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Terminal button > should show terminal button when provided
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Terminal button > should show terminal button when provided
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Terminal button > should show terminal button when provided
+[WebIDEPanel] code-server ready, enabling iframe load
+
+ ✓ test/IssueCreateModal254.test.tsx (8 tests) 839ms
+     ✓ opening a second picker closes the first  381ms
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Terminal button > should call callback when terminal button clicked
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Terminal button > should call callback when terminal button clicked
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+ ✓ test/germanUiStrings.test.js (2 tests) 729ms
+     ✓ has no German in app and server code (allowlist for intent)  724ms
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Terminal button > should call callback when terminal button clicked
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Terminal button > should not show terminal button when not provided
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Terminal button > should not show terminal button when not provided
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Terminal button > should not show terminal button when not provided
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should try to restart code-server if iframe does not load within 15 seconds
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should try to restart code-server if iframe does not load within 15 seconds
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should try to restart code-server if iframe does not load within 15 seconds
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should try to restart code-server if iframe does not load within 15 seconds
+[WebIDEPanel] Iframe timeout, attempting shared restart...
+[CodeServerManager] Skipping restart - code-server was ready 15s ago (min interval: 30s)
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should show error if restart after timeout fails
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should show error if restart after timeout fails
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should show error if restart after timeout fails
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should show error if restart after timeout fails
+[WebIDEPanel] Iframe timeout, attempting shared restart...
+
+ ✓ test/moduleLoader.test.js (16 tests) 860ms
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should show error if restart after timeout fails
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should stop loading and show an error when the iframe never loads after restarts
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should stop loading and show an error when the iframe never loads after restarts
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should stop loading and show an error when the iframe never loads after restarts
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should stop loading and show an error when the iframe never loads after restarts
+[WebIDEPanel] Iframe timeout, attempting shared restart...
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should stop loading and show an error when the iframe never loads after restarts
+[WebIDEPanel] Iframe timeout, attempting shared restart...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should clear timeout when iframe loads successfully
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should clear timeout when iframe loads successfully
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should clear timeout when iframe loads successfully
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/proseQuestion.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > 15-second timeout behavior > should clear timeout when iframe loads successfully
+[WebIDEPanel] Iframe loaded successfully, updated lastCodeServerReadyTime
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping edge cases > should handle nested Projects folders
+[WebIDEPanel] Mapped path: /Users/test/Projects/client/Projects/nested -> /home/coder/Projects/nested
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping edge cases > should handle nested Projects folders
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping edge cases > should handle nested Projects folders
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping edge cases > should handle paths with special characters
+[WebIDEPanel] Mapped path: /Users/test/Projects/my-app-v2.0 -> /home/coder/Projects/my-app-v2.0
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping edge cases > should handle paths with special characters
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping edge cases > should handle paths with special characters
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping edge cases > should handle paths that do not match Projects pattern
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stderr | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping edge cases > should handle paths that do not match Projects pattern
+[WebIDEPanel] Could not map path to container: /Users/test/Documents/code
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping edge cases > should handle paths that do not match Projects pattern
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Path mapping edge cases > should handle paths that do not match Projects pattern
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stderr | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[CodeServerManager] Error checking/starting code-server: Error: boom
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/WebIDEPanel.test.tsx:25:11
+    at Mock (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/spy/dist/index.js:285:34)
+    at checkAndStart (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:62:33)
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:185:12
+    at ensureCodeServerRunning (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:186:3)
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:495:5
+    at Object.react_stack_bottom_frame (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[CodeServerManager] Error occurred, retrying...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[CodeServerManager] Error occurred, retrying...
+
+stderr | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[CodeServerManager] Error checking/starting code-server: Error: boom
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/WebIDEPanel.test.tsx:25:11
+    at Mock (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/spy/dist/index.js:285:34)
+    at checkAndStart (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:62:33)
+    at checkAndStart (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:140:18)
+    at ensureCodeServerRunning (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:189:20)
+
+ ✓ test/startGate.test.js (7 tests) 916ms
+     ✓ refuses with the gate reason when it exits non-zero (over plan, unreadable)  561ms
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[CodeServerManager] Checking code-server status...
+
+stderr | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[CodeServerManager] Error checking/starting code-server: Error: boom
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/WebIDEPanel.test.tsx:25:11
+    at Mock (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/spy/dist/index.js:285:34)
+    at checkAndStart (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:62:33)
+    at checkAndStart (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:140:18)
+    at ensureCodeServerRunning (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/components/CodingView/WebIDEPanel.tsx:189:20)
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > Retry button functionality > should restart the check-and-start cycle when retry button is clicked
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > iframe security attributes > should have sandbox attribute for security
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > iframe security attributes > should have sandbox attribute for security
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > iframe security attributes > should have sandbox attribute for security
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > iframe security attributes > should have allow attribute for clipboard access
+[WebIDEPanel] Mapped path: /home/coder/Projects/test-project -> /home/coder/Projects/test-project
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > iframe security attributes > should have allow attribute for clipboard access
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > iframe security attributes > should have allow attribute for clipboard access
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > path validation security > should validate paths when switching to code-server
+[WebIDEPanel] Mapped path: /home/coder/Projects/myapp -> /home/coder/Projects/myapp
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > path validation security > should validate paths when switching to code-server
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/WebIDEPanel.test.tsx > WebIDEPanel > path validation security > should validate paths when switching to code-server
+[WebIDEPanel] code-server ready, enabling iframe load
+
+ ✓ test/WebIDEPanel.test.tsx (27 tests) 1171ms
+stdout | test/proseQuestion.test.js > snapshotKey - a changed question reaches the SSE clients > pushes the sessions again when only the question of a row changed
+[DataPath] Created data directory: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/prose-question-VGgd1P/data
+
+stdout | test/scannerGitRepos.test.js > project overrides (settings.json) > accepts only git main checkouts as own project paths
+[Config] Validating path: input="/private/var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/scan133-hzbMJu/main", resolved="/private/var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/scan133-hzbMJu/main", normalized="/private/var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/scan133-hzbMJu/main"
+[Config] Validating path: input="/private/var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/scan133-hzbMJu/plain", resolved="/private/var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/scan133-hzbMJu/plain", normalized="/private/var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/scan133-hzbMJu/plain"
+[Config] Validating path: input="/private/var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/scan133-hzbMJu/main-wt", resolved="/private/var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/scan133-hzbMJu/main-wt", normalized="/private/var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/scan133-hzbMJu/main-wt"
+
+ ✓ test/scannerGitRepos.test.js (14 tests) 1309ms
+     ✓ a worktree .git file resolves to its main checkout through commondir  338ms
+ ✓ test/proseQuestion.test.js (84 tests) 912ms
+     ✓ pushes the sessions again when only the question of a row changed  490ms
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > connected: code-server of that instance through its API, host path as is
+[WebIDEPanel] Using local path: /Users/example/PROJECTS/demo
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > connected: code-server of that instance through its API, host path as is
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+ ✓ test/issueRepoGroups.test.tsx (5 tests) 716ms
+     ✓ groups the list by repo when no grouping is chosen and several repos are listed  304ms
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > connected: code-server of that instance through its API, host path as is
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > this machine: the local code-server as before
+[WebIDEPanel] Using local path: /Users/example/PROJECTS/demo
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > this machine: the local code-server as before
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > this machine: the local code-server as before
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > this machine with code-server on a Unix socket: its proxy, host path as is
+[WebIDEPanel] Using local path: /Users/example/PROJECTS/demo
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > this machine with code-server on a Unix socket: its proxy, host path as is
+[CodeServerManager] code-server status: { installed: true, running: true, url: null, socket: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > this machine with code-server on a Unix socket: its proxy, host path as is
+[WebIDEPanel] code-server ready, enabling iframe load
+
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > this machine with code-server on a Unix socket: its proxy, host path as is
+[WebIDEPanel] Using local path: /Users/example/PROJECTS/demo
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > connected: a project anywhere on that Linux box opens (no Mac prefix list)
+[WebIDEPanel] Using local path: /opt/orkumo-pro
+[WebIDEPanel] Using shared ensureCodeServerRunning
+[CodeServerManager] Checking code-server status...
+
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > connected: a project anywhere on that Linux box opens (no Mac prefix list)
+[CodeServerManager] code-server status: { installed: true, running: true }
+[CodeServerManager] code-server already running, warming up...
+[WebIDEPanel] Ignoring iframe load for about:blank
+
+stdout | test/backendTargetUi.test.tsx > WebIDEPanel code-server URL > connected: a project anywhere on that Linux box opens (no Mac prefix list)
+[WebIDEPanel] code-server ready, enabling iframe load
+
+ ✓ test/backendTargetUi.test.tsx (9 tests) 345ms
+stdout | test/runOnHost.test.js > runOnHost input > local: writes input to the child stdin and closes it
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/BoardGrid.test.tsx (4 tests) 375ms
+stdout | test/runOnHost.test.js > runOnHost input > local: a child that ignores stdin does not break the call
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/runOnHost.test.js > runOnHost input > pty-host: sends input in the /exec body
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/runOnHost.test.js (3 tests) 414ms
+     ✓ local: writes input to the child stdin and closes it  372ms
+ ✓ test/AgentMapView.test.tsx (6 tests) 600ms
+stderr | test/browserToolbar.test.tsx > one browser bar (#185) > AC-1: Electron variant has every control in one toolbar, no title or extra bars
+An update to ElectronBrowserView inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ test/useBoard.test.tsx (9 tests) 718ms
+stderr | test/browserToolbar.test.tsx > one browser bar (#185) > AC-2: BrowserPane has no own title bar; maximize and one close sit in the bar
+An update to ElectronBrowserView inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stdout | test/workflowProvider.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stderr | test/browserToolbar.test.tsx > one browser bar (#185) > AC-4: drag props sit on a grip, never on the url field or buttons
+An update to ElectronBrowserView inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | test/browserToolbar.test.tsx > one browser bar (#185) > AC-4: without split no grip is rendered
+An update to ElectronBrowserView inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ test/browserToolbar.test.tsx (7 tests) 381ms
+stdout | test/orchestratorThreads.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stderr | test/IssueCreateRepoHash.test.tsx > IssueCreateModal repository via # > a click picks too; Escape only hides the list and keeps the dialog open
+An update to IssueCreateModal inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | test/IssueCreateRepoHash.test.tsx > IssueCreateModal repository via # > no list when the repository is fixed
+An update to IssueCreateModal inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ test/IssueCreateRepoHash.test.tsx (5 tests) 368ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | test/workflowProvider.test.js > conformance: /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/examples > every provider validates as v1 and annotates within the contract
+[PTY] Service initialized with default shell: /bin/zsh
+ok   Label Workflow: v1, 3 stages, 140 annotated items ok (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/examples/workflow-provider-labels/index.js)
+
+
+ ✓ test/orchestratorThreads.test.js (88 tests) 422ms
+ ✓ test/paneModeTarget.test.tsx (7 tests) 190ms
+ ✓ test/codeServerProxy.test.js (23 tests) 564ms
+ ✓ test/GithubReposPanel.test.tsx (1 test) 250ms
+stdout | test/claudeTurnState.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/workflowProvider.test.js (35 tests) 611ms
+stderr | test/newKindSwitch.test.tsx > kind switch in the dialogs (#271) > issue dialog starts from the draft and hands its current draft back
+An update to IssueCreateModal inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | test/newKindSwitch.test.tsx > kind switch in the dialogs (#271) > without onKindChange (board) there is no switch
+An update to IssueCreateModal inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ test/newKindSwitch.test.tsx (5 tests) 262ms
+stdout | test/agentMessageRoutes.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/agentMessageRoutes.test.js > the agent terminal of a pane (m3) > a plain terminal that carries the pane name is no agent terminal
+[PTY] Creating session with command: /bin/zsh, args: ["--login"], cwd: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T
+[PTY] Spawning shell: /bin/zsh, cwd: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T
+
+stderr | test/agentMessageRoutes.test.js > the agent terminal of a pane (m3) > a plain terminal that carries the pane name is no agent terminal
+[PTY] Failed to start terminal agent-pm3-1796904167155: Error: PTY socket path is too long for a Unix socket: /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/data/pty/4ab9edd3f6895e00.sock
+    at spawnHeldPty (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/heldPty.js:172:11)
+    at startHeldSession (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/ptyService.js:288:36)
+    at openTerminalPty (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/ptyService.js:253:17)
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/agentMessageRoutes.test.js:416:40
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:145:11
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:915:26
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:1243:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:1209:10)
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:1653:37
+
+stdout | test/agentMessageRoutes.test.js > the agent terminal of a pane (m3) > R1: the sessions name the command they run
+[PTY] Creating session with command: /bin/zsh, args: ["--login"], cwd: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T
+[PTY] Spawning shell: /bin/zsh, cwd: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T
+
+stderr | test/agentMessageRoutes.test.js > the agent terminal of a pane (m3) > R1: the sessions name the command they run
+[PTY] Failed to start terminal agent-pm3-1796904167163: Error: PTY socket path is too long for a Unix socket: /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/data/pty/1d276462726096f7.sock
+    at spawnHeldPty (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/heldPty.js:172:11)
+    at startHeldSession (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/ptyService.js:288:36)
+    at openTerminalPty (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/ptyService.js:253:17)
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/agentMessageRoutes.test.js:427:40
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:145:11
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:915:26
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:1243:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:1209:10)
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:1653:37
+
+ ✓ test/electronBrowserView.test.tsx (5 tests) 335ms
+stdout | test/agentMessageRoutes.test.js > the list of the last refresh is emitted again (M7) > reaches the subscribers although no row changed, and only while a watcher runs
+[DataPath] Created data directory: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/republish-wR52MK/data
+
+ ❯ test/agentMessageRoutes.test.js (28 tests | 1 failed) 347ms
+       ✓ B1: delivers a dialog key at once as an answer, though the job counts as busy 27ms
+       ✓ N2: a plain text does not answer the dialog of a job - only an explicit answer does 6ms
+       ✓ N2: an explicit answer goes into the dialog of a job that waits in one 3ms
+       ✓ B1: an answer goes in ahead of the messages that wait, which keep their place 5ms
+       ✓ a plain message to a job that does not wait for an answer is held while it works 9ms
+       ✓ an explicit source is kept: a CLI message never answers a dialog 3ms
+       ✓ M5: a message the queue drops at once is an error with its reason, not a 200 2ms
+       ✓ a job without a live process is replied to by `replySession`, not queued 10ms
+       ✓ mode "resume" goes to `replySession` even for a live job 3ms
+       ✓ a failing `replySession` answers with its own status 2ms
+       ✓ stops at a refused ending before anything is sent 2ms
+       ✓ a reply to a live job is tagged before the queue 2ms
+       ✓ a held peer message carries the text exactly as it will be delivered 1ms
+       ✓ a reply that resumes the job is tagged too 1ms
+       ✓ a dialog key or a `!` line from a linked sender stays untagged 8ms
+       ✓ an explicit answer to a dialog stays untagged on both routes 4ms
+       ✓ the ending guard sees the text as the sender typed it, not the tagged one 2ms
+       ✓ after a delivery, a held message and a resumed reply, not after a failure 7ms
+       ✓ is 404 when the pane runs no agent terminal, and queues nothing 2ms
+       ✓ delivers to an idle agent and holds for a working one 3ms
+       ✓ M5: a message the queue drops at once is an error with its reason, not a 200 8ms
+       ✓ n1: refuses a sender with control characters before it reaches the queue 2ms
+     ✓ is one line without control characters 1ms
+     ✓ keys of the peek panel and `!` lines are answers 0ms
+     ✓ N2: a free text is no answer - not even while the agent waits in a dialog 0ms
+     ✓ a plain terminal that carries the pane name is no agent terminal 7ms
+     × R1: the sessions name the command they run 14ms
+     ✓ reaches the subscribers although no row changed, and only while a watcher runs 208ms
+stdout | test/sessionOpenPath.test.tsx > opening a background job (#236) > AC-1/AC-2 the rail attaches: PTY runs `claude attach <id>`, no --resume, no stop
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/sessionOpenPath.test.tsx > opening a background job (#236) > AC-1/AC-2 the rail attaches: PTY runs `claude attach <id>`, no --resume, no stop
+[PTY] Creating session with command: claude, args: ["attach","fa4e0236"], cwd: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/open236-Nc7bQX
+[PTY] Spawning shell: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/open236-Nc7bQX/claude, cwd: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/open236-Nc7bQX
+
+stderr | test/sessionOpenPath.test.tsx > opening a background job (#236) > AC-1/AC-2 the rail attaches: PTY runs `claude attach <id>`, no --resume, no stop
+[PTY] Failed to start terminal t236: Error: PTY socket path is too long for a Unix socket: /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/data/pty/6a10205a9a9f7518.sock
+    at spawnHeldPty (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/heldPty.js:172:11)
+    at startHeldSession (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/ptyService.js:288:36)
+    at openTerminalPty (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/ptyService.js:253:17)
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/sessionOpenPath.test.tsx:57:23
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/runner/dist/index.js:915:20
+
+ ❯ test/sessionOpenPath.test.tsx (4 tests | 1 failed) 25ms
+     × AC-1/AC-2 the rail attaches: PTY runs `claude attach <id>`, no --resume, no stop 22ms
+     ✓ AC-5 a second open focuses the pane that holds the session 0ms
+     ✓ a Claude app session opens its claude.ai page, never a resume that would fork it 0ms
+     ✓ an omp session opens or reattaches the pane that runs it, else resumes with `omp -r <id>` 0ms
+ ✓ test/claudeTurnState.test.js (8 tests) 820ms
+     ✓ a session without a running turn is never working  573ms
+stdout | test/agentContextService.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/RemotePairingSection.test.tsx (5 tests) 169ms
+ ✓ test/instructDialog.test.tsx (2 tests) 244ms
+ ✓ test/ompSessions.test.js (16 tests) 447ms
+ ✓ test/agentContextService.test.js (36 tests) 470ms
+     ✓ names a linked worktree after the main repository  433ms
+ ✓ test/usageBack.test.tsx (2 tests) 277ms
+stdout | test/contextTokens.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stderr | test/moduleModes.test.tsx > module modes (#165) > a `rail` mode gets the rail column while visible, the workspace switch and openAgent
+An update to ModuleMode inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ test/moduleModes.test.tsx (4 tests) 293ms
+ ✓ test/ModulesSection.test.tsx (1 test) 212ms
+ ✓ test/boardAgentFilter.test.tsx (2 tests) 257ms
+ ✓ test/slicePicker.test.tsx (10 tests) 579ms
+     ✓ lists All plus each group with counts and maps a pick to its value  306ms
+ ✓ test/processStatsService.test.js (17 tests) 115ms
+stdout | test/workingState.test.tsx
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/contextTokens.test.js (6 tests) 301ms
+ ✓ test/orchestratorService.test.js (27 tests) 159ms
+ ✓ test/usageSessions.test.tsx (7 tests) 271ms
+ ✓ test/workingState.test.tsx (16 tests) 99ms
+stdout | test/deliveryQueue.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/remoteAccess.test.js (13 tests) 106ms
+stdout | test/chatArtifacts.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/deliveryQueue.test.js (66 tests) 287ms
+stderr | test/ptyHostExecPolicy.test.js > loadRules > broken JSON: no rules; invalid entries are dropped
+[exec] ignoring /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T/exec-rules-DoV4NS/rules.json: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+
+ ✓ test/paneModeActions.test.tsx (7 tests) 302ms
+ ✓ test/agentCardSettings.test.ts (4 tests) 56ms
+ ✓ test/chatArtifacts.test.js (10 tests) 169ms
+ ✓ test/agentFiles.test.js (7 tests) 174ms
+ ✓ test/usageService.test.js (25 tests) 323ms
+ ✓ test/ptyHostExecPolicy.test.js (10 tests) 100ms
+ ✓ test/ModuleSlot.test.tsx (6 tests) 146ms
+ ✓ test/withdrawRoute.test.js (4 tests) 135ms
+stdout | test/ptySessionReuse.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/ptySessionReuse.test.js > terminal reuse (a shell pane reconnects with its stable id) > reattaches to the running shell instead of starting a second one
+[PTY] Creating session with command: /bin/zsh, args: ["--login"], cwd: /tmp
+[PTY] Spawning shell: /bin/zsh, cwd: /tmp
+
+stdout | test/ptySessionReuse.test.js > terminal reuse (a shell pane reconnects with its stable id) > a stale socket of an ended shell does not end its successor
+[PTY] Creating session with command: /bin/zsh, args: ["--login"], cwd: /tmp
+[PTY] Spawning shell: /bin/zsh, cwd: /tmp
+
+stdout | test/ptySessionReuse.test.js > terminal reuse (a shell pane reconnects with its stable id) > a stale socket of an ended shell does not end its successor
+[PTY] Creating session with command: /bin/zsh, args: ["--login"], cwd: /tmp
+[PTY] Spawning shell: /bin/zsh, cwd: /tmp
+
+stdout | test/ptySessionReuse.test.js > terminal reuse (a shell pane reconnects with its stable id) > two sockets opening the same shell at once share one holder (two windows)
+[PTY] Creating session with command: /bin/zsh, args: ["--login"], cwd: /tmp
+[PTY] Spawning shell: /bin/zsh, cwd: /tmp
+
+stdout | test/ptySessionReuse.test.js > terminal reuse (a shell pane reconnects with its stable id) > a terminal url naming an agent id gets no holder of its own
+[PTY] Creating session with command: claude, args: [], cwd: /tmp
+[PTY] Spawning shell: claude, cwd: /tmp
+
+ ✓ test/ptySessionReuse.test.js (4 tests) 6ms
+ ✓ test/linkTargetSetting.test.js (3 tests) 70ms
+stdout | test/deliveryConfirm.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/orchestratorRoles.test.js (7 tests) 82ms
+ ✓ test/fileOpenRoutes.test.js (26 tests) 157ms
+ ✓ test/chatStream.test.ts (2 tests) 59ms
+ ✓ test/deliveryConfirm.test.js (17 tests) 44ms
+ ✓ test/updater.test.js (45 tests) 188ms
+stdout | test/deliveryProbe.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stderr | test/deliveryProbe.test.js > the rows of the delivery probe (N3) > lists the omp rows when the full listing fails and names the missing half
+delivery probe: the agent listing failed (Claude Code CLI not found), the omp rows are used
+
+ ✓ test/deliveryProbe.test.js (48 tests) 231ms
+stdout | test/boardService.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/agentService.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/agentService.test.js > agentService - agent pane activity > an agent PTY printing marks its pane active, its echo of input does not
+[PTY] Creating session with command: claude, args: [], cwd: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T
+[PTY] Spawning shell: claude, cwd: /var/folders/tk/r0zqrhjj58ldg508dpjx33gr0000gn/T
+
+stdout | test/boardService.test.js > boardService - status write during in-flight fetch > keeps a status written while an older fetch is still in flight
+[board] fetched 1 items, GraphQL cost 1, remaining 4999
+
+stdout | test/boardService.test.js > boardService - status write during in-flight fetch > keeps a status written while an older fetch is still in flight
+[board] fetched 1 items, GraphQL cost 1, remaining 4999
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > after the cache TTL only the 1-point updatedAt probe runs while the project is unchanged
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > after the cache TTL only the 1-point updatedAt probe runs while the project is unchanged
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > a refresh from the user loads the items without a probe
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > a refresh from the user loads the items without a probe
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > a refresh while a stamp probe is in flight still reloads the items
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > a refresh while a stamp probe is in flight still reloads the items
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > a poll's older item load finishing last does not overwrite the user's refresh
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > a poll's older item load finishing last does not overwrite the user's refresh
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > a poll's older item load finishing last does not overwrite the user's refresh
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > rate limited: serves the cached board, no smaller-page retry, no call during the backoff
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stderr | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > rate limited: serves the cached board, no smaller-page retry, no call during the backoff
+[github] graphql rate limit: GitHub reads paused until 1970-01-01T02:48:40.000Z
+
+stderr | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > rate limited without a cached board: a 429 error
+[github] graphql rate limit: GitHub reads paused until 1970-01-01T02:48:40.000Z
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > with polling off, the cached board is served until a refresh
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stdout | test/boardService.test.js > boardService - GitHub budget: stamp probe, rate limit, polling switch > with polling off, the cached board is served until a refresh
+[board] fetched 1 items, GraphQL cost 4, remaining 4000
+
+stdout | test/boardService.test.js > boardService - updateIssue > sends one updateIssue with label ids (empty list as k[]), closes, and returns the refetched item
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+stdout | test/boardService.test.js > boardService - writes vs. board fetches (#72) > keeps a created item when a refresh started before the create resolves afterwards
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+stdout | test/boardService.test.js > boardService - writes vs. board fetches (#72) > keeps a created item when a refresh started before the create resolves afterwards
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+stdout | test/boardService.test.js > boardService - writes vs. board fetches (#72) > keeps a created item missing from later fetches only within CREATE_GRACE_MS
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+stdout | test/boardService.test.js > boardService - writes vs. board fetches (#72) > keeps a created item missing from later fetches only within CREATE_GRACE_MS
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+stdout | test/boardService.test.js > boardService - writes vs. board fetches (#72) > keeps a created item missing from later fetches only within CREATE_GRACE_MS
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+stdout | test/boardService.test.js > boardService - writes vs. board fetches (#72) > createIssue: failed add-to-project rejects with the issue; retry with issueId resumes
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+stdout | test/boardService.test.js > boardService - writes vs. board fetches (#72) > updateIssue: close decides from the live state, not the cache
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+stdout | test/boardService.test.js > boardService - writes vs. board fetches (#72) > updateIssue: close decides from the live state, not the cache
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+stdout | test/boardService.test.js > boardService - writes vs. board fetches (#72) > updateIssue: parent:null removes the issue from its live parent
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+stdout | test/boardService.test.js > boardService - writes vs. board fetches (#72) > updateIssue: a failing later step rejects with the refetched item
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+ ✓ test/boardService.test.js (40 tests) 74ms
+ ✓ test/orkumoCli.test.js (82 tests) 85ms
+ ✓ test/keyboardShortcuts.test.tsx (3 tests) 25ms
+ ✓ test/agentService.test.js (27 tests) 157ms
+ ✓ test/codeTarget.test.ts (15 tests) 7ms
+stdout | test/githubBudget.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/orchestratorReports.test.js (46 tests) 43ms
+stdout | test/chatDirs.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stderr | test/githubBudget.test.js > githubApi - rate-limit backoff > pauses at least 120 s, doubles per hit up to 30 min, and a success ends the escalation
+[github] graphql rate limit: GitHub reads paused until 1970-01-01T00:18:40.000Z
+[github] graphql rate limit: GitHub reads paused until 1970-01-01T00:22:40.001Z
+[github] graphql rate limit: GitHub reads paused until 1970-01-01T00:30:40.002Z
+[github] graphql rate limit: GitHub reads paused until 1970-01-01T00:46:40.003Z
+[github] graphql rate limit: GitHub reads paused until 1970-01-01T01:16:40.004Z
+[github] graphql rate limit: GitHub reads paused until 1970-01-01T01:46:40.005Z
+[github] graphql rate limit: GitHub reads paused until 1970-01-01T01:48:40.006Z
+
+stderr | test/githubBudget.test.js > githubApi - rate-limit backoff > a hit during the pause does not escalate (calls already in flight)
+[github] graphql rate limit: GitHub reads paused until 1970-01-01T00:02:00.000Z
+[github] graphql rate limit: GitHub reads paused until 1970-01-01T00:06:00.001Z
+
+stderr | test/githubBudget.test.js > githubApi - rate-limit backoff > a success in flight during the pause keeps the escalation
+[github] graphql rate limit: GitHub reads paused until 2026-12-10T12:04:52.165Z
+[github] graphql rate limit: GitHub reads paused until 2026-12-10T12:08:52.166Z
+
+stderr | test/githubBudget.test.js > githubApi - conditional REST GET > a rate-limit answer pauses REST reads: no request until the backoff ends
+[github] rest rate limit: GitHub reads paused until 2026-12-10T12:04:52.167Z
+
+stderr | test/githubBudget.test.js > githubApi - conditional REST GET > a secondary rate limit (429 with retry-after) waits the longer of both
+[github] rest rate limit: GitHub reads paused until 2026-12-10T12:12:52.186Z
+
+stderr | test/githubBudget.test.js > agentContextService - PRs and issues over REST with ETags > in the rate limit: keeps the last data and sends nothing until the backoff ends
+[github] rest rate limit: GitHub reads paused until 1970-01-01T00:53:01.000Z
+
+stderr | test/githubBudget.test.js > agentContextService - PRs and issues over REST with ETags > in the rate limit: keeps the last data and sends nothing until the backoff ends
+[github] rest rate limit: GitHub reads paused until 1970-01-01T00:57:33.000Z
+
+ ✓ test/githubBudget.test.js (16 tests) 40ms
+ ✓ test/chatDirs.test.js (3 tests) 17ms
+ ✓ test/messageOverhead.test.js (19 tests) 83ms
+ ✓ test/agentOverview.test.ts (4 tests) 4ms
+ ✓ test/codeService.test.js (8 tests) 25ms
+stdout | test/moduleHooks.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/orchestratorFollowsPane.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/orchestratorFollowsPane.test.js (13 tests) 34ms
+ ✓ test/withdrawAuth.test.js (6 tests) 90ms
+ ✓ test/moduleHooks.test.js (1 test) 25ms
+(node:85989) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ test/agentHierarchy.test.js (16 tests) 18ms
+ ✓ test/blockadeReports.test.js (21 tests) 99ms
+ ✓ test/agentGroupingMigration.test.ts (7 tests) 5ms
+ ✓ test/orchestratorReport.test.js (17 tests) 14ms
+ ✓ test/threadsTarget.test.ts (5 tests) 8ms
+ ✓ test/inbox.test.ts (6 tests) 19ms
+ ✓ test/toolVersions.test.js (3 tests) 17ms
+ ✓ test/board.test.ts (45 tests) 14ms
+ ✓ test/imageUpload.test.js (6 tests) 35ms
+ ✓ utils/backendTarget.test.ts (19 tests) 55ms
+ ✓ utils/agentTable.test.ts (10 tests) 30ms
+stdout | test/ptyService.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/ptyService.test.js (12 tests) 66ms
+stdout | test/orchestratorPaneEnv.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/orchestratorPaneEnv.test.js > ORKUMO_PANE_ID on agent pane PTYs > a held agent PTY (any harness command) carries its pane id
+[PTY] Creating session with command: claude, args: [], cwd: /tmp
+[PTY] Spawning shell: claude, cwd: /tmp
+
+stdout | test/orchestratorPaneEnv.test.js > ORKUMO_PANE_ID on agent pane PTYs > a held agent PTY (any harness command) carries its pane id
+[PTY] Creating session with command: omp, args: [], cwd: /tmp
+[PTY] Spawning shell: omp, cwd: /tmp
+
+stdout | test/orchestratorPaneEnv.test.js > ORKUMO_PANE_ID on agent pane PTYs > a held agent PTY (any harness command) carries its pane id
+[PTY] Creating session with command: pi, args: [], cwd: /tmp
+[PTY] Spawning shell: pi, cwd: /tmp
+
+stdout | test/orchestratorPaneEnv.test.js > ORKUMO_PANE_ID on agent pane PTYs > a held agent PTY (any harness command) carries its pane id
+[PTY] Creating session with command: codex, args: [], cwd: /tmp
+[PTY] Spawning shell: codex, cwd: /tmp
+
+stdout | test/orchestratorPaneEnv.test.js > ORKUMO_PANE_ID on agent pane PTYs > a terminal in an agent pane (attach view, shell) carries it too
+[PTY] Creating session with command: claude, args: [], cwd: /tmp
+[PTY] Spawning shell: claude, cwd: /tmp
+
+stdout | test/orchestratorPaneEnv.test.js > ORKUMO_PANE_ID on agent pane PTYs > a terminal in an agent pane (attach view, shell) carries it too
+[PTY] Creating session with command: /bin/zsh, args: ["--login"], cwd: /tmp
+[PTY] Spawning shell: /bin/zsh, cwd: /tmp
+
+stdout | test/orchestratorPaneEnv.test.js > ORKUMO_PANE_ID on agent pane PTYs > a plain terminal gets none, and never the launcher’s
+[PTY] Creating session with command: /bin/zsh, args: ["--login"], cwd: /tmp
+[PTY] Spawning shell: /bin/zsh, cwd: /tmp
+
+stdout | test/orchestratorPaneEnv.test.js > ORKUMO_PANE_ID on agent pane PTYs > the launcher’s pane id never overrides the pane’s own
+[PTY] Creating session with command: claude, args: [], cwd: /tmp
+[PTY] Spawning shell: claude, cwd: /tmp
+
+stdout | test/orchestratorPaneEnv.test.js > ORKUMO_PANE_ID on agent pane PTYs > the server records that it set the env (via the holder’s hello), for handoff + reset
+[PTY] Creating session with command: claude, args: [], cwd: /tmp
+[PTY] Spawning shell: claude, cwd: /tmp
+
+stdout | test/orchestratorPaneEnv.test.js > ORKUMO_PANE_ID on agent pane PTYs > the server records that it set the env (via the holder’s hello), for handoff + reset
+[PTY] Creating session with command: claude, args: [], cwd: /tmp
+[PTY] Spawning shell: claude, cwd: /tmp
+
+ ✓ test/orchestratorPaneEnv.test.js (5 tests) 13ms
+ ✓ test/issueQuery.test.ts (25 tests) 13ms
+ ✓ test/boardAgentGlyph.test.tsx (2 tests) 26ms
+stderr | test/dropContexts.test.js > dropContexts > a failed rewrite keeps the file, leaves no backup or temp file and does not throw
+[Settings] project contexts kept, rewrite failed: Error: EROFS
+    at Object.__vite_ssr_import_0__.default.renameSync (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/dropContexts.test.js:25:13)
+    at dropContexts (/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/server/services/settingsService.js:134:8)
+    at /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/test/dropContexts.test.js:28:32
+    at Proxy.assertThrows (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/chai/index.js:2798:5)
+    at Proxy.methodWrapper (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/chai/index.js:1700:25)
+    at Proxy.<anonymous> (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/expect/dist/index.js:1149:12)
+    at Proxy.overwritingMethodWrapper (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/chai/index.js:1750:33)
+    at Proxy.<anonymous> (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/expect/dist/index.js:1485:16)
+    at Proxy.<anonymous> (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/@vitest/expect/dist/index.js:1090:14)
+    at Proxy.methodWrapper (file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/composer-codebloecke/node_modules/chai/index.js:1700:25)
+
+stdout | test/dropContexts.test.js > dropContexts > rewrites without the context keys and keeps one byte-identical backup
+[Settings] project contexts removed (backup suffix .bak-2026-12-10T12-02-54-638Z)
+
+ ✓ test/dropContexts.test.js (2 tests) 18ms
+ ✓ test/api.test.ts (4 tests) 22ms
+ ✓ test/agentRefresh.test.js (16 tests) 107ms
+stdout | test/orchestratorThreadFixture.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ utils/remoteClient.test.ts (13 tests) 9ms
+ ✓ test/withdrawHeldTransport.test.ts (5 tests) 12ms
+stdout | test/slashCommandTurns.test.ts
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/orchestratorThreadFixture.test.js (9 tests) 15ms
+ ✓ test/slashCommandTurns.test.ts (3 tests) 3ms
+ ✓ test/dockerfileApi.test.js (1 test) 11ms
+ ✓ test/agentMailbox.test.js (8 tests) 10ms
+ ✓ test/useAgentMap.test.ts (1 test) 15ms
+ ✓ test/claudeArtifacts.test.js (8 tests) 6ms
+ ✓ test/paneAgentStart.test.js (3 tests) 6ms
+stdout | test/issueListService.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/ompSkills.test.js (3 tests) 43ms
+stdout | test/appSessions.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/scannerService.test.js (22 tests) 11ms
+ ✓ test/issueListService.test.js (6 tests) 13ms
+ ✓ test/appSessions.test.js (8 tests) 27ms
+ ✓ test/ghosttyConfigService.test.js (3 tests) 4ms
+ ✓ test/cookiePersistence.test.js (7 tests) 12ms
+ ✓ test/electronLinks.test.js (10 tests) 3ms
+ ✓ test/browserPairing.test.ts (5 tests) 20ms
+stdout | test/ptyEnv.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/ptyEnv.test.js > PTY env when the server was launched from an agent or CI shell > keeps color-disabling launcher variables out of the terminal
+[PTY] Creating session with command: claude, args: ["attach","x"], cwd: /tmp
+[PTY] Spawning shell: claude, cwd: /tmp
+
+stdout | test/ptyEnv.test.js > PTY env when the server was launched from an agent or CI shell > drops the launching terminal’s identity, so TUIs probe xterm.js instead (Kitty graphics)
+[PTY] Creating session with command: claude, args: ["attach","x"], cwd: /tmp
+[PTY] Spawning shell: claude, cwd: /tmp
+
+stdout | test/ptyEnv.test.js > PTY env when the server was launched from an agent or CI shell > drops the launching agent session, so `orkumo send` in a pane does not sign as it
+[PTY] Creating session with command: claude, args: ["attach","x"], cwd: /tmp
+[PTY] Spawning shell: claude, cwd: /tmp
+
+stdout | test/ptyEnv.test.js > PTY env when the server was launched from an agent or CI shell > still passes them when the caller sets them explicitly
+[PTY] Creating session with command: claude, args: ["attach","x"], cwd: /tmp
+[PTY] Spawning shell: claude, cwd: /tmp
+
+ ✓ test/ptyEnv.test.js (5 tests) 7ms
+ ✓ test/browserViewNav.test.js (28 tests) 25ms
+ ✓ test/usage.test.ts (15 tests) 6ms
+stdout | test/boardReviewFollowups.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+stdout | test/paneResume.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/paneResume.test.js (5 tests) 6ms
+stdout | test/boardReviewFollowups.test.js > assertRepoWritable (AC-7) > allows a repo with items on the board (case-insensitive), refuses any other with 403
+[board] fetched 1 items, GraphQL cost 1, remaining 1
+
+ ✓ test/boardReviewFollowups.test.js (9 tests) 11ms
+ ✓ test/deliveryT1.test.js (1 test) 5ms
+stdout | test/chatQueue.test.ts
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/chatQueue.test.ts (18 tests) 6ms
+stdout | test/orchestratorPeerMessage.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/orchestratorPeerMessage.test.js (3 tests) 6ms
+ ✓ test/resumableSessionId.test.ts (3 tests) 2ms
+ ✓ test/mainAgent.test.js (5 tests) 5ms
+ ✓ test/agentCardOrigin.test.ts (12 tests) 7ms
+ ✓ test/afterPackFuses.test.js (4 tests) 5ms
+ ✓ test/harnessPolicy.test.js (10 tests) 6ms
+stdout | test/orchestratorThreadRouting.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/orchestratorThreadRouting.test.js (14 tests) 6ms
+ ✓ test/harnessDispatch.test.tsx (1 test) 5ms
+ ✓ test/menu.test.js (5 tests) 4ms
+ ✓ test/chatViewTarget.test.ts (2 tests) 4ms
+ ✓ test/issueControls.test.ts (11 tests) 3ms
+ ✓ test/remoteSetting.test.js (3 tests) 2ms
+ ✓ test/githubRepos.test.js (2 tests) 14ms
+ ✓ utils/commandPalette.test.ts (6 tests) 4ms
+ ✓ test/handoffResetSettings.test.js (2 tests) 3ms
+ ✓ test/rendererSecret.test.js (4 tests) 4ms
+ ✓ test/boardWrites.test.js (7 tests) 4ms
+ ✓ test/replyReceipt.test.js (3 tests) 4ms
+ ✓ test/ompAsk.test.js (1 test) 2ms
+ ✓ utils/agentTarget.test.ts (3 tests) 3ms
+ ✓ test/directoryMigration.test.js (2 tests) 3ms
+ ✓ test/tailscaleServe.test.js (3 tests) 2ms
+stdout | test/harnessModels.test.js
+[PTY] Service initialized with default shell: /bin/zsh
+
+ ✓ test/harnessModels.test.js (2 tests) 2ms
+ ↓ test/agentMap.real.test.js (1 test | 1 skipped)
+ ✓ test/electronUserData.test.js (2 tests) 2ms
+ ✓ test/milestoneOptions.test.ts (3 tests) 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/agentMessageRoutes.test.js > the agent terminal of a pane (m3) > R1: the sessions name the command they run
+AssertionError: expected undefined to be truthy
+
+- Expected: 
+true
+
++ Received: 
+undefined
+
+ ❯ test/agentMessageRoutes.test.js:430:30
+    428|     try {
+    429|       const session = getAllPtySessions().find((s) => s.id === shell.s…
+    430|       expect(session?.shell).toBeTruthy();
+       |                              ^
+    431|     } finally {
+    432|       killPtySession(shell.sessionId);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  test/ptyFds.test.js > PTY masters > a terminal of the server runs in its holder: the server opens no master for it
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/ptyFds.test.js:69:31
+     67|         args: ['-c', 'sleep 30'],
+     68|       });
+     69|       expect(started.success).toBe(true);
+       |                               ^
+     70|       expect(openMasters()).toBe(before);
+     71|       expect(killPtySession(id)).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  test/ptyFds.test.js > PTY masters > prune leaves a master open that changed between the check and the close
+Error: EBADF: bad file descriptor, close
+ ❯ test/ptyFds.test.js:94:35
+     92|         expect(isMaster(replaced)).toBe(true);
+     93|       } finally {
+     94|         if (replaced !== null) fs.closeSync(replaced);
+       |                                   ^
+     95|       }
+     96|     },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  test/sessionOpenPath.test.tsx > opening a background job (#236) > AC-1/AC-2 the rail attaches: PTY runs `claude attach <id>`, no --resume, no stop
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/sessionOpenPath.test.tsx:58:25
+     56|     const { openTerminalPty, killPtySession } = await import('../serve…
+     57|     const res = await openTerminalPty('t236', tmp, 80, 24, { command: …
+     58|     expect(res.success).toBe(true);
+       |                         ^
+     59|     await waitFor(() => fs.existsSync(argvLog));
+     60|     killPtySession('t236');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  3 failed | 176 passed | 1 skipped (180)
+      Tests  4 failed | 2178 passed | 1 skipped (2183)
+   Start at  13:02:13
+   Duration  46.08s (transform 10.89s, setup 14.60s, import 43.43s, tests 207.26s, environment 117.48s)
+

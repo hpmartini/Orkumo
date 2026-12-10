@@ -1,0 +1,4 @@
+      Tests  2 failed | 39 passed (41)
+ FAIL  test/agentMessageRoutes.test.js > the agent terminal of a pane (m3) > R1: the sessions name the command they run
+ FAIL  test/sessionOpenPath.test.tsx > opening a background job (#236) > AC-1/AC-2 the rail attaches: PTY runs `claude attach <id>`, no --resume, no stop
+ Test Files  2 failed | 2 passed (4)

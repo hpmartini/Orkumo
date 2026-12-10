@@ -1,0 +1,4 @@
+main c961ee9:
+      Tests  1 failed | 37 passed (38)
+ FAIL  test/ptyFds.test.js > PTY masters > prune leaves a master open that changed between the check and the close
+ Test Files  1 failed | 2 passed (3)

@@ -1,0 +1,2 @@
+      Tests  1 failed | 5 passed (6)
+ FAIL  test/ptyFds.test.js > PTY masters > prune leaves a master open that changed between the check and the close
