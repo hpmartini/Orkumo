@@ -218,6 +218,8 @@ async function browserTabs(app, main) {
   await main.getByRole('textbox', { name: 'URL', exact: true }).fill(`${pages}/redirect`);
   await main.keyboard.press('Enter');
   const redirected = await viewAt(app, '/b');
+  // Back only after the replaced page reported itself (address /b), or Back can race the replace
+  await toolbarAt(main, '/b');
   await wait(1200);
   const field = await main.getByRole('textbox', { name: 'URL', exact: true }).inputValue();
   const entries = await app.evaluate(({ BrowserWindow }) => {
@@ -267,6 +269,17 @@ async function chordInsideView(app, main) {
   const before = activeTab(await workspace(main));
   const browserPane = before.panes[0];
   const viewBefore = await firstView(app);
+  // the OS gives focus to whatever app the person last clicked: take it back before typing
+  for (let i = 0; i < 20; i++) {
+    const has = await app.evaluate(({ app: electronApp, BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((x) => x.getBounds().height > 200);
+      electronApp.focus({ steal: true });
+      w.focus();
+      return w.isFocused();
+    });
+    if (has) break;
+    await wait(250);
+  }
   const focused = await app.evaluate(({ app: electronApp, BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows().find((x) => x.getBounds().height > 200);
     // focus is per window: without it no webContents reports focus, whichever has the keys

@@ -72,10 +72,24 @@ const focusOf = (page) =>
     return `${what} @ ${pane}`;
   });
 
+// The server allows 500 API requests a minute (config/defaults.js RATE_LIMIT); a page load makes
+// about 30. A person never reloads that often, this run does: it waits instead of getting 429s.
+const apiTimes = [];
+const API_BUDGET = 400;
+async function pace() {
+  for (;;) {
+    while (apiTimes.length && apiTimes[0] < Date.now() - 60_000) apiTimes.shift();
+    if (apiTimes.length < API_BUDGET) return;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
 async function reset(page) {
+  await pace();
   await page.goto(`${base}/agents`);
   // everything: a module (cluster) may leave its own state, e.g. an agent target
   await page.evaluate(() => localStorage.clear());
+  await pace();
   await page.goto(`${base}/agents`);
   await page.getByText(AGENT).first().waitFor({ timeout: 60_000 });
   await settle(page, 1200);
@@ -168,6 +182,7 @@ async function matrix(page) {
       const rid = `${id}-route`;
       try {
         await reset(page);
+        await pace();
         await page.goto(`${base}${t.route}`);
         await settle(page, 2000);
         const before = await focusOf(page);
@@ -331,6 +346,7 @@ async function browserTab(page) {
     }
   );
   // reload: the address survives
+  await pace();
   await page.reload();
   await settle(page, 2500);
   const kept = await page
@@ -344,6 +360,10 @@ async function browserTab(page) {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
+  page.on(
+    'request',
+    (r) => new URL(r.url()).pathname.startsWith('/api') && apiTimes.push(Date.now())
+  );
   page.on('pageerror', (e) => consoleErrors.push(String(e)));
   // a failed request is logged without its URL: keep it next to the console line
   page.on(
