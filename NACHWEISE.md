@@ -57,6 +57,7 @@ https://github.com/hpmartini/Orkumo/pull/401#issuecomment-7584126006: 0 blocker,
 - AC-2 erfüllt: Hape-Entscheidung 10.12. über GD (Trim Option 1: Senderoute kürzt Nachrichtenenden weiter); innerhalb der Nachricht bytegleich 5/5 oben.
 - Pin: agents-ui #39 gemergt (78c857e), Tag v0.4.75; Orkumo `package.json` + `bun.lock` auf `github:hpmartini/agents-ui#v0.4.75` (Lock: 78c857e); installiertes `dist` enthält `data-code-band`.
 - Lokal: `bunx tsc --noEmit` grün; `bun run test` 2178 passed, 4 failed – nicht durch diese Änderung (Diff ändert keine `server/`- oder `test/`-Datei): `boardWriteRoutes` (2) und `remoteSetting` (1) grün ohne gesetztes `DEVORBIT_REMOTE` der Sitzung; `ptyFds` „prune … between the check and the close“ lokal (macOS) rot, in CI mit identischem Code grün (Woodpecker #566), offener Fix-Branch `fix/pty-prune-race-test`.
+- CI: Woodpecker #568 pass auf 6aa2656, PR #401 mergeable=MERGEABLE.
 - REVIEW-3 erledigt: Pin auf Tag statt Commit. REVIEW-4 erledigt: Trim per Hape-Entscheidung behalten.
 
 # NACHWEISE – Orkumo grafische Agenten-Übersicht
