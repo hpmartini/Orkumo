@@ -40,6 +40,7 @@ import {
 } from './hooks/useModules';
 import { useApps } from './hooks';
 import { AgentOverview } from './components/AgentOverview';
+import { AgentMapView } from './components/AgentMap/AgentMapView';
 import { UsageView, UsageCard, SessionsCard } from './components/UsageView';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import {
@@ -64,7 +65,7 @@ import {
   setLinkTarget,
 } from '@hpmartini/agents-ui/utils/links';
 
-const HOST_TABS = ['dashboard', 'usage', 'agents', 'board', 'issues', 'code', 'pulls'];
+const HOST_TABS = ['dashboard', 'usage', 'agents', 'map', 'board', 'issues', 'code', 'pulls'];
 
 function AppContent() {
   const navigate = useNavigate();
@@ -379,6 +380,16 @@ function AppContent() {
                     aria-hidden={activeTab !== 'usage'}
                   >
                     <UsageView active={activeTab === 'usage'} onBack={handleBackFromUsage} />
+                  </div>
+
+                  {/* Agent map: coordinator → domains → workers → sub-agents, polls only while active */}
+                  <div
+                    className={
+                      activeTab === 'map' ? 'absolute inset-0 z-10 flex flex-col min-h-0' : 'hidden'
+                    }
+                    aria-hidden={activeTab !== 'map'}
+                  >
+                    <AgentMapView active={activeTab === 'map'} />
                   </div>
 
                   {/* Agent task board - kept mounted like the agents view, polls only while active */}
