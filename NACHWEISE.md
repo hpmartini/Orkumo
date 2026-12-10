@@ -23,6 +23,10 @@ REVIEW-2 offen: [major] agents-ui ohne CI und Lint-Skript (AC-10) – Entscheidu
 REVIEW-2 offen: [minor] Undo-Hinweis zeigt nach Reload den letzten Host-Schritt jedes Alters; Schließen nur pro Pane.
 REVIEW-2 offen: [minor] Undo löscht Antwort-Routen anderer Prompts zum selben Ziel; die nächste Synchronisierung (in derselben Antwort) baut sie neu.
 REVIEW-2 offen: [minor] Nach Undo kommt der angewandte Vorschlag nicht wieder (Signatur bleibt in `dismissed`).
+REVIEW-1 offen: [minor] Neue Themen-Threads stehen unter „Done“; Hinweis „Write the first message…“ neben Postfach-Karte; „…“ der überfahrenen Zeile verdeckt „now“ (`ac6-postfach-thread.png`).
+REVIEW-1 offen: [minor] Postfach-Thema wörtlich vs. `slugify` des Modells kann zweiten Thread öffnen; Route `by:'thema'` nie gesetzt.
+REVIEW-1 offen: [minor] AC-8-e2e prüft nur die automatische Verschiebung, Aufteilen/Zusammenführen nur den Tab.
+REVIEW-1 offen: [minor] Transkript wird je Poll zweimal gelesen (Performance).
 Bekannt, offen: Nachrichten eines zusammengeführten Threads zeigen am Chip noch den Quellnamen (`ac4-merged.png`, „Mailing list“).
 
 Annahmen: Aufteilen/Zusammenführen nur als Vorschlag; automatisch nur Hauptchat-Nachrichten ≥ 0.85. Antworten erben das Thema ihres Prompts. Nur Nachrichten nach `topics.since` werden beurteilt (keine Altlasten). Postfach-Zeilen mit `--thema` werden Thread mit slug = thema (nie umbenannt). PR trotz „Kein PR“ geöffnet, weil AC-9/10/11 ihn verlangen. Keine Postfach-Nachricht an mich selbst (Auftraggeber = eigener Job). impeccable ohne Rückfragewerkzeug, nach Briefing.
