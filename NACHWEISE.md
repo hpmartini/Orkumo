@@ -33,3 +33,13 @@ Monospace im Overlay über dem Textarea gemessen: max. **64,3 px** Caret-Versatz
 Orkumo#401: Woodpecker #562 `ci` pass (Kopf 4d87efe; Lint, Typecheck, Tests). agents-ui#39: keine CI konfiguriert; lokal `bun run typecheck` grün, `bun run test` 1182/1182.
 
 Übergabepunkt Merge: PR offen, Wort angefragt.
+
+## Review-Runde 2/2
+
+https://github.com/hpmartini/Orkumo/pull/401#issuecomment-7584126006: 0 blocker, 0 neue major; Runde-1-Majors Lint, Harness-e2e behoben bestätigt (Pipeline 563 grün).
+
+- REVIEW-1 offen: [major] AC-1 Monospace fehlt (Feldschrift im Layer) – AC-1 blockiert: wartet auf Hape (#122).
+- REVIEW-2 behoben ohne Review (Runde-2-Grenze): [minor] impeccable-Lauf ohne Artefakt → `docs/nachweise/composer-codebloecke/impeccable-detect.txt` (Detector-Ausgabe `[]` auf agents-ui 884fd35).
+- REVIEW-3 offen: [minor] Pin auf Commit statt Tag – Übergabepunkt Merge (agents-ui → Tag → Pin → CI → Merge auf Hapes Wort).
+- REVIEW-4 offen: [minor] Senderoute trimmt Nachrichtenenden (Vorbestand seit #35) – Entscheidung bei Hape.
+- AC-8: erfüllt (kein offener Blocker; PR-Kommentare R1 + R2).
