@@ -42,7 +42,10 @@ import { channelOf } from './selfUpdate.js';
 import { createRendererSecret, markRendererRequests } from './rendererSecret.js';
 
 // Before anything reads userData (single-instance lock, sessions, data dir)
-app.setPath('userData', path.join(app.getPath('appData'), LEGACY_USER_DATA_DIR));
+// ORKUMO_USER_DATA_DIR: an isolated instance (own lock, sessions and data), e.g. a start test
+const userDataDir =
+  process.env.ORKUMO_USER_DATA_DIR || path.join(app.getPath('appData'), LEGACY_USER_DATA_DIR);
+app.setPath('userData', userDataDir);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

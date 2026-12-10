@@ -14,7 +14,10 @@ import {
   effectiveOverrides,
   slugify,
   syncPostfachTopics,
+  sameTopic,
   syncTopics,
+  topicFields,
+  topicKey,
   topicsView,
   undoOp,
 } from '../server/services/threadTopics.js';
@@ -220,9 +223,9 @@ describe('AC-3 split a second topic off, undo with one click, nothing lost', () 
     const undone = routed(store, items);
     expect(undone.length).toBe(before);
     expect(undone.every((e) => e.thread === threads[0].id)).toBe(true);
-    // the made thread is closed, not deleted; the dismissed suggestion does not come back
+    // the made thread is closed, not deleted; the undone suggestion is offered again
     expect(store.state('lead').threads.find((t) => t.id === news.id).closed).toBe(true);
-    expect(store.state('lead').topics.suggestions).toEqual([]);
+    expect(store.state('lead').topics.suggestions).toMatchObject([{ kind: 'split', keys: ['u2'] }]);
   });
 
   it('messages the model moved into the thread count as its topic: one stray one is a split, not a merge', () => {
@@ -468,5 +471,145 @@ describe('the background assigner', () => {
       await new Promise((r) => setTimeout(r, 10));
     }
     expect(calls).toBe(1);
+  });
+});
+
+describe('follow-up: one topic id across Postfach, threads and handoff', () => {
+  const row = (id, thema, ms, text = 'x') => ({
+    id,
+    ts: new Date(T0 + ms).toISOString(),
+    von: 'w1',
+    an: 'lead',
+    typ: 'AUFTRAG',
+    thema,
+    text,
+  });
+
+  it('topicKey: case, umlauts, spaces and separators give one key; an all-symbol topic keeps itself', () => {
+    expect(topicKey('Größe Tabelle')).toBe(topicKey('groesse-tabelle'));
+    expect(topicKey('  Release   Notes ')).toBe(topicKey('release_notes'));
+    expect(topicKey('Café')).toBe(topicKey('cafe'));
+    expect(sameTopic('🚀', '🚀')).toBe(true);
+    expect(sameTopic('🚀', '🛸')).toBe(false);
+    expect(sameTopic('', '')).toBe(false);
+  });
+
+  it('a --thema row lands in the thread the model opened under another spelling (no second thread)', () => {
+    const { store } = setup([]);
+    const items = [user('u1', 'release notes draft', T0 + 1)];
+    run(store, items, {
+      u1: {
+        thread: null,
+        newTopic: { slug: 'release-notes', name: 'Release notes' },
+        confidence: 0.95,
+      },
+    });
+    const made = store.state('lead').threads.filter((t) => t.slug);
+    expect(made.map((t) => t.slug)).toEqual(['release-notes']);
+    const rows = [row(1, 'Release Notes', 50, 'please ship'), row(2, 'RELEASE_notes', 60)];
+    store.topics('lead', (doc, add) => syncPostfachTopics(doc, rows, add));
+    const after = store.state('lead').threads.filter((t) => t.slug);
+    expect(after.map((t) => t.slug)).toEqual(['release-notes']);
+    // the thread shows both rows as its mail
+    expect(topicFields(after[0], rows, null).mail.map((m) => m.id)).toEqual([1, 2]);
+  });
+
+  it('the model and a correction reach the Postfach thread under another spelling', () => {
+    const { store } = setup([]);
+    store.topics('lead', (doc, add) => syncPostfachTopics(doc, [row(1, 'Größe Tabelle', 5)], add));
+    const items = [user('u1', 'size chart', T0 + 10), user('u2', 'size chart 2', T0 + 11)];
+    run(store, items, {
+      u1: {
+        thread: null,
+        newTopic: { slug: 'groesse-tabelle', name: 'Grösse Tabelle' },
+        confidence: 0.95,
+      },
+    });
+    store.topics('lead', (doc, add) =>
+      assignEntry(doc, routed(store, items), 'u2', { name: 'größe  TABELLE' }, add, T0 + 40)
+    );
+    const topical = store.state('lead').threads.filter((t) => t.slug);
+    expect(topical.map((t) => t.slug)).toEqual(['Größe Tabelle']);
+    expect(routed(store, items).map((e) => e.thread)).toEqual([topical[0].id, topical[0].id]);
+  });
+
+  it('the handoff file is found under the other spelling, never outside the handoff dir', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'handoff-'));
+    fs.writeFileSync(path.join(dir, 'release-notes.md'), '# x');
+    expect(topicFields({ slug: 'Release Notes' }, [], dir).handoff).toBe(
+      path.join(dir, 'release-notes.md')
+    );
+    // a topic spelled like a path still only finds files listed in the handoff dir
+    const traversal = topicFields({ slug: '../release-notes' }, [], dir).handoff;
+    expect(traversal === null || path.dirname(traversal) === dir).toBe(true);
+    expect(topicFields({ slug: '../../etc/passwd' }, [], dir).handoff).toBe(null);
+    expect(topicFields({ slug: 'other' }, [], dir).handoff).toBe(null);
+  });
+});
+
+describe('follow-up: undo offers the suggestion again, the chip names the merge target', () => {
+  it('after undo of a split the split is suggested again; an explicit dismiss still keeps it away', () => {
+    const { store, threads } = setup(['Billing']);
+    const items = [
+      user('u1', `${threads[0].tag}\nInvoice`, T0 + 1),
+      user('u2', `${threads[0].tag}\nnewsletter template`, T0 + 3),
+    ];
+    const { topics } = run(store, items, {
+      u1: { thread: threads[0].id, confidence: 0.95 },
+      u2: { thread: null, newTopic: { slug: 'newsletter', name: 'Newsletter' }, confidence: 0.9 },
+    });
+    const op = store.topics('lead', (doc, add) =>
+      applySuggestion(doc, routed(store, items), topics.suggestions[0].id, add)
+    );
+    store.topics('lead', (doc) => undoOp(doc, op.id));
+    const again = store.state('lead').topics.suggestions;
+    expect(again).toHaveLength(1);
+    expect(again[0]).toMatchObject({ kind: 'split', thread: threads[0].id, keys: ['u2'] });
+    store.topics('lead', (doc) => dismissSuggestion(doc, again[0].id));
+    run(store, items, {});
+    expect(store.state('lead').topics.suggestions).toEqual([]);
+  });
+
+  it('after undo of a merge the merge is suggested again', () => {
+    const { store, threads } = setup(['Search', 'Search 2']);
+    const [a, b] = threads;
+    const items = [
+      user('u1', `${a.tag}\nSynonyms`, T0 + 1),
+      user('u2', `${b.tag}\nSynonym list for shoes`, T0 + 2),
+    ];
+    const { topics } = run(store, items, {
+      u1: { thread: a.id, confidence: 0.95 },
+      u2: { thread: a.id, confidence: 0.9 },
+    });
+    const op = store.topics('lead', (doc, add) =>
+      applySuggestion(doc, routed(store, items), topics.suggestions[0].id, add)
+    );
+    store.topics('lead', (doc) => undoOp(doc, op.id));
+    expect(store.state('lead').topics.suggestions).toMatchObject([
+      { kind: 'merge', thread: b.id, into: a.id },
+    ]);
+  });
+
+  it('after a merge the moved messages name the target thread; after undo their own again', () => {
+    const { store, threads } = setup(['Search', 'Search 2']);
+    const [a, b] = threads;
+    const items = [
+      user('u1', `${a.tag}\nSynonyms`, T0 + 1),
+      user('u2', `${b.tag}\nSynonym list for shoes`, T0 + 2),
+    ];
+    const { topics } = run(store, items, {
+      u1: { thread: a.id, confidence: 0.95 },
+      u2: { thread: a.id, confidence: 0.9 },
+    });
+    const op = store.topics('lead', (doc, add) =>
+      applySuggestion(doc, routed(store, items), topics.suggestions[0].id, add)
+    );
+    const view = () => {
+      const s = store.state('lead');
+      return topicsView(s.topics, s.overrides);
+    };
+    expect(view().entries.u2.thread).toBe(a.id);
+    store.topics('lead', (doc) => undoOp(doc, op.id));
+    expect(view().entries.u2.thread).toBe(b.id);
   });
 });

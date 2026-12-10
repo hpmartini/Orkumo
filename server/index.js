@@ -143,9 +143,13 @@ import {
   MODEL_NAME_RE,
 } from '../config/harnesses.js';
 import { DISPATCH_PROMPT_MAX } from '../config/limits.js';
+import { dropRunAsNode } from '../config/runAsNode.js';
 
 // Load environment variables from .env.local
 dotenv.config({ path: '.env.local' });
+// read only at the start of this process (an Electron fork): agent shells, `open` and other children
+// must not inherit it, or an Orkumo started from them runs as plain Node and quits (AC-9)
+dropRunAsNode(process.env);
 
 // Before anything reads it: CORS, auth, the listen host, modules
 remoteAccess.applyRemoteSetting(settingsService.getSettings().remoteAccess === true);
@@ -3644,21 +3648,6 @@ async function syncOwnerTopics(owner, rows) {
   topicAssigner.sync(owner.id, entries, threadStore.state(owner.id).tidyOverrides.entries);
 }
 
-/** What a thread shows of its topic: the id, its Postfach messages, its handoff file */
-function topicFields(thread, rows) {
-  if (!thread.slug) return {};
-  const file = path.resolve(handoffDir, `${thread.slug}.md`);
-  // a topic is a file name, never a path: one with separators or dots stays out of the dir check
-  const inDir = path.dirname(file) === path.resolve(handoffDir);
-  return {
-    slug: thread.slug,
-    mail: rows
-      .filter((r) => r.thema === thread.slug)
-      .map(({ id, ts, von, typ, text }) => ({ id, ts, from: von, type: typ, text })),
-    handoff: inDir && fs.existsSync(file) ? file : null,
-  };
-}
-
 /** GET body of the thread list: threads, report tasks, the tidy-up layer and its undo flag */
 async function threadListBody(owner) {
   const rows = topicsOn ? ownPostfachTopics(owner) : [];
@@ -3670,11 +3659,13 @@ async function threadListBody(owner) {
   const { overrides, canUndo, topics } = threadStore.state(owner.id);
   return {
     orchestrator: owner.report,
-    threads: topicsOn ? threads.map((t) => ({ ...t, ...topicFields(t, rows) })) : threads,
+    threads: topicsOn
+      ? threads.map((t) => ({ ...t, ...threadTopics.topicFields(t, rows, handoffDir) }))
+      : threads,
     tasks: reportTasks(reportStore.get(owner.report)?.report),
     overrides,
     canUndo,
-    ...(topicsOn ? { topics: threadTopics.topicsView(topics) } : {}),
+    ...(topicsOn ? { topics: threadTopics.topicsView(topics, overrides) } : {}),
   };
 }
 
@@ -4041,8 +4032,12 @@ app.patch(
         command,
         cancelCommand,
       });
+      const view = orchestratorThreads.threadView(thread, reportStore.get(owner.report)?.report);
+      // the same shape as in the list: the UI puts this thread in place of the listed one
       res.json({
-        thread: orchestratorThreads.threadView(thread, reportStore.get(owner.report)?.report),
+        thread: topicsOn
+          ? { ...view, ...threadTopics.topicFields(view, ownPostfachTopics(owner), handoffDir) }
+          : view,
       });
     } catch (error) {
       if (error.status === 404) return res.status(404).json({ error: error.message });

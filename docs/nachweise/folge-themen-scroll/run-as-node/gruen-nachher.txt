@@ -1,0 +1,2 @@
+after 10 s: app processes: 90304 90305  windows: 2
+exit 0

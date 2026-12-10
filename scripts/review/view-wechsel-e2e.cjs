@@ -214,6 +214,9 @@ async function viaPalette(page, title) {
   await page.keyboard.press('Meta+p');
   const dialog = page.locator('[role=dialog]:visible').last();
   await dialog.waitFor();
+  // under load the dialog shows before its input takes focus: typing early lands in the composer
+  await dialog.locator('input').first().waitFor();
+  await page.waitForFunction(() => document.activeElement?.closest('[role=dialog]'));
   await page.keyboard.type(title, { delay: 10 });
   await dialog.getByText(title, { exact: true }).first().click();
 }

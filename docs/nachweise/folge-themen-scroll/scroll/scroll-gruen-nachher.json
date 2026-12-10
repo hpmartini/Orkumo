@@ -1,0 +1,940 @@
+{
+  "results": [
+    {
+      "id": "setup: both panes scrolled up, not at the end",
+      "ok": true,
+      "detail": {
+        "18191bfa": {
+          "key": "00sc0005-0000-4000-8000-000000000001",
+          "off": 502,
+          "dy": -1,
+          "lh": 20,
+          "text": " the code review again the release notes",
+          "scrollTop": 5232,
+          "max": 10232
+        },
+        "d5637067": {
+          "key": "msg_sc5",
+          "off": 685,
+          "dy": -10,
+          "lh": 22.75,
+          "text": " the test that covers it so a reader can",
+          "scrollTop": 5052,
+          "max": 10052
+        }
+      }
+    },
+    {
+      "id": "width: narrower (1600 → 1150)",
+      "ok": true,
+      "detail": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10763
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5052,
+            "max": 10052,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10,
+            "scrollTop": 4961,
+            "max": 10386
+          }
+        }
+      }
+    },
+    {
+      "id": "width: wider (1150 → 1600)",
+      "ok": true,
+      "detail": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.99,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5144,
+            "max": 10763,
+            "text": " a reader can follow the decision withou"
+          },
+          "now": {
+            "dy": -21,
+            "scrollTop": 5232,
+            "max": 10232
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 1,
+          "was": {
+            "dy": -10,
+            "scrollTop": 4961,
+            "max": 10386,
+            "text": "otes list every change of the module wit"
+          },
+          "now": {
+            "dy": -32.75,
+            "scrollTop": 5052,
+            "max": 10052
+          }
+        }
+      }
+    },
+    {
+      "id": "width: a little (1600 → 1480)",
+      "ok": true,
+      "detail": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1,
+            "scrollTop": 5343,
+            "max": 10609
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5052,
+            "max": 10052,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5206,
+            "max": 10449
+          }
+        }
+      }
+    },
+    {
+      "id": "split: a third pane joins the tab",
+      "ok": true,
+      "detail": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5052,
+            "max": 10052,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5181,
+            "max": 10568
+          }
+        }
+      }
+    },
+    {
+      "id": "close: the neighbour pane closes",
+      "ok": true,
+      "detail": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10568,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5181,
+            "max": 10180
+          }
+        }
+      }
+    },
+    {
+      "id": "peek: place stays on open (20/20)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "no page errors",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "peeks": [
+    {
+      "run": 1,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 2,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 3,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 4,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 5,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 6,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 7,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 8,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 9,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 10,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 11,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 12,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 13,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 14,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 15,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 16,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 17,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 18,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 19,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    },
+    {
+      "run": 20,
+      "ok": true,
+      "per": {
+        "18191bfa": {
+          "ok": true,
+          "lines": 0.01,
+          "was": {
+            "dy": -1,
+            "scrollTop": 5232,
+            "max": 10232,
+            "text": " the code review again the release notes"
+          },
+          "now": {
+            "dy": -1.25,
+            "scrollTop": 5144,
+            "max": 10899
+          }
+        },
+        "d5637067": {
+          "ok": true,
+          "lines": 0,
+          "was": {
+            "dy": -10,
+            "scrollTop": 5181,
+            "max": 10180,
+            "text": " the test that covers it so a reader can"
+          },
+          "now": {
+            "dy": -10.25,
+            "scrollTop": 5090,
+            "max": 10575
+          }
+        }
+      }
+    }
+  ]
+}

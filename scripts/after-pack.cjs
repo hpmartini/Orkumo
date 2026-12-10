@@ -10,6 +10,7 @@
  */
 const path = require('path');
 const fixNodePtyBinaries = require('./fix-node-pty-binaries.cjs');
+const { installLauncher } = require('./mac-launcher.cjs');
 
 function fuseTarget(context) {
   const { appOutDir, electronPlatformName, packager } = context;
@@ -33,9 +34,13 @@ async function applyFuses(context, deps = {}) {
   });
 }
 
-async function afterPack(context) {
-  await fixNodePtyBinaries(context);
-  await applyFuses(context);
+async function afterPack(context, deps = {}) {
+  await (deps.fixNodePtyBinaries ?? fixNodePtyBinaries)(context);
+  // Before the fuses: their ad-hoc re-sign must cover the launcher too
+  if (context.electronPlatformName === 'darwin') {
+    (deps.installLauncher ?? installLauncher)(fuseTarget(context), context.packager.appInfo.productFilename);
+  }
+  await applyFuses(context, deps);
 }
 
 module.exports = afterPack;

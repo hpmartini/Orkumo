@@ -1,0 +1,71 @@
+[
+  {
+    "id": "AC-1 new topic threads are active, not done",
+    "ok": false,
+    "detail": {
+      "model": "done",
+      "postfach": "done"
+    }
+  },
+  {
+    "id": "AC-1 opened once: its real status",
+    "ok": true,
+    "detail": {
+      "after": "done"
+    }
+  },
+  {
+    "id": "AC-2 Postfach --thema in another spelling joins the existing thread",
+    "ok": false,
+    "detail": {
+      "slugs": ["newsletter", "release-notes-2027", "Newsletter", "RELEASE Notes 2027"],
+      "newsletterMail": 0,
+      "releaseMail": 1,
+      "card": 0
+    }
+  },
+  {
+    "id": "AC-2 a correction spelled otherwise joins the Postfach thread",
+    "ok": false,
+    "detail": {
+      "slugs": ["Größe Tabelle"],
+      "per": {
+        "main": 1,
+        "newsletter": 1
+      }
+    }
+  },
+  {
+    "id": "AC-3 after undo of a split it is offered again",
+    "ok": false,
+    "detail": {
+      "split": true,
+      "again": null
+    }
+  },
+  {
+    "id": "AC-4 after a merge the moved messages name the target thread",
+    "ok": false,
+    "detail": {
+      "target": "Newsletter",
+      "chips": ["Mailing list", "Mailing list", "Mailing list"]
+    }
+  },
+  {
+    "id": "AC-3 after undo of a merge it is offered again",
+    "ok": false,
+    "detail": null
+  },
+  {
+    "id": "AC-4 after undo the chips name their own thread again",
+    "ok": false,
+    "detail": {
+      "back": ["Mailing list", "Suggested: NewsletterAccept", "Suggested: NewsletterAccept"]
+    }
+  },
+  {
+    "id": "console clean",
+    "ok": true,
+    "detail": []
+  }
+]

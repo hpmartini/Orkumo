@@ -9,7 +9,7 @@
   ],
   "version": "1.0.0",
   "type": "module",
-  "main": "electron/main.js",
+  "main": "electron/start.js",
   "scripts": {
     "postinstall": "node scripts/patch-node-pty.cjs",
     "dev": "concurrently \"bun run server\" \"bun run client\" \"bun run code-server\"",
@@ -47,7 +47,7 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@hpmartini/agents-ui": "github:hpmartini/agents-ui#v0.4.79",
+    "@hpmartini/agents-ui": "github:hpmartini/agents-ui#v0.4.80",
     "@tanstack/react-virtual": "^3.13.15",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-image": "0.9.0",

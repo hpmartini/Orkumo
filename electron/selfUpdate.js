@@ -5,6 +5,7 @@
  * *-mac.yml, unpacked to a staging dir, and swapped in by rename from a detached helper once the app has quit.
  * Before the swap the staged bundle is re-signed with a local identity if the keychain has it (resignBundle).
  */
+import { withoutRunAsNode } from '../config/runAsNode.js';
 import { execFile } from 'child_process';
 import crypto from 'crypto';
 import { once } from 'events';
@@ -347,6 +348,8 @@ staged=${shQuote(staged)}
 incoming=${shQuote(incoming)}
 backup=${shQuote(backup)}
 relaunch=${relaunch ? 1 : 0}
+# started as plain Node by Electron's binary, the app would quit at once (config/runAsNode.js)
+unset ELECTRON_RUN_AS_NODE
 say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 start() { if [ "$relaunch" = 1 ]; then open "$bundle"; fi; }
 n=0
@@ -390,7 +393,11 @@ export function launchSwap({ updatesDir, spawn, ...options }) {
   fs.writeFileSync(file, script, { mode: 0o700 });
   const log = fs.openSync(path.join(updatesDir, 'swap.log'), 'a');
   try {
-    spawn('/bin/sh', [file], { detached: true, stdio: ['ignore', log, log] }).unref();
+    spawn('/bin/sh', [file], {
+      detached: true,
+      stdio: ['ignore', log, log],
+      env: withoutRunAsNode(process.env),
+    }).unref();
   } finally {
     fs.closeSync(log);
   }
