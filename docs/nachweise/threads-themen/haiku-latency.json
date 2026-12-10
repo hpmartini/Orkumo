@@ -1,0 +1,165 @@
+{
+  "model": "haiku",
+  "n": 22,
+  "errors": 0,
+  "p50": 1657,
+  "p95": 2522,
+  "max": 3078,
+  "apiKeyInEnv": false,
+  "rows": [
+    {
+      "message": "Please draft the newsletter for January",
+      "ms": 1250,
+      "thread": "t1",
+      "newTopic": null,
+      "confidence": 0.95
+    },
+    {
+      "message": "Book a venue for the offsite in March",
+      "ms": 1657,
+      "thread": "t2",
+      "newTopic": null,
+      "confidence": 0.9
+    },
+    {
+      "message": "The invoice PDF misses the VAT id",
+      "ms": 1819,
+      "thread": "t3",
+      "newTopic": null,
+      "confidence": 0.9
+    },
+    {
+      "message": "Add \"sneaker\" as a synonym for \"trainer\"",
+      "ms": 1246,
+      "thread": "t4",
+      "newTopic": null,
+      "confidence": 0.92
+    },
+    {
+      "message": "Wie weit ist der Newsletter-Entwurf?",
+      "ms": 1909,
+      "thread": "t1",
+      "newTopic": null,
+      "confidence": 0.95
+    },
+    {
+      "message": "Can we move the offsite to April?",
+      "ms": 1802,
+      "thread": "t2",
+      "newTopic": null,
+      "confidence": 0.95
+    },
+    {
+      "message": "Write the onboarding guide for new hires",
+      "ms": 3078,
+      "thread": null,
+      "newTopic": "onboarding-guide",
+      "confidence": 0.6
+    },
+    {
+      "message": "Thanks!",
+      "ms": 1809,
+      "thread": null,
+      "newTopic": null,
+      "confidence": 0.9
+    },
+    {
+      "message": "The footer of the invoice overlaps the total on page 2",
+      "ms": 1490,
+      "thread": "t3",
+      "newTopic": null,
+      "confidence": 0.93
+    },
+    {
+      "message": "Search returns nothing for \"tshirt\" without the hyphen",
+      "ms": 2007,
+      "thread": "t4",
+      "newTopic": null,
+      "confidence": 0.85
+    },
+    {
+      "message": "Schick mir bitte den Stand der Rechnungsvorlage",
+      "ms": 1371,
+      "thread": "t3",
+      "newTopic": null,
+      "confidence": 0.9
+    },
+    {
+      "message": "Who is responsible for the backup restore drill?",
+      "ms": 1399,
+      "thread": null,
+      "newTopic": "backup-restore-drill",
+      "confidence": 0.9
+    },
+    {
+      "message": "Newsletter: add the product update section",
+      "ms": 2218,
+      "thread": "t1",
+      "newTopic": null,
+      "confidence": 0.95
+    },
+    {
+      "message": "Catering options for the team offsite, vegetarian please",
+      "ms": 1266,
+      "thread": "t2",
+      "newTopic": null,
+      "confidence": 0.93
+    },
+    {
+      "message": "Plan the disk alert thresholds for the database hosts",
+      "ms": 1752,
+      "thread": null,
+      "newTopic": "db-disk-alert-thresholds",
+      "confidence": 0.9
+    },
+    {
+      "message": "Typo tolerance for product names",
+      "ms": 2162,
+      "thread": "t4",
+      "newTopic": null,
+      "confidence": 0.6
+    },
+    {
+      "message": "Good morning",
+      "ms": 1610,
+      "thread": null,
+      "newTopic": null,
+      "confidence": 0.9
+    },
+    {
+      "message": "Prepare the tax rates for 2027 in the billing service",
+      "ms": 2522,
+      "thread": "t3",
+      "newTopic": null,
+      "confidence": 0.6
+    },
+    {
+      "message": "Can the newsletter go out on Tuesday instead?",
+      "ms": 1222,
+      "thread": "t1",
+      "newTopic": null,
+      "confidence": 0.95
+    },
+    {
+      "message": "Agenda for the offsite: retro, roadmap, dinner",
+      "ms": 1388,
+      "thread": "t2",
+      "newTopic": null,
+      "confidence": 0.95
+    },
+    {
+      "message": "Synonyme für Hose: Jeans, Chino",
+      "ms": 1391,
+      "thread": "t4",
+      "newTopic": null,
+      "confidence": 0.95
+    },
+    {
+      "message": "Set up the release notes for version 4.3",
+      "ms": 1679,
+      "thread": null,
+      "newTopic": "release-notes-4-3",
+      "confidence": 0.85
+    }
+  ]
+}

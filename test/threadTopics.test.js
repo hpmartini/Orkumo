@@ -224,6 +224,49 @@ describe('AC-3 split a second topic off, undo with one click, nothing lost', () 
     expect(store.state('lead').topics.suggestions).toEqual([]);
   });
 
+  it('messages the model moved into the thread count as its topic: one stray one is a split, not a merge', () => {
+    const { store, threads } = setup(['Offsite']);
+    const off = threads[0];
+    // two main-chat messages the model sends to a new "newsletter" thread, then one about the
+    // offsite written inside that thread
+    const first = [
+      user('m1', 'newsletter draft', T0 + 1),
+      user('m2', 'newsletter section', T0 + 2),
+    ];
+    run(store, first, {
+      m1: { thread: null, newTopic: { slug: 'newsletter', name: 'Newsletter' }, confidence: 0.93 },
+      m2: { thread: null, newTopic: { slug: 'newsletter', name: 'Newsletter' }, confidence: 0.93 },
+    });
+    const news = store.state('lead').threads.find((t) => t.slug === 'newsletter');
+    const items = [...first, user('m3', `${news.tag}\nbook the offsite venue`, T0 + 3)];
+    const { topics } = run(store, items, { m3: { thread: off.id, confidence: 0.9 } });
+    expect(topics.suggestions).toHaveLength(1);
+    expect(topics.suggestions[0]).toMatchObject({ kind: 'split', thread: news.id, keys: ['m3'] });
+  });
+
+  it('undo of a split gives each message its state back; answers stay answers', () => {
+    const { store, threads } = setup(['Billing']);
+    const tag = threads[0].tag;
+    const items = [
+      user('u1', `${tag}\nInvoice layout`, T0 + 1),
+      user('u2', `${tag}\nnewsletter template`, T0 + 3),
+      answer('a2', `${tag}\nok`, T0 + 4),
+    ];
+    const { topics } = run(store, items, {
+      u1: { thread: threads[0].id, confidence: 0.95 },
+      u2: { thread: null, newTopic: { slug: 'newsletter', name: 'Newsletter' }, confidence: 0.9 },
+    });
+    const was = structuredClone(store.state('lead').topics.entries);
+    const op = store.topics('lead', (doc, add) =>
+      applySuggestion(doc, routed(store, items), topics.suggestions[0].id, add)
+    );
+    expect(store.state('lead').topics.entries.a2.by).toBe('turn');
+    expect(Object.keys(topicsView(store.state('lead').topics).entries)).toEqual(['u1', 'u2']);
+    store.topics('lead', (doc) => undoOp(doc, op.id));
+    const now = store.state('lead').topics.entries;
+    for (const k of ['u1', 'u2', 'a2']) expect({ ...now[k], at: 0 }).toEqual({ ...was[k], at: 0 });
+  });
+
   it('dismiss keeps it away', () => {
     const { store, threads } = setup(['Billing']);
     const items = [user('u2', `${threads[0].tag}\nnewsletter`, T0 + 3)];
@@ -237,6 +280,20 @@ describe('AC-3 split a second topic off, undo with one click, nothing lost', () 
 });
 
 describe('AC-4 merge two threads on one topic, undo with one click, nothing lost', () => {
+  it('half a thread on another thread is a split, not a merge (most = more than half)', () => {
+    const { store, threads } = setup(['Search', 'Search 2']);
+    const [a, b] = threads;
+    const items = [
+      user('u1', `${b.tag}\nIndex size`, T0 + 1),
+      user('u2', `${b.tag}\nSynonym list for shoes`, T0 + 2),
+    ];
+    const { topics } = run(store, items, {
+      u1: { thread: b.id, confidence: 0.95 },
+      u2: { thread: a.id, confidence: 0.9 },
+    });
+    expect(topics.suggestions.map((s) => s.kind)).toEqual(['split']);
+  });
+
   it('most of a thread on another thread → merge suggestion', () => {
     const { store, threads } = setup(['Search', 'Search 2']);
     const [a, b] = threads;

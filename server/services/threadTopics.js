@@ -188,18 +188,25 @@ export function recomputeSuggestions(doc, now = Date.now()) {
   const live = new Set(
     doc.threads.filter((t) => !t.closed && finalOf(t.id, merged) === t.id).map((t) => t.id)
   );
+  // a thread's messages: written in it (tag, CLI) and moved into it (model or user route); only
+  // the ones written in it can belong elsewhere, the moved ones are on its topic by verdict or word
   const byThread = new Map();
   for (const [key, e] of Object.entries(topics.entries)) {
-    if (e.by !== 'tag' || !live.has(e.thread)) continue;
-    if (topics.routes[key]) continue;
-    const list = byThread.get(e.thread) ?? [];
-    list.push({ key, ...e });
-    byThread.set(e.thread, list);
+    if (e.by === 'turn') continue;
+    const route = topics.routes[key];
+    const own = !route && (e.by === 'tag' || e.by === 'user');
+    const where = route ? finalOf(route.to, merged) : own ? finalOf(e.thread, merged) : null;
+    if (!where || !live.has(where)) continue;
+    const list = byThread.get(where) ?? [];
+    list.push({ key, ...e, moved: !!route });
+    byThread.set(where, list);
   }
   const next = [];
   for (const [thread, list] of byThread) {
-    const judged = list.filter((e) => e.status === 'kept' || e.status === 'suggested');
-    const away = judged.filter((e) => e.status === 'suggested' && e.suggest);
+    const judged = list.filter(
+      (e) => e.moved || e.status === 'kept' || e.status === 'suggested' || e.status === 'fixed'
+    );
+    const away = judged.filter((e) => !e.moved && e.status === 'suggested' && e.suggest);
     const groups = new Map();
     for (const e of away) {
       const target = e.suggest.thread ? finalOf(e.suggest.thread, merged) : null;
@@ -211,7 +218,7 @@ export function recomputeSuggestions(doc, now = Date.now()) {
       groups.set(id, g);
     }
     for (const g of groups.values()) {
-      const mergeIt = g.target && live.has(g.target) && g.keys.length * 2 >= judged.length;
+      const mergeIt = g.target && live.has(g.target) && g.keys.length * 2 > judged.length;
       const s = mergeIt
         ? { kind: 'merge', thread, into: g.target, confidence: g.confidence }
         : {
@@ -303,19 +310,22 @@ const pushOp = (topics, op) => {
 /** Routes `keys` (and the answers of their turns) to `to` as the user's word; the step to undo */
 function routeKeys(doc, entries, keys, to, now) {
   const topics = doc.topics;
-  const before = {};
+  const before = { routes: {}, entries: {} };
   const all = [...new Set(keys.flatMap((k) => [k, ...turnAnswers(entries, k)]))];
   for (const key of all) {
-    before[key] = topics.routes[key] ?? null;
-    topics.routes[key] = { to, by: 'user' };
+    before.routes[key] = topics.routes[key] ?? null;
     const e = topics.entries[key];
-    if (e) {
-      e.status = 'fixed';
-      e.by = 'user';
-      e.thread = to;
-      e.at = now;
-      delete e.suggest;
-    }
+    before.entries[key] = e ? { ...e } : null;
+    // an answer follows its prompt and stays an answer (never a message of its own)
+    const turn = e?.by === 'turn';
+    topics.routes[key] = { to, by: turn ? 'turn' : 'user' };
+    if (!e) continue;
+    e.thread = to;
+    e.at = now;
+    if (turn) continue;
+    e.status = 'fixed';
+    e.by = 'user';
+    delete e.suggest;
   }
   return before;
 }
@@ -353,7 +363,7 @@ export function assignEntry(doc, entries, key, to, addThread, now = Date.now()) 
     to: target,
     created,
     at: now,
-    before: { routes: before, merged: {} },
+    before: { ...before, merged: {} },
   });
 }
 
@@ -394,7 +404,7 @@ export function applySuggestion(doc, entries, id, addThread, now = Date.now()) {
     to: target,
     created,
     at: now,
-    before: { routes: before, merged: {} },
+    before: { ...before, merged: {} },
   });
 }
 
@@ -419,11 +429,8 @@ export function undoOp(doc, id, now = Date.now()) {
   for (const [key, was] of Object.entries(op.before.routes)) {
     if (was) topics.routes[key] = was;
     else delete topics.routes[key];
-    const e = topics.entries[key];
-    if (e) {
-      e.thread = was?.to ?? 'main';
-      e.at = now;
-    }
+    const entry = op.before.entries?.[key];
+    if (entry) topics.entries[key] = { ...entry, at: now };
   }
   for (const [thread, was] of Object.entries(op.before.merged)) {
     if (was) topics.merged[thread] = was;

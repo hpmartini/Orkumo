@@ -49,7 +49,12 @@ describe('topic classifier (AC-7)', () => {
       CLAUDE_JOB_DIR: '/j',
       CLAUDECODE: '1',
     });
-    expect(env).toEqual({ PATH: '/bin', HOME: '/home/demo' });
+    // no telemetry or update check on the way: one call stays under the 3 s bound (AC-7)
+    expect(env).toEqual({
+      PATH: '/bin',
+      HOME: '/home/demo',
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    });
   });
 
   it('maps the model reference back to the thread id, and reads a new topic as a slug', () => {
