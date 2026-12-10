@@ -1,0 +1,1564 @@
+{
+  "rows": [
+    {
+      "id": "mode:Status",
+      "src": "App.tsx:68 HOST_TABS / module modes (activity bar)",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "mode:Board",
+      "src": "App.tsx:68 HOST_TABS / module modes (activity bar)",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "mode:Issues",
+      "src": "App.tsx:68 HOST_TABS / module modes (activity bar)",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "mode:Pull Requests",
+      "src": "App.tsx:68 HOST_TABS / module modes (activity bar)",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "mode:Code",
+      "src": "App.tsx:68 HOST_TABS / module modes (activity bar)",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "mode:Agent map",
+      "src": "App.tsx:68 HOST_TABS / module modes (activity bar)",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "title:dashboard",
+      "src": "App.tsx:130 TitleBar rocket → /dashboard",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3826,
+          "scrollMax": 3826,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "route:usage",
+      "src": "App.tsx:368 UsageCard → /usage",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "dialog:settings",
+      "src": "App.tsx:469 AdminPanel (Settings)",
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": true,
+      "thread": true,
+      "selection": true,
+      "remount": false,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw9",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw9",
+          "markInput": "vw9"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw9",
+          "markInput": "vw9"
+        }
+      }
+    },
+    {
+      "id": "dialog:palette",
+      "src": "App.tsx:262 command palette (⌘P)",
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": true,
+      "thread": true,
+      "selection": true,
+      "remount": false,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw9",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw9",
+          "markInput": "vw9"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw9",
+          "markInput": "vw9"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw10",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw10",
+          "markInput": "vw10"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw10",
+          "markInput": "vw10"
+        }
+      }
+    },
+    {
+      "id": "palette:board→agents",
+      "src": "App.tsx:231 palette \"Open board\", then \"Open agents view\"",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw10",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw10",
+          "markInput": "vw10"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw10",
+          "markInput": "vw10"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "dialog:new-task",
+      "src": "AgentsView.tsx:3464 TaskComposerModal",
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": true,
+      "thread": true,
+      "selection": true,
+      "remount": false,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw12",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw12",
+          "markInput": "vw12"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw12",
+          "markInput": "vw12"
+        }
+      }
+    },
+    {
+      "id": "dialog:main-agent",
+      "src": "AgentsView.tsx:3392 MainAgentDialog",
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": true,
+      "thread": true,
+      "selection": true,
+      "remount": false,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw12",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw12",
+          "markInput": "vw12"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw12",
+          "markInput": "vw12"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw13",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw13",
+          "markInput": "vw13"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw13",
+          "markInput": "vw13"
+        }
+      }
+    },
+    {
+      "id": "tab:click",
+      "src": "AgentWorkspace.tsx:966 agent tab t2 → t1",
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": true,
+      "thread": true,
+      "selection": true,
+      "remount": false,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw13",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw13",
+          "markInput": "vw13"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw13",
+          "markInput": "vw13"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw14",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw14",
+          "markInput": "vw14"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw14",
+          "markInput": "vw14"
+        }
+      }
+    },
+    {
+      "id": "tab:cmd-digit",
+      "src": "AgentWorkspace.tsx:357 ⌘2 → ⌘1",
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": true,
+      "thread": true,
+      "selection": true,
+      "remount": false,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw14",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw14",
+          "markInput": "vw14"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw14",
+          "markInput": "vw14"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw15",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw15",
+          "markInput": "vw15"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw15",
+          "markInput": "vw15"
+        }
+      }
+    },
+    {
+      "id": "tab:from-route",
+      "src": "AgentsView.tsx:3315 tab picked on another route (board → t1)",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw15",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw15",
+          "markInput": "vw15"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw15",
+          "markInput": "vw15"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "pane:inbox",
+      "src": "PaneMailbox.tsx:805 Inbox in the orchestrator pane",
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": true,
+      "thread": true,
+      "selection": true,
+      "remount": false,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "d5637067",
+        "domActive": "d5637067",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "d5637067",
+        "domActive": "d5637067",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw17",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw17",
+          "markInput": "vw17"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw17",
+          "markInput": "vw17"
+        }
+      }
+    },
+    {
+      "id": "pane:status",
+      "src": "PaneModeActions.tsx:110 \"Show in Status\" (module pane view)",
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": true,
+      "thread": true,
+      "selection": true,
+      "remount": false,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "d5637067",
+        "domActive": "d5637067",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw17",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw17",
+          "markInput": "vw17"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw17",
+          "markInput": "vw17"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "d5637067",
+        "domActive": "d5637067",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw18",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw18",
+          "markInput": "vw18"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw18",
+          "markInput": "vw18"
+        }
+      }
+    },
+    {
+      "id": "pane:terminal↔ui",
+      "src": "AgentWorkspace.tsx:587 Terminal view ↔ UI view",
+      "error": null,
+      "draft": false,
+      "split": true,
+      "scroll": true,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "d5637067",
+        "domActive": "d5637067",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw18",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw18",
+          "markInput": "vw18"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw18",
+          "markInput": "vw18"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "d5637067",
+        "domActive": "d5637067",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw19",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw19",
+          "markInput": "vw19"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "panel:peek",
+      "src": "AgentsView.tsx:3366 PeekPanel beside the workspace (rail Peek, toggled)",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw19",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw19",
+          "markInput": "vw19"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "palette:reload-modules",
+      "src": "App.tsx:249 palette \"Reload modules\" (modes refetched)",
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": true,
+      "thread": true,
+      "selection": true,
+      "remount": false,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw21",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw21",
+          "markInput": "vw21"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw21",
+          "markInput": "vw21"
+        }
+      }
+    },
+    {
+      "id": "rail:toggle",
+      "src": "AgentsView.tsx toggleRail (⌘B)",
+      "error": null,
+      "draft": true,
+      "split": true,
+      "scroll": true,
+      "thread": true,
+      "selection": true,
+      "remount": false,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw21",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw21",
+          "markInput": "vw21"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw21",
+          "markInput": "vw21"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw22",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw22",
+          "markInput": "vw22"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw22",
+          "markInput": "vw22"
+        }
+      }
+    },
+    {
+      "id": "window:narrow",
+      "src": "AgentWorkspace.tsx:640 window narrower than two panes",
+      "error": null,
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": "vw22",
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": "vw22",
+          "markInput": "vw22"
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": "vw22",
+          "markInput": "vw22"
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4006,
+          "scrollMax": 4006,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3828,
+          "scrollMax": 3828,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    },
+    {
+      "id": "reload",
+      "src": "useAgentWorkspace.ts (localStorage) + ui-state store",
+      "draft": false,
+      "split": false,
+      "scroll": false,
+      "thread": false,
+      "selection": true,
+      "remount": true,
+      "before": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 38,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "Entwurf links",
+          "scroll": 2229,
+          "scrollMax": 4029,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "Entwurf rechts im Thread",
+          "scroll": 0,
+          "scrollMax": 0,
+          "thread": "To: Shop · Checkout flow",
+          "markPane": null,
+          "markInput": null
+        }
+      },
+      "after": {
+        "tree": "{\"id\":\"s1\",\"dir\":\"row\",\"children\":[{\"id\":\"s2\",\"pane\":\"18191bfa\"},{\"id\":\"s3\",\"pane\":\"d5637067\"}]}",
+        "activeTab": "t1",
+        "activePane": "18191bfa",
+        "domActive": "18191bfa",
+        "orientation": "horizontal",
+        "leftShare": 50,
+        "markPanel": null,
+        "left": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 4004,
+          "scrollMax": 4004,
+          "thread": null,
+          "markPane": null,
+          "markInput": null
+        },
+        "right": {
+          "mounted": true,
+          "draft": "",
+          "scroll": 3826,
+          "scrollMax": 3826,
+          "thread": "To: Main",
+          "markPane": null,
+          "markInput": null
+        }
+      }
+    }
+  ],
+  "errors": []
+}
