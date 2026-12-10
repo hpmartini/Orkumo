@@ -2,6 +2,7 @@
 
 Vertrag: `~/MAGOS/briefings/2026-12-10-orkumo-threads-themen.md` · Bericht: `~/MAGOS/system/runs/handoff/orkumo-threads-themen.md` · Stand 2026-12-10
 agents-ui Branch `feat/threads-themen` (Kopf 26b4fd6, PR hpmartini/agents-ui#42), Orkumo Branch `feat/threads-themen` (Pin auf 26b4fd6, PR hpmartini/Orkumo#404).
+Nachtrag: agents-ui main (v0.4.77, #40 + #41) in #42 gemergt → Kopf 77f26eb, MERGEABLE/CLEAN; Typecheck grün, Tests 1217/1217, Themen-e2e 15/15 gegen 77f26eb (lokaler Pin, nicht committet). Orkumo-Pin folgt mit v0.4.78.
 e2e: `bash scripts/review/topics-fixture.sh`, `bash scripts/review/topics-instance.sh start` (Ports 3672/5672, Demo-Datenverzeichnis `/Users/Shared/orkumo-demo/thrd-topics`, Test-Postfach-DB), `NODE_PATH=/opt/homebrew/lib/node_modules node scripts/review/topics-e2e.cjs http://localhost:5672 http://127.0.0.1:3672 <out> /Users/Shared/orkumo-demo/thrd-topics`.
 
 | ID    | Befehl / Artefakt                                                                                                                                                                                                           | Ergebnis                                                                                                                                                                |
