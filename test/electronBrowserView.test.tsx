@@ -190,4 +190,63 @@ describe('ElectronBrowserView navigation (#182)', () => {
     await waitFor(() => expect(api.resize).toHaveBeenLastCalledWith(expect.any(String), open));
     unmount();
   });
+
+  describe('pane views (viewKey)', () => {
+    const exists = () => Promise.resolve({ success: false, error: 'View already exists' });
+    const setup = () => {
+      const api = {
+        create: vi.fn(ok),
+        navigate: vi.fn(ok),
+        destroy: vi.fn(ok),
+        resize: vi.fn(ok),
+      };
+      (window as unknown as { electronAPI: unknown }).electronAPI = { browserView: api };
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        x: 0,
+        y: 0,
+        width: 800,
+        height: 600,
+        top: 0,
+        left: 0,
+        right: 800,
+        bottom: 600,
+        toJSON: () => ({}),
+      } as never);
+      return api;
+    };
+
+    it('a remount in the same commit (split) takes the view over without loading again', async () => {
+      const api = setup();
+      const first = render(<ElectronBrowserView url="https://a.test/" appId="" viewKey="k1" />);
+      await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
+      api.create.mockImplementation(exists);
+      api.destroy.mockClear();
+      api.navigate.mockClear();
+      first.unmount();
+      render(<ElectronBrowserView url="https://a.test/" appId="" viewKey="k1" />);
+      await waitFor(() => expect(api.create).toHaveBeenCalledTimes(2));
+      await new Promise((r) => setTimeout(r, 1200));
+      expect(api.destroy).not.toHaveBeenCalled();
+      expect(api.navigate).not.toHaveBeenCalled();
+    });
+
+    it('a new pane under a used id (closed tab, reload) gets a fresh view, not the old page', async () => {
+      const api = setup();
+      const first = render(<ElectronBrowserView url="https://a.test/" appId="" viewKey="k2" />);
+      await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
+      first.unmount();
+      // the user opens a new tab later, while main may still hold a view under that id
+      await new Promise((r) => setTimeout(r, 300));
+      api.destroy.mockClear();
+      render(<ElectronBrowserView url="https://b.test/" appId="" viewKey="k2" />);
+      await waitFor(() => expect(api.create).toHaveBeenCalledTimes(2));
+      expect(api.destroy).toHaveBeenCalledWith('browser-pane-k2');
+      expect(api.destroy.mock.invocationCallOrder[0]).toBeLessThan(
+        api.create.mock.invocationCallOrder[1]
+      );
+      await waitFor(() =>
+        expect(api.navigate).toHaveBeenLastCalledWith('browser-pane-k2', 'https://b.test/')
+      );
+    });
+  });
 });

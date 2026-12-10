@@ -143,6 +143,8 @@ export const renderOrkumoBrowser: NonNullable<AgentsHost['renderBrowser']> = ({
 }) => (
   // No app id: the preview's logger injection is per managed app
   <BrowserPreviewPanel
+    // a pane that gets a new id (a view opened into it) is a new page, not the old view
+    key={paneId}
     url={url}
     appId=""
     viewKey={paneId}

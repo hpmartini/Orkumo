@@ -14,8 +14,12 @@ interface ElectronBrowserViewProps extends BrowserChromeProps {
   viewKey?: string;
 }
 
-/** A pane that unmounts mounts again within the same commit when it is split or moved */
-const REMOUNT_GRACE_MS = 1000;
+/**
+ * A pane that is split or moved unmounts and mounts again in the same commit; only such a
+ * remount takes its view over. Kept short so a tab opened later under a freed pane id
+ * (closed tab) never shows the closed tab's page.
+ */
+const REMOUNT_GRACE_MS = 100;
 const pendingDestroy = new Map<string, ReturnType<typeof setTimeout>>();
 const HIDDEN = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -99,6 +103,7 @@ export const ElectronBrowserView = ({
 
     const viewId = viewIdRef.current;
     let mounted = true;
+    const remount = pendingDestroy.has(viewId);
     clearTimeout(pendingDestroy.get(viewId));
     pendingDestroy.delete(viewId);
 
@@ -108,6 +113,10 @@ export const ElectronBrowserView = ({
 
       setIsLoading(true);
       setError(null);
+
+      // A view main still holds under this id (closed pane, reloaded renderer) is not this pane's
+      if (viewKey && !remount) await api.destroy(viewId).catch(() => undefined);
+      if (!mounted) return;
 
       // Create the BrowserView
       const createResult = await api.create(viewId, bounds);
@@ -121,7 +130,7 @@ export const ElectronBrowserView = ({
           return;
         }
         // This pane's own view, kept over a remount: main re-reported its page and history
-        if (viewKey) {
+        if (remount) {
           setIsLoading(false);
           return;
         }
@@ -141,7 +150,11 @@ export const ElectronBrowserView = ({
       setIsLoading(false);
     };
 
-    initBrowserView();
+    initBrowserView().catch((err: unknown) => {
+      if (!mounted) return;
+      setError(err instanceof Error ? err.message : String(err));
+      setIsLoading(false);
+    });
 
     // Cleanup on unmount; a pane's view only hides first, the pane may mount again (split)
     return () => {

@@ -317,14 +317,19 @@ async function chordInsideView(app, main) {
   // the split remounts the browser pane: it keeps its native view, page and history
   await wait(1500);
   const viewAfter = await firstView(app);
+  const toolbarAfter = viewBefore
+    ? await toolbarAt(main, viewBefore.url.replace(/^.*\//, '/'))
+    : null;
   check(
     'AC-1 Browser: the split pane keeps its page and history',
     !!viewBefore &&
       viewAfter?.id === viewBefore.id &&
       viewAfter.url === viewBefore.url &&
       viewAfter.canGoForward === viewBefore.canGoForward &&
-      viewAfter.canGoBack === viewBefore.canGoBack,
-    { viewBefore, viewAfter }
+      viewAfter.canGoBack === viewBefore.canGoBack &&
+      toolbarAfter?.field === viewBefore.url &&
+      toolbarAfter.forward === viewBefore.canGoForward,
+    { viewBefore, viewAfter, toolbarAfter }
   );
   await main.keyboard.press('Escape');
   await main.keyboard.press('Escape');

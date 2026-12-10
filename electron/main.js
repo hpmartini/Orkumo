@@ -684,16 +684,19 @@ function setupIpcHandlers() {
     const existing = browserViews.get(viewId);
     if (existing) {
       // A remounted pane (split, move) takes its view over: show it again, report page and history
-      existing.view.setBounds({
-        x: Math.round(bounds.x),
-        y: Math.round(bounds.y),
-        width: Math.round(bounds.width),
-        height: Math.round(bounds.height),
-      });
-      mainWindow.webContents.send('browser-view-nav', {
-        viewId,
-        ...navState(existing.view.webContents),
-      });
+      try {
+        existing.view.setBounds({
+          x: Math.round(bounds.x),
+          y: Math.round(bounds.y),
+          width: Math.round(bounds.width),
+          height: Math.round(bounds.height),
+        });
+        const state = navState(existing.view.webContents);
+        // before its first load commits a view has no page to report yet
+        if (state.url) mainWindow.webContents.send('browser-view-nav', { viewId, ...state });
+      } catch (error) {
+        return { success: false, error: error.message };
+      }
       return { success: false, error: 'View already exists' };
     }
 
