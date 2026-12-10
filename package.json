@@ -9,7 +9,7 @@
   ],
   "version": "1.0.0",
   "type": "module",
-  "main": "electron/main.js",
+  "main": "electron/start.js",
   "scripts": {
     "postinstall": "node scripts/patch-node-pty.cjs",
     "dev": "concurrently \"bun run server\" \"bun run client\" \"bun run code-server\"",

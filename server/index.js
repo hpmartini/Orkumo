@@ -143,9 +143,13 @@ import {
   MODEL_NAME_RE,
 } from '../config/harnesses.js';
 import { DISPATCH_PROMPT_MAX } from '../config/limits.js';
+import { dropRunAsNode } from '../config/runAsNode.js';
 
 // Load environment variables from .env.local
 dotenv.config({ path: '.env.local' });
+// read only at the start of this process (an Electron fork): agent shells, `open` and other children
+// must not inherit it, or an Orkumo started from them runs as plain Node and quits (AC-9)
+dropRunAsNode(process.env);
 
 // Before anything reads it: CORS, auth, the listen host, modules
 remoteAccess.applyRemoteSetting(settingsService.getSettings().remoteAccess === true);

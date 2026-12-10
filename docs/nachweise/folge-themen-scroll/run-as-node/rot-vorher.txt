@@ -1,0 +1,13 @@
+after 10 s: app processes: none windows: 0
+--- output
+file:///Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/folge-vorher/electron/main.js:4
+  BrowserView,
+  ^^^^^^^^^^^
+SyntaxError: The requested module 'electron' does not provide an export named 'BrowserView'
+    at ModuleJob._instantiate (node:internal/modules/esm/module_job:226:21)
+    at async ModuleJob.run (node:internal/modules/esm/module_job:335:5)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:665:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:132:5)
+
+Node.js v22.21.1
+exit 1
