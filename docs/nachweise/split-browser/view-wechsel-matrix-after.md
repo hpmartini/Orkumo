@@ -1,6 +1,6 @@
-# View-Wechsel × Zustand (after)
+# View-Wechsel × Zustand (final)
 
-2026-12-10T17:11:45.772Z · http://localhost:5691 · Split-Tab Changelog draft | Release 4.2 orchestrator (Fixture)
+2026-12-10T18:32:38.741Z · http://localhost:5691 · Split-Tab Changelog draft | Release 4.2 orchestrator (Fixture)
 
 | Wechsel                  | Quelle                                                                                  | Entwurf    | Split | Scroll     | Threads    | Pane-Auswahl | Remount | Fehler |
 | ------------------------ | --------------------------------------------------------------------------------------- | ---------- | ----- | ---------- | ---------- | ------------ | ------- | ------ |
