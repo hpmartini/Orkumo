@@ -131,6 +131,33 @@ const views = (app) =>
       .filter((k) => k.webContents && k.webContents !== w.webContents)
       .map((k) => k.webContents.getURL());
   });
+/** Page and history of the first native view, with its webContents id */
+const firstView = (app) =>
+  app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((x) => x.getBounds().height > 200);
+    const wc = (w.contentView?.children || []).find(
+      (k) => k.webContents && k.webContents !== w.webContents
+    )?.webContents;
+    return wc
+      ? {
+          id: wc.id,
+          url: wc.getURL(),
+          canGoBack: wc.navigationHistory.canGoBack(),
+          canGoForward: wc.navigationHistory.canGoForward(),
+        }
+      : null;
+  });
+/** The browser toolbar's address field and Forward button, once the view reported its page */
+const toolbarAt = async (main, suffix) => {
+  const url = main.getByRole('textbox', { name: 'URL', exact: true }).first();
+  const forward = main.getByRole('button', { name: 'Forward', exact: true }).first();
+  for (let i = 0; i < 20; i++) {
+    const field = await url.inputValue();
+    if (field.endsWith(suffix)) return { field, forward: await forward.isEnabled() };
+    await wait(200);
+  }
+  return { field: await url.inputValue(), forward: await forward.isEnabled() };
+};
 const viewAt = async (app, suffix) => {
   for (let i = 0; i < 30; i++) {
     if ((await views(app)).some((u) => u.endsWith(suffix))) return true;
@@ -179,8 +206,13 @@ async function browserTabs(app, main) {
   await wait(500);
   await main.getByRole('button', { name: 'Back', exact: true }).click();
   const backToA = await viewAt(app, '/a');
+  const toolbar = await toolbarAt(main, '/a');
   await shot(app, 'app-ac5-back');
-  check('AC-5 Back returns to the previous page', atB && backToA, { atB, backToA });
+  check(
+    'AC-5 Back returns to the previous page, address and Forward follow',
+    atB && backToA && toolbar.field.endsWith('/a') && toolbar.forward,
+    { atB, backToA, ...toolbar }
+  );
 
   // a page that replaces itself on load: Back still lands on /a, the address shows /b
   await main.getByRole('textbox', { name: 'URL', exact: true }).fill(`${pages}/redirect`);
@@ -188,6 +220,16 @@ async function browserTabs(app, main) {
   const redirected = await viewAt(app, '/b');
   await wait(1200);
   const field = await main.getByRole('textbox', { name: 'URL', exact: true }).inputValue();
+  const entries = await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((x) => x.getBounds().height > 200);
+    const h = (w.contentView?.children || []).find(
+      (k) => k.webContents && k.webContents !== w.webContents
+    ).webContents.navigationHistory;
+    return {
+      at: h.getActiveIndex(),
+      urls: h.getAllEntries().map((e) => e.url.replace(/^.*\//, '/')),
+    };
+  });
   await main.getByRole('button', { name: 'Back', exact: true }).click();
   const backAfterRedirect = await viewAt(app, '/a');
   check(
@@ -197,6 +239,7 @@ async function browserTabs(app, main) {
       redirected,
       field,
       backAfterRedirect,
+      entries,
     }
   );
 
@@ -223,6 +266,7 @@ async function chordInsideView(app, main) {
   await wait(800);
   const before = activeTab(await workspace(main));
   const browserPane = before.panes[0];
+  const viewBefore = await firstView(app);
   const focused = await app.evaluate(({ app: electronApp, BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows().find((x) => x.getBounds().height > 200);
     // focus is per window: without it no webContents reports focus, whichever has the keys
@@ -270,6 +314,18 @@ async function chordInsideView(app, main) {
     .getByRole('combobox', { name: 'Search agents, sessions and views' })
     .inputValue();
   check('AC-1 Browser: keys after the chord reach the picker', typed === 'boa', { typed });
+  // the split remounts the browser pane: it keeps its native view, page and history
+  await wait(1500);
+  const viewAfter = await firstView(app);
+  check(
+    'AC-1 Browser: the split pane keeps its page and history',
+    !!viewBefore &&
+      viewAfter?.id === viewBefore.id &&
+      viewAfter.url === viewBefore.url &&
+      viewAfter.canGoForward === viewBefore.canGoForward &&
+      viewAfter.canGoBack === viewBefore.canGoBack,
+    { viewBefore, viewAfter }
+  );
   await main.keyboard.press('Escape');
   await main.keyboard.press('Escape');
 }

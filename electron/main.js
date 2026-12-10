@@ -18,7 +18,13 @@ import { serverExecArgv, serverForkEnv, sendSecretWhenReady } from './serverFork
 import dotenv from 'dotenv';
 import { isValidExternalUrl, validateDialogOptions, windowOpenRoute } from './validation.js';
 import { APP_NAME, LEGACY_USER_DATA_DIR } from './constants.js';
-import { wireBrowserViewNav, goHistory, wireViewPopups, setAppChords } from './browserViewNav.js';
+import {
+  wireBrowserViewNav,
+  goHistory,
+  wireViewPopups,
+  setAppChords,
+  navState,
+} from './browserViewNav.js';
 import { persistSessionCookies } from './cookiePersistence.js';
 import { PORTS } from '../config/defaults.js';
 import electronUpdater from 'electron-updater';
@@ -675,7 +681,19 @@ function setupIpcHandlers() {
       return { success: false, error: 'Main window not available' };
     }
 
-    if (browserViews.has(viewId)) {
+    const existing = browserViews.get(viewId);
+    if (existing) {
+      // A remounted pane (split, move) takes its view over: show it again, report page and history
+      existing.view.setBounds({
+        x: Math.round(bounds.x),
+        y: Math.round(bounds.y),
+        width: Math.round(bounds.width),
+        height: Math.round(bounds.height),
+      });
+      mainWindow.webContents.send('browser-view-nav', {
+        viewId,
+        ...navState(existing.view.webContents),
+      });
       return { success: false, error: 'View already exists' };
     }
 

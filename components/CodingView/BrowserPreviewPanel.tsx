@@ -23,6 +23,8 @@ import {
 interface BrowserPreviewPanelProps extends BrowserChromeProps {
   url: string;
   appId: string;
+  /** Workspace pane id: keeps the native view (page, history) over a remount */
+  viewKey?: string;
   /** Controlled devtools visibility */
   showDevTools?: boolean;
   /** Callback when devtools visibility changes */
@@ -48,6 +50,7 @@ const MAX_LOGS = 500;
 export const BrowserPreviewPanel = ({
   url,
   appId,
+  viewKey,
   showDevTools: controlledShowDevTools,
   onShowDevToolsChange,
   activeTab: controlledActiveTab,
@@ -66,7 +69,7 @@ export const BrowserPreviewPanel = ({
 
   // If running in Electron, use the native BrowserView component
   if (isElectron) {
-    return <ElectronBrowserView url={url} appId={appId} {...chrome} />;
+    return <ElectronBrowserView url={url} appId={appId} viewKey={viewKey} {...chrome} />;
   }
 
   // Otherwise, fall back to iframe-based preview (web mode)

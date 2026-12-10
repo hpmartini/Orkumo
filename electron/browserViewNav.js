@@ -79,6 +79,16 @@ export function goHistory(webContents, direction) {
   else if (direction === 'forward' && history.canGoForward()) history.goForward();
 }
 
+/** The page and history state a view reports to its pane */
+export function navState(webContents) {
+  const history = webContents.navigationHistory;
+  return {
+    url: webContents.getURL(),
+    canGoBack: history.canGoBack(),
+    canGoForward: history.canGoForward(),
+  };
+}
+
 /**
  * Wire one view's webContents; send(state) reports { url, canGoBack, canGoForward },
  * onAppChord(id) gets the app's own chords typed inside the view
@@ -99,14 +109,7 @@ export function wireBrowserViewNav(webContents, send, platform = process.platfor
     else goHistory(webContents, action);
   });
 
-  const report = () => {
-    const history = webContents.navigationHistory;
-    send({
-      url: webContents.getURL(),
-      canGoBack: history.canGoBack(),
-      canGoForward: history.canGoForward(),
-    });
-  };
+  const report = () => send(navState(webContents));
   webContents.on('did-navigate', report);
   webContents.on('did-navigate-in-page', (_event, _url, isMainFrame) => {
     if (isMainFrame) report();

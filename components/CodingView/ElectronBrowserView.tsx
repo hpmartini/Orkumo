@@ -10,7 +10,14 @@ import {
 interface ElectronBrowserViewProps extends BrowserChromeProps {
   url: string;
   appId: string;
+  /** Workspace pane id: a remount (split, move) takes the native view over with its page and history */
+  viewKey?: string;
 }
+
+/** A pane that unmounts mounts again within the same commit when it is split or moved */
+const REMOUNT_GRACE_MS = 1000;
+const pendingDestroy = new Map<string, ReturnType<typeof setTimeout>>();
+const HIDDEN = { x: 0, y: 0, width: 0, height: 0 };
 
 const VIEWPORT_WIDTHS: Record<Viewport, number | null> = {
   desktop: null,
@@ -25,6 +32,7 @@ const VIEWPORT_WIDTHS: Record<Viewport, number | null> = {
 export const ElectronBrowserView = ({
   url,
   appId,
+  viewKey,
   onNavigated,
   autoFocusAddress: _autoFocusAddress,
   onActivate,
@@ -33,7 +41,9 @@ export const ElectronBrowserView = ({
   const containerRef = useRef<HTMLDivElement>(null);
   // Views without an app (agent workspace browser panes) still need a unique native view id
   const fallbackId = useId();
-  const viewIdRef = useRef<string>(`browser-view-${appId || fallbackId}`);
+  const viewIdRef = useRef<string>(
+    viewKey ? `browser-pane-${viewKey}` : `browser-view-${appId || fallbackId}`
+  );
   const [viewport, setViewport] = useState<Viewport>('desktop');
   const [currentUrl, setCurrentUrl] = useState(url);
   // Create reads the latest url without depending on it: a url change navigates (effect below), no rebuild
@@ -44,8 +54,9 @@ export const ElectronBrowserView = ({
   const [error, setError] = useState<string | null>(null);
   const [devToolsOpen, setDevToolsOpen] = useState(false);
   const [history, setHistory] = useState({ canGoBack: false, canGoForward: false });
-  // Address the view is at: a reported navigation comes back as `url` and must not load again
-  const viewUrlRef = useRef<string | null>(null);
+  // Address the view is at: a reported navigation comes back as `url` and must not load again.
+  // Starts at `url`: creating the view loads it (or keeps the page of a view taken over)
+  const viewUrlRef = useRef<string | null>(url || null);
   const onNavigatedRef = useRef(onNavigated);
   onNavigatedRef.current = onNavigated;
   const onActivateRef = useRef(onActivate);
@@ -88,6 +99,8 @@ export const ElectronBrowserView = ({
 
     const viewId = viewIdRef.current;
     let mounted = true;
+    clearTimeout(pendingDestroy.get(viewId));
+    pendingDestroy.delete(viewId);
 
     const initBrowserView = async () => {
       const bounds = calculateBounds();
@@ -104,6 +117,11 @@ export const ElectronBrowserView = ({
         // If view already exists, try to use it
         if (createResult.error !== 'View already exists') {
           setError(createResult.error || 'Failed to create browser view');
+          setIsLoading(false);
+          return;
+        }
+        // This pane's own view, kept over a remount: main re-reported its page and history
+        if (viewKey) {
           setIsLoading(false);
           return;
         }
@@ -125,10 +143,21 @@ export const ElectronBrowserView = ({
 
     initBrowserView();
 
-    // Cleanup on unmount
+    // Cleanup on unmount; a pane's view only hides first, the pane may mount again (split)
     return () => {
       mounted = false;
-      api.destroy(viewId).catch(console.error);
+      if (!viewKey) {
+        api.destroy(viewId).catch(console.error);
+        return;
+      }
+      api.resize(viewId, HIDDEN).catch(console.error);
+      pendingDestroy.set(
+        viewId,
+        setTimeout(() => {
+          pendingDestroy.delete(viewId);
+          api.destroy(viewId).catch(console.error);
+        }, REMOUNT_GRACE_MS)
+      );
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- created once per view; url changes navigate below
   }, [api]);

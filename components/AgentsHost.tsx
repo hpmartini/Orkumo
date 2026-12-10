@@ -132,6 +132,7 @@ let titleBeforeView: string | null = null;
 /** Built-in browser pane: the Coding view's preview (Electron BrowserView, else an iframe) */
 export const renderOrkumoBrowser: NonNullable<AgentsHost['renderBrowser']> = ({
   url,
+  paneId,
   onClose,
   closeLabel,
   dragHandleProps,
@@ -144,6 +145,7 @@ export const renderOrkumoBrowser: NonNullable<AgentsHost['renderBrowser']> = ({
   <BrowserPreviewPanel
     url={url}
     appId=""
+    viewKey={paneId}
     onHide={onClose}
     closeLabel={closeLabel}
     dragHandleProps={dragHandleProps}

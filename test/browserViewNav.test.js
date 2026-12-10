@@ -8,6 +8,7 @@ import {
   wireViewPopups,
   appChord,
   setAppChords,
+  navState,
 } from '../electron/browserViewNav.js';
 
 const key = (key, mods = {}) => ({ type: 'keyDown', key, ...mods });
@@ -48,6 +49,16 @@ function fakeWebContents({ canGoBack = true, canGoForward = false } = {}) {
   };
   return wc;
 }
+
+describe('navState', () => {
+  it('is the page and history a pane taking an existing view over shows', () => {
+    expect(navState(fakeWebContents({ canGoBack: true, canGoForward: true }))).toEqual({
+      url: 'http://localhost:1/b',
+      canGoBack: true,
+      canGoForward: true,
+    });
+  });
+});
 
 describe('wireBrowserViewNav (#182)', () => {
   it('Cmd+R in the view reloads only the view and blocks the app menu accelerator', () => {
