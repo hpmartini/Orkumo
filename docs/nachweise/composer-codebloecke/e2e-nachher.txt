@@ -1,0 +1,29 @@
+AC-6 paste 2002 lines / 98679 chars: field 144 ms, styled 412 ms, longest task 106 ms | field 106 ms, styled 123 ms, longest task 77 ms | field 115 ms, styled 128 ms, longest task 78 ms; key to frame median 68 ms
+PASS AC-6 first (cold) paste styled within 1,000 ms: 412 ms
+PASS AC-6 2,000-line paste styled within 1,000 ms (median): 128 ms
+PASS AC-6 typing in the long block: key to frame median < 100 ms: 57/66/66/66/67/68/68/68/70/72 ms
+PASS AC-6 long block keeps its surface while typing
+look {"bands":1,"bg":"rgb(26, 39, 75)","bandWidth":0.990086741016109,"bandRows":4,"fenceOpacity":0.5,"lang":"rgb(147, 197, 253)","codeColor":"rgb(234, 239, 249)"}
+PASS AC-1 pasted block: one surface
+PASS AC-1 surface full width, 4 rows (fence, 2 code, fence): 0.99 wide, 4 rows
+PASS AC-1 fences faded, language tinted: rgb(147, 197, 253) vs rgb(234, 239, 249)
+PASS AC-1 layer text = field text
+PASS AC-1 typed block: one surface
+PASS AC-3 wrapped line + tab: layer glyphs on the field's glyphs: 0 of 756288 px differ
+PASS AC-3 wrapped line + tab: styling moves no glyph: max 0.02 px
+PASS AC-3 click on a glyph sets the caret before it: [[15,15],[246,246],[260,260],[11,11]]
+PASS AC-3 arrow + Shift+arrow select inside the block: [246,249,"ab-"]
+PASS AC-3 arrow down leaves the block onto the next row
+PASS AC-3 scrolled field: layer glyphs on the field's glyphs: 0 of 1034240 px differ
+PASS AC-3 scrolled field: styling moves no glyph: max 0.00 px
+PASS AC-5 open fence: one surface to the end
+PASS AC-5 two blocks: two surfaces
+PASS AC-3 two blocks: layer glyphs on the field's glyphs: 0 of 911424 px differ
+PASS AC-3 two blocks: styling moves no glyph: max 0.02 px
+PASS AC-2 sent = pasted, byte equal (1): "Bitte prüfen:\n\n```bash\nnpm run build && npm test -- --"
+PASS AC-2 sent = pasted, byte equal (2): "```ts\n  const x = 1;   \n\n\n\treturn x;\n```\u001b[201~"
+PASS AC-2 sent = pasted, byte equal (3): "zwei Blöcke\n\n```\nohne Sprache\n```\n\n~~~python\nprint(\"a\""
+PASS AC-2 sent = pasted, byte equal (4): "offen:\n```sh\necho nie geschlossen\n\techo weiter\u001b[201~"
+PASS AC-2 sent = pasted, byte equal (5): "```diff\n- alt\n+ neu\n```\u001b[201~"
+PASS console clean
+ALL PASS
