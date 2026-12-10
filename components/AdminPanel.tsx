@@ -206,6 +206,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setShortcutNote(null);
   };
 
+  // A refusal belongs to the recording it answered; a shared-key note stays after the key is taken
+  const stopRecording = () => {
+    setEditingShortcut(null);
+    setShortcutNote((note) => (note?.refused ? null : note));
+  };
+
   const handleShortcutKeyDown = (e: React.KeyboardEvent, shortcutId: keyof KeyboardShortcuts) => {
     e.preventDefault();
     e.stopPropagation();
@@ -215,7 +221,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       return;
     }
     if (e.key === 'Escape') {
-      setEditingShortcut(null);
+      stopRecording();
       return;
     }
 
@@ -884,14 +890,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               readOnly
                               placeholder="Press keys..."
                               onKeyDown={(e) => handleShortcutKeyDown(e, shortcutId)}
-                              onBlur={() => setEditingShortcut(null)}
+                              onBlur={stopRecording}
                               aria-label={`New key for ${shortcut.description}`}
                               data-shortcut-recorder={shortcutId}
                               className="w-32 px-2 py-1 text-xs bg-blue-900/50 border border-blue-500 rounded text-white text-center focus:outline-none"
                             />
                           ) : (
                             <button
-                              onClick={() => setEditingShortcut(shortcutId)}
+                              onClick={() => {
+                                setShortcutNote(null);
+                                setEditingShortcut(shortcutId);
+                              }}
                               data-shortcut={shortcutId}
                               className="px-3 py-1 text-xs font-mono bg-gray-800 hover:bg-gray-700 hover:text-white text-gray-300 rounded border border-gray-600 transition-colors min-w-[80px]"
                             >
