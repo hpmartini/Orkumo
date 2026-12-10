@@ -69,6 +69,8 @@ export const DEFAULT_AGENT_VIEW_SETTINGS = {
   disabled: false, // Mirrors the CLI `disableAgentView` setting
   chatSubmitKey: 'mod+enter', // 'enter' | 'mod+enter': key that sends a chat message (#189)
   threadTabs: false, // chat pane: horizontal thread tabs instead of the thread list (setting)
+  planInChat: false, // chat pane: plan in the side panel; true puts it back into the conversation
+  backgroundInChat: false, // chat pane: shells and sub-agents in the side panel; true: in the conversation
   dispatch: {
     harness: 'omp', // default harness of new agents (#195); Claude Code stays one pick away
     model: null,
