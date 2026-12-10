@@ -25,6 +25,9 @@ RC (Root Cause):
 
 Fix (agents-ui): verstecktes Workspace behält die letzte Breite; Split-Wrapper in beiden Orientierungen gleich (`SplitGroup`), Größen je Gruppe + Panel-Menge in `localStorage` (`utils/splitSizes.ts`, LRU 60); ChatPane-Zustand je Pane bei jeder Änderung in `Chat/paneMemory.ts` (übersteht Remount beim Split-Umbau, geschlossene Panes werden entfernt); UI-View bleibt nach erstem Zeigen versteckt und inaktiv unter der Terminal-Ansicht gemountet.
 
+Nachtrag 2026-12-10 (APPOR, Merge-Kette freigegeben): agents-ui #41 mit main inkl. #40 Side-Panel gemergt → Head `78d8c52`, MERGEABLE; Typecheck grün, 1204/1204 Tests; e2e gegen `78d8c52` (temporär installiert): 23 × 5 grün, Exit 0, AC-5 gleich (`/tmp`-Lauf, Label `v0476-merge`). Orkumo-Pin bleibt `71945ff` bis v0.4.77 (Anweisung APPOR).
+AC-7: nach Runde 2 keine weitere Review-Runde (Vertragsregel); Merges seitdem nur main-Stand + neu gebautes dist, belegt durch Tests und e2e.
+
 Offen:
 
 - Entscheidung Hape: Scroll bei Fensterbreite (driftet ~1 Nachricht durch Reflow) und bei Split+Schließen (Remount → Ende) sowie Auswahl nach Schließen (Nachbar) sind keine View-Wechsel, nicht umgesetzt; Scroll-Anker gehört `useFollowLog` (Worktree scroll-stick-bottom).
