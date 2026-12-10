@@ -244,6 +244,8 @@ export function createThreadStore(dir) {
       return {
         threads,
         overrides: effectiveOverrides(overrides, topics),
+        /** the tidy-up layer alone (`orkumo thread move/merge`) */
+        tidyOverrides: overrides,
         canUndo: undo.length > 0,
         topics,
       };

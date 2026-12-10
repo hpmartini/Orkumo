@@ -251,6 +251,7 @@ export function applyVerdict(doc, job, verdict, addThread, now = Date.now()) {
   }
   const confidence = verdict.confidence ?? 0;
   entry.confidence = confidence;
+  if (Number.isFinite(verdict.ms)) entry.ms = verdict.ms;
   entry.at = now;
   const merged = { ...doc.overrides?.merged, ...topics.merged };
   const existing =
@@ -495,4 +496,71 @@ export function topicsView(topics) {
       ? { id: last.id, kind: last.kind, to: last.to, thread: last.thread ?? null, at: last.at }
       : null,
   };
+}
+
+/**
+ * The server's side of the topic layer: one pass per thread-list read marks new messages, the
+ * model judges them in the background (at most `concurrency` calls at once, each message once;
+ * a pass after a restart picks up what was still pending), the verdict lands in the thread file.
+ * The UI never waits for the model: the next poll shows the verdict
+ * @param {{ store: ReturnType<import('./orchestratorThreads.js').createThreadStore>, classify: (input: { message: string, candidates: object[] }) => Promise<object> }} deps
+ */
+export function createTopicAssigner({ store, classify, concurrency = 2, log = console }) {
+  const inflight = new Set();
+  const queue = [];
+  let running = 0;
+  const pump = () => {
+    while (running < concurrency && queue.length) {
+      const { owner, job } = queue.shift();
+      running++;
+      const candidates = topicCandidates(store.state(owner));
+      Promise.resolve()
+        .then(() => classify({ message: job.text, candidates }))
+        .catch((error) => {
+          log.warn?.('[topics] classifier:', error.message);
+          return null;
+        })
+        .then((verdict) => store.topics(owner, (doc, add) => applyVerdict(doc, job, verdict, add)))
+        .catch((error) => log.warn?.('[topics] verdict:', error.message))
+        .finally(() => {
+          running--;
+          inflight.delete(`${owner}\n${job.key}`);
+          pump();
+        });
+    }
+  };
+  return {
+    /**
+     * @param {string} owner thread file key
+     * @param {{ key: string, kind: string, text: string, ts: number|null, thread: string|null }[]} entries routed, tags stripped
+     * @param {Record<string, string>} cliEntries the orchestrator's own moves
+     */
+    sync(owner, entries, cliEntries = {}) {
+      store.topics(owner, (doc) => syncTopics(doc, entries, { cliEntries }));
+      const pending = store.state(owner).topics?.entries ?? {};
+      for (const e of entries) {
+        const id = `${owner}\n${e.key}`;
+        if (pending[e.key]?.status !== 'pending' || inflight.has(id)) continue;
+        inflight.add(id);
+        queue.push({ owner, job: { key: e.key, text: e.text, thread: e.thread ?? null } });
+      }
+      pump();
+    },
+    /** Messages waiting for or in a model call */
+    busy: () => inflight.size,
+  };
+}
+
+/** Open threads the model may pick (merged sources are no choice), with a hint of their content */
+export function topicCandidates({ threads, overrides }) {
+  const merged = overrides?.merged ?? {};
+  return threads
+    .filter((t) => !t.closed && finalOf(t.id, merged) === t.id)
+    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+    .map((t) => ({
+      id: t.id,
+      slug: t.slug ?? null,
+      name: [...new Set([t.name.project, t.name.task])].join(' · '),
+      hint: t.origin?.text ?? '',
+    }));
 }
