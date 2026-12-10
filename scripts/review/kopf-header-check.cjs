@@ -1,8 +1,9 @@
 /* global document, getComputedStyle, innerWidth, localStorage -- page.evaluate and init scripts run in the browser */
 // Header check: everything above the pane content (title bar with the agent tabs, summary bar,
 // pane headers, thread list head, thread tabs) at every width, alone and split, with the setting
-// "horizontal thread tabs" off (default) and on. FAIL when a header element scrolls sideways, a
-// control is clipped, off-screen or covered, or a header row wraps. Runs against the isolated
+// "horizontal thread tabs" off (default) and on, plus the pane's side panel (threads, plan,
+// background work). FAIL when a header element scrolls sideways, a control is clipped, off-screen
+// or covered, or a header row wraps. Runs against the isolated
 // instance (kopf-instance.sh).
 // Usage: NODE_PATH=<dir with playwright> node scripts/review/kopf-header-check.cjs <out dir> [ui] [api]
 // Writes <out>/check.md, <out>/console.txt and <out>/<w>-<split|single>-<layout>.png; exit 1 on FAIL.
@@ -33,6 +34,9 @@ function measure() {
     ...[...document.querySelectorAll('[data-thread-head]')].filter(visible),
   ].filter(Boolean);
   const strips = [...document.querySelectorAll('[data-thread-tabs]')].filter(visible);
+  // the pane's side panel (thread list, plan, background work) counts too; it scrolls vertically
+  const panels = [...document.querySelectorAll('[data-side-panel]')].filter(visible);
+  const inPanel = (el) => panels.some((p) => p.contains(el));
   const bottom = Math.max(
     80,
     ...[...heads, ...strips].map((e) => e.getBoundingClientRect().bottom)
@@ -40,7 +44,7 @@ function measure() {
   // inside a pane only its header and thread strip count, never the (scrolled) chat below
   const inZone = (el) => {
     const pane = el.closest('[data-agent-pane]');
-    if (pane) return [...heads, ...strips].some((h) => h.contains(el));
+    if (pane) return [...heads, ...strips, ...panels].some((h) => h.contains(el));
     // the agent list scrolls to the active card; its rows are list content, not header
     if (el.closest('[role="listbox"]')) return false;
     const r = el.getBoundingClientRect();
@@ -75,16 +79,19 @@ function measure() {
       continue;
     }
     let clipped = false;
+    // in the side panel a row scrolled below its fold is reachable: only a vertical cut there
+    let scrolledAway = false;
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
       const s = getComputedStyle(a);
       if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
       const ar = a.getBoundingClientRect();
-      if (
-        r.left < ar.left - 1 ||
-        r.right > ar.right + 1 ||
-        r.top < ar.top - 1 ||
-        r.bottom > ar.bottom + 1
-      ) {
+      const sideways = r.left < ar.left - 1 || r.right > ar.right + 1;
+      const vertical = r.top < ar.top - 1 || r.bottom > ar.bottom + 1;
+      if (vertical && !sideways && inPanel(el) && s.overflowY !== 'visible') {
+        scrolledAway = true;
+        continue;
+      }
+      if (sideways || vertical) {
         clipped = true;
         break;
       }
@@ -93,6 +100,7 @@ function measure() {
       findings.push(`clipped: "${name(el)}"`);
       continue;
     }
+    if (scrolledAway) continue;
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     if (hit && !el.contains(hit) && !hit.contains(el))
       findings.push(`covered: "${name(el)}" by <${hit.tagName.toLowerCase()}> "${name(hit)}"`);
@@ -124,7 +132,7 @@ function measure() {
   const more = titleTabs?.querySelector('button[aria-label^="All tabs"]');
   if (!shownTabs) findings.push('missing: no agent tab in the title bar');
   findings.push(`info: title bar shows ${shownTabs} agent tabs${more ? ` + "${name(more)}"` : ''}`);
-  return { bottom: Math.round(bottom), controls: controls.length, findings };
+  return { bottom: Math.round(bottom), controls: controls.length, panels: panels.length, findings };
 }
 
 module.exports = { measure };
@@ -176,16 +184,17 @@ if (require.main === module)
           p.on('pageerror', (e) => consoleLines.push(`[${tag}] [pageerror] ${e.message}`));
           await openBusy(p, UI, API, { split });
           const r = await p.evaluate(measure);
+          // with a side panel the whole view, else the header strip
           await p.screenshot({
             path: path.join(out, `${tag}.png`),
-            clip: { x: 0, y: 0, width: w, height: Math.min(r.bottom + 40, 400) },
+            ...(!r.panels && { clip: { x: 0, y: 0, width: w, height: Math.min(r.bottom + 40, 400) } }),
           });
           const bad = r.findings.filter((f) => !f.startsWith('info:'));
           fails += bad.length;
           lines.push(
             `## ${tag}: ${bad.length ? `FAIL (${bad.length})` : 'PASS'}`,
             '',
-            `Kopfzone bis y=${r.bottom}px, ${r.controls} Controls geprüft`,
+            `Kopfzone bis y=${r.bottom}px, ${r.panels} Side-Panel(s), ${r.controls} Controls geprüft`,
             '',
             ...r.findings.map((f) => `- ${f}`),
             ''
