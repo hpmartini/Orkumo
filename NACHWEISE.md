@@ -28,3 +28,11 @@ Impeccable: Skill in dieser Sitzung nicht verfügbar (nur `~/.claude/.impeccable
 - Offen: AC-7 CI-Status lesen; AC-8 Review-Runde 1 auswerten, blocker/major beheben, ggf. Runde 2.
 - Übergabepunkt: Merge (agents-ui #39 → Tag → Pin Orkumo auf Tag → CI → Merge #401): PR offen, Wort angefragt.
 - Review R1 offen (major): CI-Lint rot; AC-1 Monospace; `composer-e2e.cjs` gegen Harness nicht gelaufen; `impeccable` nicht gelaufen. Minor siehe PR-Kommentar.
+
+## Blockiert (Lauf-Ende)
+
+- AC-1 blockiert: wartet auf Hape (Monospace: Entscheidung #122, CM6-Folgeauftrag vs. Fläche annehmen)
+- AC-4 blockiert: Regel verbietet es (40-Turn-Limit erreicht; `composer-e2e.cjs` gegen `scripts/review/composer-harness/` noch nicht gelaufen)
+- AC-7 blockiert: Regel verbietet es (40-Turn-Limit erreicht; CI rot, Woodpecker #556 `lint`, 4 Fehler in den neuen Skripten)
+- AC-8 blockiert: Regel verbietet es (40-Turn-Limit erreicht; R1 0 blocker / 4 major unbehoben, Runde 2 nicht gelaufen)
+- Übergabepunkt Merge: PR offen, Wort angefragt
