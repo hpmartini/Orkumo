@@ -2623,6 +2623,7 @@ app.get('/api/orchestrator/projects', async (req, res) => {
 const reportsDir = path.join(path.dirname(orchestrator.orchestratorDir()), 'orchestrator-reports');
 const reportStore = orchestratorReports.createReportStore(reportsDir);
 const threadStore = orchestratorThreads.createThreadStore(reportsDir);
+
 // Marks and roles the server writes: logged by settings revision (a PUT based on an older one is
 // rebased over them, createMarkLog) and announced on the agents stream, so an open page refetches
 const markLog = orchestrator.createMarkLog();
@@ -3591,10 +3592,6 @@ const reportTasks = (report) =>
       repo: p.repo ?? null,
     }))
   );
-
-/** Postfach addresses of an orchestrator: its job / session ids and its role */
-const postfachAddresses = (owner) =>
-  [owner.session.id, owner.session.sessionId, owner.report].filter(Boolean);
 
 /** GET body of the thread list: threads, report tasks, the tidy-up layer and its undo flag */
 async function threadListBody(owner) {
