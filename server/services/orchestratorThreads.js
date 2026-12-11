@@ -11,7 +11,6 @@ import path from 'path';
 import readline from 'readline';
 import { unwrapPasted } from './chatTranscripts.js';
 import { httpError, writeAtomic } from './orchestratorReports.js';
-import { effectiveOverrides, mergeTopics } from './threadTopics.js';
 
 const NAME_MAX = 60;
 
@@ -175,8 +174,10 @@ export function createThreadStore(dir) {
       threads: doc.threads ?? [],
       overrides: { entries: { ...doc.overrides?.entries }, merged: { ...doc.overrides?.merged } },
       undo: doc.undo ?? [],
-      // the topic layer (threadTopics.js): kept as stored, absent until topics begin
+      // the layer of the removed automatic topic threads (#404): never applied, kept as stored so
+      // no write drops what an earlier version wrote
       ...(doc.topics ? { topics: doc.topics } : {}),
+      ...(doc.topicsEarlier ? { topicsEarlier: doc.topicsEarlier } : {}),
     };
   };
   const store = (id, doc) => {
@@ -195,7 +196,7 @@ export function createThreadStore(dir) {
 
   const newThread = (
     threads,
-    { name, binding, parentKey, agents, now, readAt, autoName, origin, topic, createdBy, slug }
+    { name, binding, parentKey, agents, now, readAt, autoName, origin, topic, createdBy }
   ) => {
     const clean = { project: cleanName(name.project), task: cleanName(name.task) || 'Thread' };
     const taken = new Set(threads.flatMap((t) => [t.tag, tagOf(t.name)]));
@@ -215,7 +216,6 @@ export function createThreadStore(dir) {
       commands: [],
       origin: origin ?? null,
       ...(topic ? { topic } : {}),
-      ...(slug ? { slug } : {}),
       ...(autoName ? { autoName: true } : {}),
       ...(createdBy ? { createdBy } : {}),
     };
@@ -235,33 +235,10 @@ export function createThreadStore(dir) {
 
   return {
     list: (id) => load(id).threads,
-    /**
-     * Threads, overrides as both routers apply them (the tidy-up layer and the topic layer) and
-     * whether a tidy-up action can be taken back; `topics`: the stored topic layer (or undefined)
-     */
+    /** Threads, overrides and whether a tidy-up action can be taken back */
     state(id) {
-      const { threads, overrides, undo, topics } = load(id);
-      return {
-        threads,
-        overrides: effectiveOverrides(overrides, topics),
-        /** the tidy-up layer alone (`orkumo thread move/merge`) */
-        tidyOverrides: overrides,
-        canUndo: undo.length > 0,
-        topics,
-      };
-    },
-    /**
-     * One read-change-write of the topic layer: `fn(doc, addThread)`; `addThread(init)` makes a
-     * thread (numbered name when taken) and adds it to the doc
-     */
-    topics(id, fn) {
-      return change(id, (doc) =>
-        fn(doc, (init) => {
-          const thread = newThread(doc.threads, init);
-          doc.threads.push(thread);
-          return thread;
-        })
-      );
+      const { threads, overrides, undo } = load(id);
+      return { threads, overrides, canUndo: undo.length > 0 };
     },
     /**
      * The orchestrator's session id changed (`/clear`, `/new`): its threads file goes to the new
@@ -287,7 +264,13 @@ export function createThreadStore(dir) {
         doc.overrides.entries = { ...source.overrides.entries, ...doc.overrides.entries };
         doc.overrides.merged = { ...source.overrides.merged, ...doc.overrides.merged };
         doc.undo = [...source.undo, ...doc.undo].slice(-UNDO_MAX);
-        doc.topics = mergeTopics(source.topics, doc.topics);
+        // the removed topic layer's data of both owners stays as stored: the moved one beside
+        const earlier = [
+          ...(source.topicsEarlier ?? []),
+          ...(doc.topics && source.topics ? [source.topics] : []),
+        ];
+        doc.topics ??= source.topics;
+        if (earlier.length) doc.topicsEarlier = [...(doc.topicsEarlier ?? []), ...earlier];
       });
       fs.rmSync(fileOf(from), { force: true });
       return true;

@@ -69,27 +69,6 @@ export async function readPostfach(dbPath = postfachPath(), { since } = {}) {
   }
 }
 
-/**
- * Messages to `addresses` with a topic (`thema`) since `since` (ISO), with their text: what an
- * orchestrator's topic threads show (threadTopics `syncPostfachTopics`). Read-only; missing DB → `[]`
- */
-export function readPostfachTopics(dbPath = postfachPath(), { addresses = [], since = '' } = {}) {
-  const to = [...new Set(addresses.filter(Boolean))];
-  if (!to.length || !fs.existsSync(dbPath)) return [];
-  const db = openPostfach(dbPath);
-  try {
-    return db
-      .prepare(
-        `SELECT id, ts, von, an, typ, thema, substr(text, 1, 4000) AS text FROM nachricht
-         WHERE an IN (${to.map(() => '?').join(',')}) AND thema != '' AND ts >= ? ORDER BY id`
-      )
-      .all(...to, since)
-      .map((r) => ({ ...r }));
-  } finally {
-    db.close();
-  }
-}
-
 /** Domain roles: the role files of `mw start --rolle` (MW_ROLLEN, else ~/MAGOS/system/agenten/rollen), else the role model's default */
 export function readDomainRoles(env = process.env) {
   const dir = env.MW_ROLLEN || path.join(os.homedir(), 'MAGOS', 'system', 'agenten', 'rollen');
