@@ -73,25 +73,31 @@ describe('PTY masters', () => {
   });
 
   it.runIf(process.platform === 'darwin')(
-    'prune leaves a master open that changed between the check and the close',
+    'prune leaves a master open that a terminal took between the check and the close',
     async () => {
       const orphan = fs.openSync('/dev/ptmx', 'r+');
-      let replaced = null;
-      // between the scan and the close: the orphan goes, another master takes its number (the
-      // kernel hands out the lowest free fd)
-      const run = (cmd, args, cb) => {
-        fs.closeSync(orphan);
-        replaced = fs.openSync('/dev/ptmx', 'r+');
+      let exit = null;
+      // between the scan and the close a terminal starts on that master (node-pty opens other
+      // fds before its master, so a real spawn cannot be steered onto the freed number)
+      const lsof = (cmd, args, cb) => {
+        spawnPty(
+          '/bin/sh',
+          [],
+          {},
+          {
+            spawn: () => ({ fd: orphan, onExit: (listener) => (exit = listener) }),
+          }
+        );
         execFile(cmd, args, cb);
       };
       try {
-        const pruned = await prunePtyMasters({ dryRun: false, run });
-        expect(replaced).toBe(orphan);
+        const pruned = await prunePtyMasters({ dryRun: false, run: lsof });
         expect(pruned.skipped).toContain(orphan);
         expect(pruned.closed).not.toContain(orphan);
-        expect(isMaster(replaced)).toBe(true);
+        expect(isMaster(orphan)).toBe(true);
       } finally {
-        if (replaced !== null) fs.closeSync(replaced);
+        exit?.({ exitCode: 0 });
+        fs.closeSync(orphan);
       }
     },
     30_000
