@@ -1,0 +1,7 @@
+== auto-threads-entfernen @ 7d15071b
+scripts/review/auto-threads-e2e.cjs:40:  '[data-topic-chip],[data-topic-status],[data-topic-suggestion],[data-topic-suggestions],[data-topic-mail],[data-topic-step]';
+test/noAutoThreads.test.js:262:    expect((await post('/orchestrator/threads/assign', { key: PROMPT, to: 'main' })).status).toBe(
+== agents-ui-auto-threads @ 2d28207
+(no hits)
+== pinned agents-ui dist in node_modules
+(no hits)
