@@ -1,5 +1,5 @@
 
-[1m[46m RUN [49m[22m [36mv4.0.16 [39m[90m/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/auto-threads-vorher[39m
+[1m[46m RUN [49m[22m [36mv4.0.16 [39m[90m<Orkumo-Checkout auf origin/main>[39m
 
 (node:41351) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
 (Use `node --trace-warnings ...` to show where the warning was created)

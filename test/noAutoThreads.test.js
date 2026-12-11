@@ -5,6 +5,7 @@ import net from 'net';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { createThreadStore } from '../server/services/orchestratorThreads.js';
 
 /**
  * Threads only by Hape's hand, over the real path: transcript + Postfach DB + thread file →
@@ -143,7 +144,7 @@ beforeAll(async () => {
     turnEnd(T0 + 6_000),
     user(
       PROMPT,
-      'Schmidgal to WO, Briefseite round 2, Pfau fix and the Sammler import',
+      'Client A to the designer, letter page round 2, counter fix and the import',
       T0 + 60_000
     ),
     assistant(ANSWER_1, 'The cockpit is ready (12:08).', T0 + 300_000),
@@ -153,7 +154,7 @@ beforeAll(async () => {
       '<task-notification>\n<task-id>b4</task-id>',
       T0 + 500_000
     ),
-    assistant(ANSWER_2, 'The Sammler import is blocked (12:12).', T0 + 540_000),
+    assistant(ANSWER_2, 'The import is blocked (12:12).', T0 + 540_000),
     turnEnd(T0 + 541_000),
     user(TAGGED, `${topicTag}\nPlease check the dribbble shots`, T0 + 600_000),
     assistant('msg_demo_tagged', `${topicTag}\nChecked, two are missing.`, T0 + 610_000)
@@ -281,5 +282,26 @@ describe('threads only by hand', { timeout: 20_000 }, () => {
     expect(threadOf(routed, '0b000000-0000-4000-8000-000000000020')).toBe(made.body.thread.id);
     // nothing of the old topic layer is dropped from the file (no data loss), it is only ignored
     expect(JSON.parse(fs.readFileSync(threadFile, 'utf8')).topics).toEqual(legacyTopics);
+  });
+});
+
+describe('stored topic data on an owner move', () => {
+  it("keeps the moved owner's topics beside the target's, never dropped", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'no-auto-move-'));
+    fs.mkdirSync(path.join(dir, 'threads'));
+    const doc = (topics) => ({
+      threads: [],
+      overrides: { entries: {}, merged: {} },
+      undo: [],
+      topics,
+    });
+    const from = { routes: { a: { to: 't1', by: 'auto' } }, entries: {}, since: 1 };
+    const to = { routes: { b: { to: 't2', by: 'auto' } }, entries: {}, since: 2 };
+    fs.writeFileSync(path.join(dir, 'threads/old.json'), JSON.stringify(doc(from)));
+    fs.writeFileSync(path.join(dir, 'threads/new.json'), JSON.stringify(doc(to)));
+    expect(createThreadStore(dir).moveOwner('old', 'new')).toBe(true);
+    const moved = JSON.parse(fs.readFileSync(path.join(dir, 'threads/new.json'), 'utf8'));
+    expect(moved.topics).toEqual(to);
+    expect(moved.topicsEarlier).toEqual([from]);
   });
 });

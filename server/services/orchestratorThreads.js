@@ -177,6 +177,7 @@ export function createThreadStore(dir) {
       // the layer of the removed automatic topic threads (#404): never applied, kept as stored so
       // no write drops what an earlier version wrote
       ...(doc.topics ? { topics: doc.topics } : {}),
+      ...(doc.topicsEarlier ? { topicsEarlier: doc.topicsEarlier } : {}),
     };
   };
   const store = (id, doc) => {
@@ -263,7 +264,13 @@ export function createThreadStore(dir) {
         doc.overrides.entries = { ...source.overrides.entries, ...doc.overrides.entries };
         doc.overrides.merged = { ...source.overrides.merged, ...doc.overrides.merged };
         doc.undo = [...source.undo, ...doc.undo].slice(-UNDO_MAX);
+        // the removed topic layer's data of both owners stays as stored: the moved one beside
+        const earlier = [
+          ...(source.topicsEarlier ?? []),
+          ...(doc.topics && source.topics ? [source.topics] : []),
+        ];
         doc.topics ??= source.topics;
+        if (earlier.length) doc.topicsEarlier = [...(doc.topicsEarlier ?? []), ...earlier];
       });
       fs.rmSync(fileOf(from), { force: true });
       return true;
