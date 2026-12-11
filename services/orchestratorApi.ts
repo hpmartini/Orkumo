@@ -6,7 +6,6 @@ import { targetOf } from '../utils/agentTarget';
 import type {
   ChatThread,
   ChatThreadList,
-  ChatTopicResult,
   OrchestratorRole,
   OrchestratorWorkspace,
   QuickAgent,
@@ -111,22 +110,3 @@ export const updateThread = async (
 /** Takes back the orchestrator's last tidy-up action (the panel's "Undo tidy-up") */
 export const undoTidy = (session: string): Promise<ChatThreadList> =>
   request('/orchestrator/threads/undo', { method: 'POST', body: JSON.stringify({ session }) });
-
-const topicPost = (path: string, session: string, body: object = {}): Promise<ChatTopicResult> =>
-  request(
-    `/orchestrator/threads/${path}`,
-    { method: 'POST', body: JSON.stringify({ session, ...body }) },
-    targetOf(session)
-  );
-
-/** Moves one message (and its answers) to a thread, the main chat or a new topic: one click, undoable */
-export const assignTopic = (session: string, key: string, to: string | { name: string }) =>
-  topicPost('assign', session, { key, to });
-
-/** Splits or merges as the topic layer suggests, or ignores the suggestion */
-export const topicSuggestion = (session: string, id: string, action: 'apply' | 'dismiss') =>
-  topicPost(`suggestions/${encodeURIComponent(id)}`, session, { action });
-
-/** Takes back one topic step (assign, split, merge) */
-export const undoTopicStep = (session: string, id: string) =>
-  topicPost(`ops/${encodeURIComponent(id)}/undo`, session);

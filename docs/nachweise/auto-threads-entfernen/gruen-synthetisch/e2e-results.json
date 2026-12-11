@@ -1,0 +1,57 @@
+[
+  {
+    "id": "AC-3 in the main chat: \"demo answer 12:08\"",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "id": "AC-3 in the main chat: \"demo answer 12:12\"",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "id": "invariant: every message is in the main chat or a listed thread",
+    "ok": true,
+    "detail": {
+      "entries": 7,
+      "threads": 1
+    }
+  },
+  {
+    "id": "AC-1 no topic chips, suggestions or Postfach cards",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "id": "AC-4 new message and answer in the main chat, no new thread, no model call",
+    "ok": true,
+    "detail": {
+      "before": 1,
+      "after": 1,
+      "modelCalls": 0,
+      "own": [null, null]
+    }
+  },
+  {
+    "id": "AC-2 manual thread: created by the user, message in it, shown in its panel",
+    "ok": true,
+    "detail": {
+      "id": "1fb02374-8cf0-410c-b9d7-1a49a8de40cc",
+      "name": {
+        "project": "Thread",
+        "task": "Thread"
+      },
+      "threads": 2
+    }
+  },
+  {
+    "id": "AC-2 the thread message is not in the main chat",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "id": "no page errors",
+    "ok": true,
+    "detail": []
+  }
+]

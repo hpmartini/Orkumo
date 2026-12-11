@@ -1,0 +1,248 @@
+
+[1m[46m RUN [49m[22m [36mv4.0.16 [39m[90m<Orkumo-Checkout auf origin/main>[39m
+
+(node:41351) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ [31m❯[39m test/noAutoThreads.test.js [2m([22m[2m5 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[33m 7097[2mms[22m[39m
+[31m     [31m×[31m AC-3: messages an earlier version moved into a topic thread are back in the main chat[39m[32m 168[2mms[22m[39m
+     [32m✓[39m invariant: every message is in the main chat or in a thread the list shows[32m 77[2mms[22m[39m
+[31m     [31m×[31m AC-4: a new agent message shows in the main chat and no thread opens[39m[33m 5109[2mms[22m[39m
+[31m     [31m×[31m AC-1: the topic routes are gone[39m[32m 99[2mms[22m[39m
+[31m     [31m×[31m AC-2: a thread made by hand works as before and keeps the stored data untouched[39m[32m 163[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 4 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m test/noAutoThreads.test.js[2m > [22mthreads only by hand[2m > [22mAC-3: messages an earlier version moved into a topic thread are back in the main chat
+[31m[1mAssertionError[22m: expected '3e1ec6b0-0278-4777-9bbe-d78207d6cb7e' to be null[39m
+
+[32m- Expected:[39m 
+null
+
+[31m+ Received:[39m 
+"3e1ec6b0-0278-4777-9bbe-d78207d6cb7e"
+
+[36m [2m❯[22m test/noAutoThreads.test.js:[2m213:81[22m[39m
+    [90m211| [39m  it('AC-3: messages an earlier version moved into a topic thread are …
+    [90m212| [39m    [35mconst[39m list [33m=[39m [35mawait[39m [34mentries[39m()[33m;[39m
+    [90m213| [39m    for (const key of [PROMPT, ANSWER_1, ANSWER_2]) expect(threadOf(li…
+    [90m   | [39m                                                                                [31m^[39m
+    [90m214| [39m    // a message Hape or the orchestrator wrote into a thread stays in…
+    [90m215| [39m    [34mexpect[39m([34mthreadOf[39m(list[33m,[39m [33mTAGGED[39m))[33m.[39m[34mtoBe[39m([33mTOPIC_THREAD[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m test/noAutoThreads.test.js[2m > [22mthreads only by hand[2m > [22mAC-4: a new agent message shows in the main chat and no thread opens
+[31m[1mAssertionError[22m: expected 4 to be 3 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 3[39m
+[31m+ 4[39m
+
+[36m [2m❯[22m test/noAutoThreads.test.js:[2m247:33[22m[39m
+    [90m245| [39m    db[33m.[39m[34mclose[39m()[33m;[39m
+    [90m246| [39m    [35mconst[39m list [33m=[39m [35mawait[39m [34msettle[39m()[33m;[39m
+    [90m247| [39m    [34mexpect[39m(list[33m.[39mthreads[33m.[39mlength)[33m.[39m[34mtoBe[39m(before)[33m;[39m
+    [90m   | [39m                                [31m^[39m
+    [90m248| [39m    [35mconst[39m routed [33m=[39m [35mawait[39m [34mentries[39m()[33m;[39m
+    [90m249| [39m    expect(threadOf(routed, '0b000000-0000-4000-8000-000000000010')).t…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m test/noAutoThreads.test.js[2m > [22mthreads only by hand[2m > [22mAC-1: the topic routes are gone
+[31m[1mAssertionError[22m: expected 200 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 200[39m
+
+[36m [2m❯[22m test/noAutoThreads.test.js:[2m255:94[22m[39m
+    [90m253| [39m
+    [90m254| [39m  [34mit[39m([32m'AC-1: the topic routes are gone'[39m[33m,[39m [35masync[39m () [33m=>[39m {
+    [90m255| [39m    expect((await post('/orchestrator/threads/assign', { key: PROMPT, …
+    [90m   | [39m                                                                                             [31m^[39m
+    [90m256| [39m    expect((await post('/orchestrator/threads/suggestions/abc', { acti…
+    [90m257| [39m    expect((await post('/orchestrator/threads/ops/abc/undo', {})).stat…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m test/noAutoThreads.test.js[2m > [22mthreads only by hand[2m > [22mAC-2: a thread made by hand works as before and keeps the stored data untouched
+[31m[1mAssertionError[22m: expected { since: 1796976000000, …(6) } to deeply equal { since: 1796976000000, …(6) }[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[33m@@ -1,19 +1,85 @@[39m
+[2m  {[22m
+[2m    "dismissed": [],[22m
+[2m    "entries": {[22m
+[31m+     "0b000000-0000-4000-8000-000000000001": {[39m
+[31m+       "at": 1796993262751,[39m
+[31m+       "by": "model",[39m
+[31m+       "confidence": 0.97,[39m
+[31m+       "ms": 75,[39m
+[31m+       "status": "auto",[39m
+[31m+       "thread": "b8205a73-4fb2-4da0-8f9c-0a168f3949f4",[39m
+[31m+     },[39m
+[31m+     "0b000000-0000-4000-8000-000000000010": {[39m
+[31m+       "at": 1796993263694,[39m
+[31m+       "by": "model",[39m
+[31m+       "confidence": 0.97,[39m
+[31m+       "ms": 74,[39m
+[31m+       "status": "auto",[39m
+[31m+       "thread": "b8205a73-4fb2-4da0-8f9c-0a168f3949f4",[39m
+[31m+     },[39m
+[31m+     "0b000000-0000-4000-8000-000000000020": {[39m
+[31m+       "at": 1796993268205,[39m
+[31m+       "by": "tag",[39m
+[31m+       "status": "pending",[39m
+[31m+       "thread": "efab3e9c-78cd-49a7-975f-d8235921d26a",[39m
+[31m+     },[39m
+[2m      "0c6423f7-0000-4000-8000-000000000001": {[22m
+[32m-       "at": 1796979600000,[39m
+[32m-       "by": "model",[39m
+[31m+       "at": 1796993268045,[39m
+[31m+       "by": "user",[39m
+[2m        "confidence": 0.9,[22m
+[32m-       "status": "auto",[39m
+[32m-       "thread": "3e1ec6b0-0278-4777-9bbe-d78207d6cb7e",[39m
+[31m+       "status": "fixed",[39m
+[31m+       "thread": "main",[39m
+[2m      },[22m
+[2m      "0f243cce-0000-4000-8000-000000000002": {[22m
+[2m        "at": 1796979600000,[22m
+[2m        "by": "tag",[22m
+[31m+       "status": "kept",[39m
+[31m+       "thread": "3e1ec6b0-0278-4777-9bbe-d78207d6cb7e",[39m
+[31m+     },[39m
+[31m+     "msg_demo_answer_1208": {[39m
+[31m+       "at": 1796993268045,[39m
+[31m+       "by": "turn",[39m
+[31m+       "status": "kept",[39m
+[31m+       "thread": "main",[39m
+[31m+     },[39m
+[31m+     "msg_demo_answer_1212": {[39m
+[31m+       "at": 1796993268045,[39m
+[31m+       "by": "turn",[39m
+[31m+       "status": "kept",[39m
+[31m+       "thread": "main",[39m
+[31m+     },[39m
+[31m+     "msg_demo_morning": {[39m
+[31m+       "at": 1796993262675,[39m
+[31m+       "by": "turn",[39m
+[31m+       "status": "kept",[39m
+[31m+       "thread": "main",[39m
+[31m+     },[39m
+[31m+     "msg_demo_newsletter": {[39m
+[31m+       "at": 1796993263620,[39m
+[31m+       "by": "turn",[39m
+[31m+       "status": "kept",[39m
+[31m+       "thread": "main",[39m
+[31m+     },[39m
+[31m+     "msg_demo_tagged": {[39m
+[31m+       "at": 1796993262675,[39m
+[31m+       "by": "turn",[39m
+[2m        "status": "kept",[22m
+[31m+       "thread": "3e1ec6b0-0278-4777-9bbe-d78207d6cb7e",[39m
+[31m+     },[39m
+[31m+   },[39m
+[31m+   "merged": {},[39m
+[31m+   "ops": [[39m
+[31m+     {[39m
+[31m+       "at": 1796993268045,[39m
+[31m+       "before": {[39m
+[31m+         "entries": {[39m
+[31m+           "0c6423f7-0000-4000-8000-000000000001": {[39m
+[31m+             "at": 1796979600000,[39m
+[31m+             "by": "model",[39m
+[31m+             "confidence": 0.9,[39m
+[31m+             "status": "auto",[39m
+[2m              "thread": "3e1ec6b0-0278-4777-9bbe-d78207d6cb7e",[22m
+[2m            },[22m
+[2m            "msg_demo_answer_1208": {[22m
+[2m              "at": 1796979600000,[22m
+[2m              "by": "turn",[22m
+[33m@@ -26,11 +92,10 @@[39m
+[2m              "status": "kept",[22m
+[2m              "thread": "main",[22m
+[2m            },[22m
+[2m          },[22m
+[2m          "merged": {},[22m
+[32m-   "ops": [],[39m
+[2m          "routes": {[22m
+[2m            "0c6423f7-0000-4000-8000-000000000001": {[22m
+[2m              "by": "auto",[22m
+[2m              "to": "3e1ec6b0-0278-4777-9bbe-d78207d6cb7e",[22m
+[2m            },[22m
+[33m@@ -40,10 +105,51 @@[39m
+[2m              "turn": true,[22m
+[2m            },[22m
+[2m            "msg_demo_answer_1212": {[22m
+[2m              "by": "turn",[22m
+[2m              "to": "3e1ec6b0-0278-4777-9bbe-d78207d6cb7e",[22m
+[31m+             "turn": true,[39m
+[31m+           },[39m
+[31m+         },[39m
+[31m+       },[39m
+[31m+       "created": null,[39m
+[31m+       "id": "b3238c54",[39m
+[31m+       "kind": "assign",[39m
+[31m+       "to": "main",[39m
+[31m+     },[39m
+[31m+   ],[39m
+[31m+   "routes": {[39m
+[31m+     "0b000000-0000-4000-8000-000000000001": {[39m
+[31m+       "by": "auto",[39m
+[31m+       "to": "b8205a73-4fb2-4da0-8f9c-0a168f3949f4",[39m
+[31m+     },[39m
+[31m+     "0b000000-0000-4000-8000-000000000010": {[39m
+[31m+       "by": "auto",[39m
+[31m+       "to": "b8205a73-4fb2-4da0-8f9c-0a168f3949f4",[39m
+[31m+     },[39m
+[31m+     "0c6423f7-0000-4000-8000-000000000001": {[39m
+[31m+       "by": "user",[39m
+[31m+       "to": "main",[39m
+[31m+     },[39m
+[31m+     "msg_demo_answer_1208": {[39m
+[31m+       "by": "user",[39m
+[31m+       "to": "main",[39m
+[31m+       "turn": true,[39m
+[31m+     },[39m
+[31m+     "msg_demo_answer_1212": {[39m
+[31m+       "by": "user",[39m
+[31m+       "to": "main",[39m
+[31m+       "turn": true,[39m
+[31m+     },[39m
+[31m+     "msg_demo_morning": {[39m
+[31m+       "by": "turn",[39m
+[31m+       "to": "b8205a73-4fb2-4da0-8f9c-0a168f3949f4",[39m
+[31m+       "turn": true,[39m
+[31m+     },[39m
+[31m+     "msg_demo_newsletter": {[39m
+[31m+       "by": "turn",[39m
+[31m+       "to": "b8205a73-4fb2-4da0-8f9c-0a168f3949f4",[39m
+[2m        "turn": true,[22m
+[2m      },[22m
+[2m    },[22m
+[2m    "since": 1796976000000,[22m
+[2m    "suggestions": [],[22m
+
+[36m [2m❯[22m test/noAutoThreads.test.js:[2m272:68[22m[39m
+    [90m270| [39m    expect(threadOf(routed, '0b000000-0000-4000-8000-000000000020')).t…
+    [90m271| [39m    // nothing of the old topic layer is dropped from the file (no dat…
+    [90m272| [39m    expect(JSON.parse(fs.readFileSync(threadFile, 'utf8')).topics).toE…
+    [90m   | [39m                                                                   [31m^[39m
+    [90m273| [39m  })[33m;[39m
+    [90m274| [39m})[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (5)[39m
+[2m   Start at [22m 13:47:40
+[2m   Duration [22m 7.52s[2m (transform 23ms, setup 40ms, import 14ms, tests 7.10s, environment 248ms)[22m
+

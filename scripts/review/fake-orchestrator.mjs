@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Fake orchestrator for the topics e2e (synthetic data only): runs in the pane's PTY in place of
+// Fake orchestrator for the auto-threads e2e (synthetic data only): runs in the pane's PTY in place of
 // `claude attach`, takes what Orkumo types (bracketed paste, then Enter) and writes it to its
-// transcript as Claude Code would, with a short demo answer. Usage: topics-fake-agent.mjs <transcript.jsonl>
+// transcript as Claude Code would, with a short demo answer. Usage: fake-orchestrator.mjs <transcript.jsonl>
 import crypto from 'crypto';
 import fs from 'fs';
 

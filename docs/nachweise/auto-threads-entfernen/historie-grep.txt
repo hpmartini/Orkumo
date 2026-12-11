@@ -1,0 +1,12 @@
+# scripts/review/auto-threads-historie.sh . <Namensliste außerhalb des Repos, 8 Begriffe> origin/main <ref>
+== neuer PR #409, fix/auto-threads-ohne-namen
+91da75f5 docs(threads): review round 2 state, open findings and blocked history cleanup: 0
+479a2a9e docs(threads): review round 1 state and the open history decision: 0
+51ffbca2 test(threads): e2e and evidence for threads by hand only: 0
+91bd5340 build: pin agents-ui to the auto-threads removal commit (tag after its merge): 0
+f6233f04 fix(threads): remove automatic topic threads; stored topic routes no longer hide messages: 0
+total git log -p origin/main..origin/fix/auto-threads-ohne-namen: 0
+== alter PR #408, fix/auto-threads-entfernen (Vergleich)
+total git log -p origin/main..origin/fix/auto-threads-entfernen: 6
+== Baumgleichheit: git diff 86755dd6 91da75f5 | wc -l
+0
