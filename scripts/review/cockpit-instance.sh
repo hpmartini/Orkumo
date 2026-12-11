@@ -14,7 +14,7 @@ case "$1" in
     for f in server vite; do [ -f "$FX/$f.pid" ] && kill "$(cat "$FX/$f.pid")" 2>/dev/null; rm -f "$FX/$f.pid"; done
     exit 0 ;;
   start)
-    case "$FX" in "$HOME/.local/state"*|"$HOME/MAGOS"*) echo "refusing a live path: $FX" >&2; exit 2 ;; esac
+    case "$FX" in "$HOME/.local/state"*|"$HOME/"[A-Z]*) echo "refusing a live path: $FX" >&2; exit 2 ;; esac
     [ -f "$FX/postfach.db" ] || { echo "missing $FX/postfach.db" >&2; exit 2; }
     mkdir -p "$FX/home" "$FX/data"
     cd "$WT" || exit 2
