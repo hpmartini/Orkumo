@@ -18,7 +18,7 @@ export interface InstructTarget {
   task?: { project: string; task: string };
   title: string;
   project?: string;
-  /** Agent pane the Status view runs in (set by the host, not the module): its instance gets the message */
+  /** Agent pane the module UI runs in (set by the host, not the module): its instance gets the message */
   session?: string;
 }
 
@@ -199,7 +199,7 @@ function Dialog({ target, onClose }: { target: InstructTarget; onClose: () => vo
   );
 }
 
-/** The Instruct dialog of module UIs (Status view); mount once inside the AgentsProvider */
+/** The Instruct dialog of module UIs (e.g. Cockpit); mount once inside the AgentsProvider */
 export function InstructDialog() {
   const target = useSyncExternalStore(subscribe, () => current);
   // keyed by target so every opening starts empty

@@ -42,7 +42,7 @@ export interface ModuleHost {
    * the maximised threads panel: one report task's details
    */
   pane?: { orchestrator: string; task?: { project: string; task: string } };
-  /** Opens the Instruct dialog: one message about this item to its orchestrator (Status view) */
+  /** Opens the Instruct dialog: one message about this item to its orchestrator (module UI, e.g. Cockpit) */
   instruct: (target: InstructTarget) => void;
   /**
    * Opens agent `jobId` of instance `target` ('' or a module prefix, like `setAgentTarget`) in a

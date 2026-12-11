@@ -45,8 +45,8 @@ export interface InstructBody {
 }
 
 /**
- * Instruct (Status view): one message to the orchestrator; the server prepends the context header.
- * `session`: the agent pane the Status view is shown in; the report then lives on its instance
+ * Instruct (module UI, e.g. Cockpit): one message to the orchestrator; the server prepends the context header.
+ * `session`: the agent pane the module UI is shown in; the report then lives on its instance
  */
 export const instructOrchestrator = (
   orchestrator: string,

@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Inbox pane view (the "Inbox" button on agent panes, `components/PaneMailbox.tsx`, `utils/inbox.ts`, `services/mailSource.ts`) and the unused client calls `fetchMailbox`, `updateMail`, `fetchMailMessage`. The premium module Cockpit (DevHub-pro) replaces it and the Status module view: its tab "Meldungen" reads the same routes (`/api/agents/mailbox*`), so there is one data source (the mailbox DB) instead of two views over it. The server side (`agentMailbox.js`, `deliveryQueue.js`, `/api/agents/mailbox*`) is unchanged
 - Agents header: the "Close" button on other views (board, issues, code …); the activity bar switches views, so it only duplicated the Agents mode
 - Monaco editor and its editor switcher in the Web IDE panel; VS Code (code-server) is the only integrated editor (#139)
 - `/api/files/tree`, `/api/files/read`, `/api/files/write` (only used by Monaco)
