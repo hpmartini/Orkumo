@@ -69,6 +69,25 @@ const sql = (q) =>
   check('Postfach: ENTSCHEIDUNG to e2e-orch', msg && msg[2] === 'ENTSCHEIDUNG' && msg[3] === 'cockpit E-90', JSON.stringify(msg));
   check('recipient woken (its mw postfach wait ended with the message)', code === 0 && woke.includes('E-90: a'), `exit ${code}`);
 
+  // AC-4 on a migrated entry (no recipient of its own): free text -> answer line in cockpit.md, wakes the default recipient
+  const list = await (await p.request.get(`${base}/api/modules/cockpit/eintraege`)).json();
+  // prefer one without an `- Antwort:` line, the case where the answer used to get lost
+  const pool = list.eintraege.filter((e) => e.id !== 'E-90' && !e.an && !e.von && e.zustand === 'warten');
+  const old = pool.find((e) => !/^- Antwort:/m.test(e.markdown || '')) || pool[0];
+  if (!old) check('a migrated waiting entry without recipient exists', false);
+  else {
+    const said = 'e2e Freitext';
+    const box = p.locator(`[data-entry="${old.id}"]`);
+    await box.locator('textarea').fill(said);
+    await box.locator(`[data-send="${old.id}"]`).click();
+    await p.waitForFunction((id) => /Antwort eingetragen/.test(document.querySelector(`[data-entry="${id}"]`)?.innerText || ''), old.id, { timeout: 30000 }).catch(() => {});
+    const md = fs.readFileSync(`${fx}/cockpit.md`, 'utf8');
+    const block = md.split(new RegExp(`^#{3,4} ${old.id}\\b`, 'm'))[1]?.split(/^#{2,4} /m)[0] || '';
+    check(`cockpit.md: ${old.id} has the answer line`, block.includes(`- Antwort: ${said}`));
+    const m2 = JSON.parse(sql(`select an, thema from nachricht where thema='cockpit ${old.id}' order by id desc limit 1`))[0];
+    check(`Postfach: ${old.id} wakes the default recipient`, m2 && m2[0] === 'e2e-orch', JSON.stringify(m2));
+  }
+
   // AC-3 gate: without the premium module the panel is locked (no route, no toggle)
   await p.goto(`${plain}/cockpit`, { waitUntil: 'load' });
   await p.waitForTimeout(5000);
