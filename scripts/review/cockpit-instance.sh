@@ -21,7 +21,7 @@ case "$1" in
     premium=()
     [ "$PREMIUM" != "-" ] && premium=(DEVHUB_PREMIUM_DIR="$PREMIUM")
     env HOME="$FX/home" DEVORBIT_DATA_PATH="$FX/data" SERVER_PORT="$SP" POSTFACH_DB="$FX/postfach.db" \
-      COCKPIT_MD="$FX/cockpit.md" COCKPIT_WECKEN=0 MW_BIN="${MW_BIN:-mw}" "${premium[@]}" \
+      COCKPIT_MD="$FX/cockpit.md" COCKPIT_WECKEN=0 MW_BIN="${MW_BIN:-mw}" ${premium[@]+"${premium[@]}"} \
       nohup node server/index.js > "$FX/server.log" 2>&1 & echo $! > "$FX/server.pid"
     VITE_PORT=$VP SERVER_PORT=$SP nohup node_modules/.bin/vite --host "$HOST" --port "$VP" --strictPort > "$FX/vite.log" 2>&1 & echo $! > "$FX/vite.pid"
     for _ in $(seq 1 60); do curl -sf "http://127.0.0.1:$SP/api/health" >/dev/null 2>&1 && curl -sf "http://$HOST:$VP/" >/dev/null && break; sleep 1; done
