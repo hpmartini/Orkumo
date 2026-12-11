@@ -1,4 +1,4 @@
-// Cluster mode: the Status view inside a peer orchestrator pane reads and instructs the peer
+// Cluster mode: the module UI inside a peer orchestrator pane reads and instructs the peer
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -51,7 +51,7 @@ beforeEach(() => {
   fetchThreads.mockReset();
 });
 
-describe('Status view in a pane', () => {
+describe('Module UI in a pane', () => {
   it('peer pane: the module talks to the peer and Instruct carries the pane', async () => {
     pinTarget('peer-job', PEER);
     fetchThreads.mockResolvedValue({ orchestrator: 'peer-job', threads: [], tasks: [] });
