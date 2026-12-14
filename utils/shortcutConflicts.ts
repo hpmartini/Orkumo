@@ -42,6 +42,8 @@ const mod = (rest: string, owner: string): ReservedChord[] => [
 export const RESERVED_CHORDS: ReservedChord[] = [
   // Electron application menu (electron/menu.js)
   ...mod(',', 'Settings (menu)').map((r) => ({ ...r, action: 'openSettingsAlt' as const })),
+  // agents-ui closes the tab on Cmd+W in a terminal too (terminalKeys.ts); off macOS Ctrl+W there stays readline's
+  { ...mac('Meta+W', 'Close current tab'), action: 'closeTab' as const },
   ...mod('R', 'Refresh (menu)'),
   ...mod('C', 'Copy'),
   ...mod('V', 'Paste'),

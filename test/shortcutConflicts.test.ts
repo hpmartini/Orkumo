@@ -54,6 +54,16 @@ describe('shortcut conflicts (AC-4)', () => {
     ).toContain('Rail: pin / unpin');
   });
 
+  it('Cmd+W closes the current tab and cannot be given to another action (I-06)', () => {
+    expect(chordOf(DEFAULT_KEYBOARD_SHORTCUTS.closeTab, true)).toBe('Meta+W');
+    const cmdW = { key: 'w', modifiers: { meta: true }, description: 'x' };
+    expect(
+      blockingConflicts(
+        shortcutConflicts('newBrowserTab', cmdW, DEFAULT_KEYBOARD_SHORTCUTS, true)
+      ).map((c) => c.owner)
+    ).toContain('Close current tab');
+  });
+
   it('a split key differs from the plain dashboard key d', () => {
     expect(chordOf(DEFAULT_KEYBOARD_SHORTCUTS.splitRight, true)).toBe('Meta+D');
     expect(chordOf(DEFAULT_KEYBOARD_SHORTCUTS.goToDashboardAlt, true)).toBe('D');

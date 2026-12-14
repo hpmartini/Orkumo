@@ -57,7 +57,7 @@ import { BoardView } from './components/BoardView';
 import { ConnectedPullRequestsPage } from '@hpmartini/agents-ui/components/AgentsView/PullRequestsPage';
 import { ConnectedIssuesPage } from './components/IssuesView';
 import { CodeView } from './components/CodeView';
-import { ShellBrowser } from './components/ShellBrowser';
+import { useLinkBrowserTabs } from './hooks/useLinkBrowserTabs';
 import {
   installAnchorInterception,
   openLink,
@@ -123,6 +123,7 @@ function AppContent() {
       offOpenLink?.();
     };
   }, []);
+  useLinkBrowserTabs();
 
   // Menu "Settings…" (Cmd+,); only opens, so the renderer's own Cmd+, firing too is harmless
   useEffect(() => window.electronAPI?.onOpenSettings?.(() => setAdminPanelOpen(true)), []);
@@ -216,6 +217,15 @@ function AppContent() {
       {
         id: 'newBrowserTab' as keyof KeyboardShortcuts,
         handler: () => runWorkspaceCommand({ type: 'browser-tab' }),
+      },
+      // Also typed inside the native browser page (forwarded chord) or its address bar
+      {
+        id: 'closeTab' as keyof KeyboardShortcuts,
+        // An open dialog (palette, settings) owns the keyboard: the tab behind it stays
+        handler: () => {
+          if (!document.querySelector('[role="dialog"][aria-modal="true"]'))
+            runWorkspaceCommand({ type: 'close-tab' });
+        },
       },
     ],
     [navigate, splitView]
@@ -464,7 +474,6 @@ function AppContent() {
               </AgentsProvider>
             </div>
           </div>
-          <ShellBrowser />
         </div>
       </main>
 

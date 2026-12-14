@@ -136,6 +136,8 @@ export interface KeyboardShortcuts {
   splitDown: KeyboardShortcut;
   /** A new tab with an empty browser (address bar) */
   newBrowserTab: KeyboardShortcut;
+  /** Close the current agents tab (terminal, browser page and its address bar alike) */
+  closeTab: KeyboardShortcut;
 }
 
 // Off macOS a `meta` shortcut is Ctrl: Ctrl+T pins a rail row there, so the browser tab takes Ctrl+Shift+T
@@ -155,6 +157,7 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcuts = {
     modifiers: IS_MAC_PLATFORM ? { meta: true } : { meta: true, shift: true },
     description: 'New browser tab',
   },
+  closeTab: { key: 'w', modifiers: { meta: true }, description: 'Close current tab' },
 };
 
 // ---------------------------------------------------------------------------
