@@ -2266,8 +2266,16 @@ const searchQuerySchema = z.object({
     ),
 });
 
+// Search has its own budget: the dialog queries per keystroke (debounced) and would exhaust the
+// shared agent budget (60/min), throttling dispatch, files and replies along with itself.
+const searchLimiter = rateLimit({
+  windowMs: RATE_LIMIT.windowMs,
+  max: 600,
+  message: { error: 'Too many searches, please slow down' },
+});
+
 /** GET /api/search?q=&sources=a,b → { hits, sources, tookMs, docs } (no source code, no filesystem) */
-app.get('/api/search', agentLimiter, sameSiteOnly, async (req, res) => {
+app.get('/api/search', searchLimiter, sameSiteOnly, async (req, res) => {
   const parsed = searchQuerySchema.safeParse(req.query);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid search query' });
   try {
