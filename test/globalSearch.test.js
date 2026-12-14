@@ -280,6 +280,9 @@ describe('globalSearch', () => {
       _body: '',
     };
     expect(scoreDoc(doc, ['lantern'], 'lantern')).toBeNull();
+    const near = { _title: 'claude-p-hintergrund-limit', _body: '' };
+    expect(scoreDoc(near, ['lantern'], 'lantern')).toBeNull();
+    expect(scoreDoc({ _title: 'global search', _body: '' }, ['glbsrch'], 'glbsrch')).not.toBeNull();
     const close = { _title: 'lemur-freigabe', _body: '' };
     expect(scoreDoc(close, ['lmrf'], 'lmrf')).not.toBeNull();
   });

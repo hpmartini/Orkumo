@@ -556,7 +556,7 @@ export function scoreDoc(doc, tokens, joined) {
   if (!fuzzy) return null;
   const span = fuzzy[fuzzy.length - 1] - fuzzy[0] + 1;
   // Letters scattered over a long title (a transcript's first prompt) are noise, not a typo
-  if (span > joined.length * 3) return null;
+  if (span > joined.length * 2) return null;
   return {
     score: Math.max(1, 12 - (span - joined.length)),
     titleHits: fuzzy,
