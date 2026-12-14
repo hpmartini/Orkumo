@@ -6,7 +6,7 @@
       "detail": {
         "loaded": true,
         "tabs": 1,
-        "pane": "browser:1:http://127.0.0.1:54064/a",
+        "pane": "browser:1:http://127.0.0.1:58293/a",
         "routeBefore": "/#/dashboard",
         "route": "/#/agents",
         "sidePanel": 0
@@ -28,7 +28,7 @@
         "keyBack": true,
         "keyForward": true,
         "buttonBack": true,
-        "field": "http://127.0.0.1:54064/a",
+        "field": "http://127.0.0.1:58293/a",
         "forward": true
       }
     },
@@ -38,9 +38,17 @@
       "detail": {
         "twoTabs": 2,
         "tabs": 1,
-        "left": "browser:1:http://127.0.0.1:54064/a",
-        "viewsAfter": ["http://127.0.0.1:54064/a"],
+        "left": "browser:1:http://127.0.0.1:58293/a",
+        "viewsAfter": ["http://127.0.0.1:58293/a"],
         "windowOpen": 1
+      }
+    },
+    {
+      "id": "AC-2 Cmd+W with a dialog open does not close the tab behind it",
+      "ok": true,
+      "detail": {
+        "dialogOpen": true,
+        "tabsWithDialog": 1
       }
     },
     {
@@ -56,12 +64,12 @@
       "ok": true,
       "detail": {
         "loaded": true,
-        "panes": ["browser:1:http://127.0.0.1:54064/b"],
+        "panes": ["browser:1:http://127.0.0.1:58293/b"],
         "left": null
       }
     }
   ],
   "errors": [
-    "Failed to load resource: the server responded with a status of 502 (Bad Gateway) @ http://localhost:54065/api/board/items"
+    "Failed to load resource: the server responded with a status of 502 (Bad Gateway) @ http://localhost:58294/api/board/items"
   ]
 }

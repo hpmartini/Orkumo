@@ -302,6 +302,21 @@ async function tabsAndClose(app, main) {
     { twoTabs, tabs: ws.tabs.length, left, viewsAfter, windowOpen }
   );
 
+  // Cmd+W while a dialog is open (command palette) leaves the tab behind it alone
+  await main.keyboard.press('Meta+p');
+  await wait(600);
+  const dialogOpen = (await main.locator('[role="dialog"][aria-modal="true"]').count()) > 0;
+  await main.keyboard.press('Meta+w');
+  await wait(800);
+  const tabsWithDialog = (await workspace(main)).tabs.length;
+  await main.keyboard.press('Escape');
+  await wait(400);
+  check(
+    'AC-2 Cmd+W with a dialog open does not close the tab behind it',
+    dialogOpen && tabsWithDialog === 1,
+    { dialogOpen, tabsWithDialog }
+  );
+
   // Cmd+W with the focus in the address bar closes the last tab
   await urlBar(main).click();
   await main.keyboard.press('Meta+w');

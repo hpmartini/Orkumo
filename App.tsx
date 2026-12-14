@@ -221,7 +221,11 @@ function AppContent() {
       // Also typed inside the native browser page (forwarded chord) or its address bar
       {
         id: 'closeTab' as keyof KeyboardShortcuts,
-        handler: () => runWorkspaceCommand({ type: 'close-tab' }),
+        // An open dialog (palette, settings) owns the keyboard: the tab behind it stays
+        handler: () => {
+          if (!document.querySelector('[role="dialog"][aria-modal="true"]'))
+            runWorkspaceCommand({ type: 'close-tab' });
+        },
       },
     ],
     [navigate, splitView]
