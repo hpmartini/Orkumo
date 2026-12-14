@@ -483,14 +483,36 @@ export function parseDaemonStatus(output) {
   };
 }
 
+/** The text of a Claude Code user record's content (string or text blocks) */
+const userText = (content) =>
+  (typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map((b) => (b?.type === 'text' ? b.text : '')).join('\n')
+      : ''
+  ).trimStart();
+
+/**
+ * The output of a built-in command (`/clear`, `/model <name>`): the command ran in the CLI and
+ * finished, no turn runs after it. `/clear` starts a new transcript with only this as its signal;
+ * a command that does start a turn (`/goal`) writes its prompt after the output.
+ */
+const isLocalCommandOutput = (record) =>
+  record.type === 'system'
+    ? record.subtype === 'local_command'
+    : record.type === 'user' &&
+      /^<local-command-(?:stdout|stderr)\b/.test(userText(record.message?.content));
+
 /**
  * What one Claude Code transcript record says about the turn: 'working' (it runs), 'idle' (it
- * ended) or null (bookkeeping, queue entries, monitor events, built-in commands). A turn starts
- * with any user record (prompt, hand-back, task notification, tool result) and ends with the stop
- * hooks (`stop_hook_summary`, short turns write no `turn_duration`) or a final assistant message.
+ * ended) or null (bookkeeping, queue entries, monitor events). A turn starts with any user record
+ * (prompt, hand-back, task notification, tool result) and ends with the stop hooks
+ * (`stop_hook_summary`, short turns write no `turn_duration`), a final assistant message or the
+ * output of a built-in command.
  */
 export function claudeTurnSignal(record) {
   if (!record || record.isSidechain) return null;
+  if (isLocalCommandOutput(record)) return 'idle';
   if (record.type === 'system')
     return record.subtype === 'turn_duration' || record.subtype === 'stop_hook_summary'
       ? 'idle'
@@ -500,14 +522,7 @@ export function claudeTurnSignal(record) {
     return !stop || stop === 'tool_use' ? 'working' : 'idle';
   }
   if (record.type !== 'user' || record.isCompactSummary) return null;
-  const content = record.message?.content;
-  const text = (
-    typeof content === 'string'
-      ? content
-      : Array.isArray(content)
-        ? content.map((b) => (b?.type === 'text' ? b.text : '')).join('\n')
-        : ''
-  ).trimStart();
+  const text = userText(record.message?.content);
   if (text.startsWith('[Request interrupted by user')) return 'idle';
   if (!text.startsWith('<')) return 'working';
   if (/^<(task-notification|agent-message)\b/.test(text)) return 'working';
@@ -516,9 +531,7 @@ export function claudeTurnSignal(record) {
     return 'working';
   // harness bookkeeping around a built-in command or a `!` shell runs outside a turn; any other
   // text is the user's own prompt, whatever markup it opens with
-  return /^<(?:local-command-(?:caveat|stdout|stderr)|bash-(?:input|stdout|stderr)|command-name)\b/.test(
-    text
-  )
+  return /^<(?:local-command-caveat|bash-(?:input|stdout|stderr)|command-name)\b/.test(text)
     ? null
     : 'working';
 }
@@ -538,6 +551,8 @@ export function claudeFinalAnswer(record) {
       ? { id: message.id ?? null, content: message.content }
       : false;
   }
+  // a built-in command's output (`/model`) ends no answer: the question before it still stands
+  if (isLocalCommandOutput(record)) return null;
   const signal = claudeTurnSignal(record);
   return signal === null || (signal === 'idle' && record.type === 'system') ? null : false;
 }

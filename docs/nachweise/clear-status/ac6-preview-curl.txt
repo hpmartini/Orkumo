@@ -1,0 +1,5 @@
+HTTP/1.1 200 OK
+Vary: Origin
+Content-Type: text/html
+Cache-Control: no-cache
+Etag: W/"dc4-U8VnSnb+7qHj4od2jkCr/489r7M"
