@@ -205,10 +205,15 @@ const limiter = rateLimit({
   legacyHeaders: false,
   // Skip rate limiting for SSE endpoints (they're long-lived connections, not repeated requests),
   // and for code-server assets through a module relay (VS Code loads hundreds per window; the
-  // direct proxy sits before the limiter anyway)
+  // direct proxy sits before the limiter anyway), and for the global search, which types ahead and
+  // has its own budget (searchLimiter)
   skip: (req) => {
     const sseEndpoints = ['/api/agents/stream'];
-    return sseEndpoints.some((endpoint) => req.path === endpoint) || isRelayedProxyPath(req.path);
+    return (
+      sseEndpoints.some((endpoint) => req.path === endpoint) ||
+      req.path === '/api/search' ||
+      isRelayedProxyPath(req.path)
+    );
   },
 });
 

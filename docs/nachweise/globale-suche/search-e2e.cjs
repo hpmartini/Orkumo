@@ -1,3 +1,4 @@
+/* global performance, document -- node 22 global and the page context inside page.evaluate */
 // I-08 e2e: Cmd+K searches every source, grouped with context, filters, keyboard, preview, recents, fuzzy,
 // commands, loading/error states; no source code or filesystem hits; latency p50/p95.
 // Frames only show harmless data (own session, own attachment, agent definitions, commands);

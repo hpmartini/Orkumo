@@ -215,7 +215,10 @@ const projectName = (cwd) => (cwd ? path.basename(cwd) : null);
 function cached(cache, file, stat, build) {
   const key = `${stat.size}:${stat.mtimeMs}`;
   const hit = cache.get(file);
-  if (hit && hit.key === key) return hit.docs;
+  if (hit && hit.key === key) {
+    cache.set(file, hit); // keeps it in this round's cache (see refresh)
+    return hit.docs;
+  }
   let docs = [];
   try {
     docs = build();
@@ -592,8 +595,14 @@ export function createSearchIndex({
       const counts = {};
       for (const source of sources) {
         let got = [];
+        // Each round starts an empty cache that reads through to the last one, so files that are
+        // gone or left the window drop out instead of piling up over a long uptime.
+        const prev = caches.get(source.id);
+        const fresh = new Map();
+        const cache = { get: (file) => prev.get(file), set: (file, v) => fresh.set(file, v) };
         try {
-          got = source.collect({ roots, cache: caches.get(source.id), sessions: rows, now: now() });
+          got = source.collect({ roots, cache, sessions: rows, now: now() });
+          caches.set(source.id, fresh);
         } catch {
           got = [];
         }
@@ -663,6 +672,7 @@ export function createSearchIndex({
     search,
     stats: () => ({
       docs: docs.length,
+      cachedFiles: [...caches.values()].reduce((n, c) => n + c.size, 0),
       builtAt,
       counts: lastCounts,
       sources: sources.map((s) => ({ id: s.id, label: s.label })),

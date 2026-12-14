@@ -299,6 +299,16 @@ describe('globalSearch', () => {
     expect(ix.search('nashorn').map((h) => h.source)).toEqual(['memories']);
   });
 
+  it('forgets cached files that are gone', async () => {
+    const ix = index();
+    write('.claude/projects/-tmp-proj/memory/fluechtig.md', '# Flüchtig\nweg');
+    await ix.refresh();
+    const before = ix.stats().cachedFiles;
+    fs.rmSync(path.join(home, '.claude/projects/-tmp-proj/memory/fluechtig.md'));
+    await ix.refresh();
+    expect(ix.stats().cachedFiles).toBe(before - 1);
+  });
+
   it('keeps prompts and prose only from a transcript', () => {
     const t = transcriptMessages(
       'omp',
