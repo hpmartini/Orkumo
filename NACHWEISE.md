@@ -20,7 +20,13 @@ Vertrag: `~/MAGOS/briefings/2026-12-14-orkumo-clear-status-vertrag.md` · Berich
 
 ## Status
 
-AC-5 blockiert: wartet auf Hape (CI läuft nur bei einem PR; Goal-Regel: kein PR ohne Hapes Wort)
-AC-7 blockiert: wartet auf Hape (Runde 1 gelaufen; Urteil „im PR“ und Runde 2 erst nach PR sinnvoll)
+PR hpmartini/Orkumo#411 (E-39 a: PR, CI, Merge freigegeben). CI Woodpecker Pipeline 624 grün. Review Runde 2/2: 0 blocker, 1 major, 1 minor, 2 nit; Bericht `~/MAGOS/system/runs/handoff/orkumo-clear-status-review-2.md`, Kommentar im PR.
 
-Review-1 behoben: main-e2e mit dem committeten Skript neu gelaufen (`main.log`, FAIL wie erwartet); `ac2-gruen-branch.txt` mit Branch-SHA. Bewusst offen (nit): ein Prompt, der wörtlich mit `<local-command-stdout>` beginnt, gilt bis zum ersten Assistant-Eintrag als `idle`; Pane-Fall nach /clear nur per Unit-Test (e2e deckt den Job-Fall = GD ab).
+Review-1 behoben: main-e2e mit dem committeten Skript neu gelaufen (`main.log`, FAIL wie erwartet); `ac2-gruen-branch.txt` mit Branch-SHA.
+
+REVIEW-1 behoben ohne Review (Runde-2-Grenze): [major] `.gitignore` `*.log` hielt die vier Logs (`ac1-main-job.log`, `ac1-main-pane-bg.log`, `main.log`, `branch.log`) aus dem PR; jetzt per `git add -f` committet (wie die Logs unter `docs/nachweise/agentnachrichten/`), Beleg: `git ls-files docs/nachweise/clear-status | grep log` → 4 Dateien.
+REVIEW-2 offen: [minor] `main.log`: „prompt 2 ended“ kam auf main 4 s nach dem Prompt mit `turn: working` (Job meldete `state: working`, dort zeigt `isTurnActive` waiting); kein echtes Turn-Ende auf main beobachtet. Der FAIL nach /clear (30 s `working`, `turn: null`) ist davon unberührt.
+REVIEW-3 behoben ohne Review (Runde-2-Grenze): [nit] Statusabschnitt veraltet (AC-5/AC-7 blockiert) → durch diesen Abschnitt ersetzt.
+REVIEW-4 behoben ohne Review (Runde-2-Grenze): [nit] PR-Text ohne Überschrift „Screenshots“ → ergänzt.
+REVIEW-5 offen: [nit] ein Prompt, der wörtlich mit `<local-command-stdout>` beginnt, gilt bis zum ersten Assistant-Eintrag als `idle` (Runde 1).
+REVIEW-6 offen: [minor] Pane-Fall nach /clear nur per Unit-Test; e2e deckt den Job-Fall (= GD) ab (Runde 1).
