@@ -454,7 +454,7 @@ const agentFilesSource = {
     const files = subdirs(roots.agentFiles).flatMap((d) =>
       filesIn(d, (n) => TEXT_EXT.has(path.extname(n).toLowerCase()))
     );
-    return textFileDocs(cache, 'agentFiles', files, (f) => `Anhang · ${path.basename(f)}`);
+    return textFileDocs(cache, 'agentFiles', files, (f) => `Attachment · ${path.basename(f)}`);
   },
 };
 
@@ -555,6 +555,8 @@ export function scoreDoc(doc, tokens, joined) {
   const fuzzy = joined.length >= 3 ? subsequence(joined, title) : null;
   if (!fuzzy) return null;
   const span = fuzzy[fuzzy.length - 1] - fuzzy[0] + 1;
+  // Letters scattered over a long title (a transcript's first prompt) are noise, not a typo
+  if (span > joined.length * 3) return null;
   return {
     score: Math.max(1, 12 - (span - joined.length)),
     titleHits: fuzzy,

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   SOURCES,
   createSearchIndex,
+  scoreDoc,
   searchRoots,
   subsequence,
   transcriptMessages,
@@ -271,6 +272,16 @@ describe('globalSearch', () => {
     const ix = index();
     await ix.refresh();
     expect(ix.search('lmrfrg').map((h) => h.source)).toContain('cockpit');
+  });
+
+  it('rejects fuzzy matches scattered across a long title', () => {
+    const doc = {
+      _title: 'please review all open notes, then write a summary for the team channel',
+      _body: '',
+    };
+    expect(scoreDoc(doc, ['lantern'], 'lantern')).toBeNull();
+    const close = { _title: 'lemur-freigabe', _body: '' };
+    expect(scoreDoc(close, ['lmrf'], 'lmrf')).not.toBeNull();
   });
 
   it('re-reads only changed files on refresh', async () => {
