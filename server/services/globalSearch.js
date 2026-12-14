@@ -246,7 +246,7 @@ const transcriptsSource = {
               context: [
                 HARNESS_LABEL[harness],
                 projectName(t.cwd),
-                m.role === 'user' ? 'Prompt' : 'Antwort',
+                m.role === 'user' ? 'Prompt' : 'Reply',
               ]
                 .filter(Boolean)
                 .join(' · '),

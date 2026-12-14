@@ -252,6 +252,9 @@ describe('globalSearch', () => {
     const [hit] = ix.search('marmot-parser');
     expect(hit.context).toContain('Codex');
     expect(hit.context).toContain('codexproj');
+    expect(hit.context).toMatch(/ · Prompt$/);
+    const reply = ix.search('kolibri-export ist fertig').find((h) => h.source === 'transcripts');
+    expect(reply.context).toMatch(/ · Reply$/);
     expect(hit.preview).toContain('Marmot-Parser');
     const [cockpit] = ix.search('lemur live');
     expect(cockpit.context).toContain('E-1');
