@@ -64,6 +64,20 @@ describe('shortcut conflicts (AC-4)', () => {
     ).toContain('Close current tab');
   });
 
+  it('the BTW tab opens with Cmd+Shift+B / Ctrl+Shift+B, a key nothing else owns (I-07)', () => {
+    expect(chordOf(DEFAULT_KEYBOARD_SHORTCUTS.openBtw, true)).toBe('Meta+Shift+B');
+    expect(chordOf(DEFAULT_KEYBOARD_SHORTCUTS.openBtw, false)).toBe('Ctrl+Shift+B');
+    for (const isMac of [true, false])
+      expect(
+        shortcutConflicts(
+          'openBtw',
+          DEFAULT_KEYBOARD_SHORTCUTS.openBtw,
+          DEFAULT_KEYBOARD_SHORTCUTS,
+          isMac
+        )
+      ).toEqual([]);
+  });
+
   it('a split key differs from the plain dashboard key d', () => {
     expect(chordOf(DEFAULT_KEYBOARD_SHORTCUTS.splitRight, true)).toBe('Meta+D');
     expect(chordOf(DEFAULT_KEYBOARD_SHORTCUTS.goToDashboardAlt, true)).toBe('D');

@@ -5,6 +5,7 @@ import type { HarnessModel } from '@hpmartini/agents-ui/utils/modelMatrix';
 import { API_BASE_URL } from '../utils/apiConfig';
 import { agentApiUrl, getAgentTarget, pinTarget, targetOf } from '../utils/agentTarget';
 import { fitImage } from '@hpmartini/agents-ui/utils/imageFit';
+import { newUuid } from '@hpmartini/agents-ui/utils/uuid';
 import { PROMPT_IMAGE_TYPES, type StoredAttachment } from '@hpmartini/agents-ui/utils/composer';
 import type {
   AgentsResponse,
@@ -26,6 +27,7 @@ import type {
   AgentHarness,
 } from '@hpmartini/agents-ui/types';
 import type {
+  BtwEntry,
   ChatArtifact,
   ChatArtifacts,
   ChatHandlers,
@@ -495,6 +497,18 @@ export const fetchChatArtifacts = (id: string) =>
     chatPath(id, 'artifacts')
   ).then((d): ChatArtifacts => ({ files: d.artifacts, pages: d.claudeArtifacts ?? [] }));
 
+/** /btw answers kept for a transcript session (the UI reads them from the pane screen) */
+export const fetchBtw = (sessionId: string) =>
+  request<{ entries: BtwEntry[] }>(`/agents/btw/${encodeURIComponent(sessionId)}`).then(
+    (d) => d.entries
+  );
+
+export const saveBtw = (sessionId: string, entry: BtwEntry) =>
+  request<{ entries: BtwEntry[] }>(`/agents/btw/${encodeURIComponent(sessionId)}`, {
+    method: 'POST',
+    body: JSON.stringify(entry),
+  });
+
 /** Older turns of a view: the page before cursor `before` (its `devorbit_page` event) */
 export const fetchChatHistory = (id: string, before: number) =>
   request<{ events: unknown[]; before: number; more: boolean }>(
@@ -606,7 +620,7 @@ export function subscribeToChat(id: string, handlers: ChatHandlers): () => void 
   let stream = chatStreams.get(target);
   if (!stream) {
     stream = {
-      client: crypto.randomUUID(),
+      client: newUuid(),
       source: null,
       ready: false,
       attempts: 0,
@@ -616,7 +630,7 @@ export function subscribeToChat(id: string, handlers: ChatHandlers): () => void 
     chatStreams.set(target, stream);
     connectChatStream(target, stream);
   }
-  const sub = crypto.randomUUID();
+  const sub = newUuid();
   const watch = { chatId: id, handlers };
   stream.subs.set(sub, watch);
   if (stream.ready) startChatWatch(stream, sub, watch);

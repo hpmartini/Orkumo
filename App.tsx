@@ -227,6 +227,11 @@ function AppContent() {
             runWorkspaceCommand({ type: 'close-tab' });
         },
       },
+      // Opens the BTW tab of the focused Claude pane; other panes ignore it
+      {
+        id: 'openBtw' as keyof KeyboardShortcuts,
+        handler: () => runWorkspaceCommand({ type: 'btw' }),
+      },
     ],
     [navigate, splitView]
   );
@@ -271,6 +276,13 @@ function AppContent() {
     ),
     command('code', 'Open code mode', 'Navigate', () => navigate('/code'), 'ide vscode editor'),
     ...modeCommands(modes, navigate),
+    command(
+      'btw',
+      'Open BTW answers',
+      'Agents',
+      () => runWorkspaceCommand({ type: 'btw' }),
+      'by the way side question /btw'
+    ),
     command('settings', 'Open settings', 'Navigate', () => setAdminPanelOpen(true), 'admin'),
     command('modules.reload', 'Reload modules', 'Modules', reloadModulesWithToast, 'plugins pro'),
     // Disabled projects never reach the client (GET /api/apps leaves them out)

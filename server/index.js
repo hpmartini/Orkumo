@@ -98,6 +98,7 @@ import {
   singleFlight,
 } from './services/codeServerProxy.js';
 import { getDataPath } from './services/dataPath.js';
+import { btwEntrySchema, createBtwStore } from './services/btwStore.js';
 import ghosttyRoutes from './services/ghosttyRoutes.js';
 import fileOpenRoutes from './services/fileOpenRoutes.js';
 import { usageRouter, getUsage } from './services/usageService.js';
@@ -2074,6 +2075,21 @@ app.get('/api/agents/chat/:chatId/artifacts/content', validateParams(chatIdSchem
     sendAgentError(res, error);
   }
 });
+
+/** /btw answers of an agent session (read from its pane's screen by the UI, see btwStore.js) */
+const btwStore = createBtwStore(path.join(getDataPath(), 'btw'));
+const btwSessionSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
+app.get('/api/agents/btw/:sessionId', validateParams(btwSessionSchema), (req, res) => {
+  res.json({ entries: btwStore.list(req.params.sessionId) });
+});
+app.post(
+  '/api/agents/btw/:sessionId',
+  validateParams(btwSessionSchema),
+  validate(btwEntrySchema),
+  (req, res) => {
+    res.json(btwStore.save(req.params.sessionId, req.body));
+  }
+);
 
 /**
  * POST /api/agents/cloud-session - validated CLI args for a cloud/remote session PTY
