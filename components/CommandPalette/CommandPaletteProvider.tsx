@@ -16,13 +16,15 @@ interface PaletteApi {
   close: () => void;
   /** Replace the commands of one source; returns the unregister function */
   register: (sourceId: string, commands: PaletteCommand[]) => () => void;
+  /** Every registered command; the global search ranks them as its "Commands" source */
+  getCommands: () => PaletteCommand[];
 }
 
 const PaletteContext = createContext<PaletteApi | null>(null);
 
 export const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
 export const PALETTE_SHORTCUT = isMac ? '⌘P' : 'Ctrl+P';
-/** Rail search (agents, PRs, issues); handled by the agent filter bar */
+/** Global search (components/GlobalSearch); the rail filter moved to Mod+Shift+F in agents-ui */
 export const SEARCH_SHORTCUT = isMac ? '⌘K' : 'Ctrl+K';
 
 export function useCommandPalette(): PaletteApi {
@@ -74,7 +76,10 @@ export const CommandPaletteProvider: React.FC<{ children: React.ReactNode }> = (
     return () => document.removeEventListener('keydown', handler, { capture: true });
   }, []);
 
-  const api = useMemo(() => ({ isOpen, open, close, register }), [isOpen, open, close, register]);
+  const api = useMemo(
+    () => ({ isOpen, open, close, register, getCommands }),
+    [isOpen, open, close, register, getCommands]
+  );
 
   return (
     <PaletteContext.Provider value={api}>

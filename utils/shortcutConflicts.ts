@@ -62,6 +62,7 @@ export const RESERVED_CHORDS: ReservedChord[] = [
   // App shell and agents view (labels/panels.ts shortcut overlay, App.tsx, CodeView)
   ...mod('P', 'Command palette'),
   ...mod('K', 'Global search'),
+  ...mod('Shift+K', 'Global search (inside a terminal on Windows/Linux)'),
   ...mod('Shift+F', 'Rail: search agents, PRs and issues'),
   ...mod('N', 'New task'),
   ...mod('B', 'Hide / show the side panel'),

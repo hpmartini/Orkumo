@@ -228,7 +228,7 @@ function cached(cache, file, stat, build) {
 
 const transcriptsSource = {
   id: 'transcripts',
-  label: 'Verläufe',
+  label: 'Transcripts',
   collect({ roots, cache, now }) {
     const docs = [];
     for (const [harness, files] of Object.entries(transcriptFiles(roots, now))) {
@@ -448,7 +448,7 @@ const agentsSource = {
 
 const agentFilesSource = {
   id: 'agentFiles',
-  label: 'Agent-Dateien',
+  label: 'Agent files',
   collect({ roots, cache }) {
     if (!roots.agentFiles) return [];
     const files = subdirs(roots.agentFiles).flatMap((d) =>
@@ -460,7 +460,7 @@ const agentFilesSource = {
 
 const sessionsSource = {
   id: 'sessions',
-  label: 'Sitzungen',
+  label: 'Sessions',
   collect({ sessions }) {
     return (Array.isArray(sessions) ? sessions : []).filter(isObj).map((s, i) => {
       const sessionId = str(s.sessionId) || str(s.id) || null;
@@ -484,6 +484,8 @@ const sessionsSource = {
           kind: 'session',
           harness: str(s.harness) || 'claude',
           sessionId,
+          // The live row's own id: what /agents?attach= expects to bring the pane up
+          attachId: str(s.id) || null,
           cwd: str(s.cwd) || null,
         },
       };

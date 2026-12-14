@@ -27,6 +27,7 @@ import { ModuleSlot, AgentsRailSlot } from './components/ModuleSlot';
 import { ModeSwitcher } from './components/ModeSwitcher';
 import { moduleIcon } from './components/moduleIcon';
 import { OrkumoAgentsProvider } from './components/AgentsHost';
+import { GlobalSearchProvider } from './components/GlobalSearch/GlobalSearchProvider';
 import { InstructDialog } from './components/InstructDialog';
 import { paneModeHost, usePaneModes } from './components/PaneModeActions';
 import { BackendBar } from './components/BackendBar';
@@ -526,9 +527,11 @@ export default function App() {
     <ErrorBoundary>
       <Router>
         <CommandPaletteProvider>
-          <OrkumoAgentsProvider>
-            <AppRouter />
-          </OrkumoAgentsProvider>
+          <GlobalSearchProvider>
+            <OrkumoAgentsProvider>
+              <AppRouter />
+            </OrkumoAgentsProvider>
+          </GlobalSearchProvider>
         </CommandPaletteProvider>
       </Router>
     </ErrorBoundary>
