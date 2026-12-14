@@ -1,0 +1,11 @@
+18:02:01 job 0fec7f7c clrs-main-mxnkxs37 201
+18:02:14 turn 1 ended {"displayState":"waiting","state":"done","status":"busy","turn":"idle","tasks":1,"sessionId":"0fec7f7c"}
+18:02:21 before /clear {"displayState":"waiting","state":"done","status":"busy","turn":"idle","tasks":1,"sessionId":"0fec7f7c"}
+18:02:28 clear+5s {"displayState":"working","state":"done","status":"busy","turn":null,"tasks":1,"sessionId":"acedddaf"}
+18:02:34 clear+10s {"displayState":"working","state":"done","status":"busy","turn":null,"tasks":1,"sessionId":"acedddaf"}
+18:02:44 clear+20s {"displayState":"working","state":"done","status":"busy","turn":null,"tasks":1,"sessionId":"acedddaf"}
+18:02:55 clear+30s {"displayState":"working","state":"done","status":"busy","turn":null,"tasks":1,"sessionId":"acedddaf"}
+18:03:01 prompt 2 {"displayState":"working","state":"done","status":"busy","turn":null,"tasks":1,"sessionId":"acedddaf"}
+18:03:05 prompt 2 ended {"displayState":"waiting","state":"working","status":"busy","turn":"working","tasks":1,"sessionId":"acedddaf"}
+18:03:05 console errors none
+18:03:05 result FAIL

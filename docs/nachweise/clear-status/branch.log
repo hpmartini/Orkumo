@@ -1,0 +1,11 @@
+17:51:44 job 80f1ec51 clrs-branch-mxnkkjss 201
+17:51:58 turn 1 ended {"displayState":"waiting","state":"done","status":"busy","turn":"idle","tasks":1,"sessionId":"80f1ec51"}
+17:52:05 before /clear {"displayState":"waiting","state":"done","status":"busy","turn":"idle","tasks":1,"sessionId":"80f1ec51"}
+17:52:12 clear+5s {"displayState":"waiting","state":"done","status":"busy","turn":"idle","tasks":1,"sessionId":"b4043990"}
+17:52:18 clear+10s {"displayState":"waiting","state":"done","status":"busy","turn":"idle","tasks":1,"sessionId":"b4043990"}
+17:52:29 clear+20s {"displayState":"waiting","state":"done","status":"busy","turn":"idle","tasks":1,"sessionId":"b4043990"}
+17:52:40 clear+30s {"displayState":"waiting","state":"done","status":"busy","turn":"idle","tasks":1,"sessionId":"b4043990"}
+17:52:51 prompt 2 {"displayState":"working","state":"working","status":"busy","turn":"working","tasks":1,"sessionId":"b4043990"}
+17:53:16 prompt 2 ended {"displayState":"waiting","state":"done","status":"busy","turn":"idle","tasks":1,"sessionId":"b4043990"}
+17:53:16 console errors none
+17:53:16 result PASS

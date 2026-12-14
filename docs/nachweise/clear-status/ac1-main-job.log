@@ -1,0 +1,17 @@
+   0s before {"displayState":"waiting","state":"done","status":"busy","tempo":"idle","turn":"idle","tasks":1,"sessionId":"980775a9"}
+   5s before {"displayState":"waiting","state":"done","status":"busy","tempo":"idle","turn":"idle","tasks":1,"sessionId":"980775a9"}
+  10s before {"displayState":"waiting","state":"done","status":"busy","tempo":"idle","turn":"idle","tasks":1,"sessionId":"980775a9"}
+  15s before {"displayState":"waiting","state":"done","status":"busy","tempo":"idle","turn":"idle","tasks":1,"sessionId":"980775a9"}
+  20s before {"displayState":"waiting","state":"done","status":"busy","tempo":"idle","turn":"idle","tasks":1,"sessionId":"980775a9"}
+  25s before {"displayState":"waiting","state":"done","status":"busy","tempo":"idle","turn":"idle","tasks":1,"sessionId":"980775a9"}
+send /clear {"id":"mxnjew1x-4-yktpxu","delivered":true,"queued":false}
+  37s after-clear {"displayState":"working","state":"done","status":"busy","tempo":"idle","turn":null,"tasks":1,"sessionId":"67c69af4"}
+  42s after-clear {"displayState":"working","state":"done","status":"busy","tempo":"idle","turn":null,"tasks":1,"sessionId":"67c69af4"}
+  47s after-clear {"displayState":"working","state":"done","status":"busy","tempo":"idle","turn":null,"tasks":1,"sessionId":"67c69af4"}
+  52s after-clear {"displayState":"working","state":"done","status":"busy","tempo":"idle","turn":null,"tasks":1,"sessionId":"67c69af4"}
+  57s after-clear {"displayState":"working","state":"done","status":"busy","tempo":"idle","turn":null,"tasks":1,"sessionId":"67c69af4"}
+  62s after-clear {"displayState":"working","state":"done","status":"busy","tempo":"idle","turn":null,"tasks":1,"sessionId":"67c69af4"}
+  67s after-clear {"displayState":"working","state":"done","status":"busy","tempo":"idle","turn":null,"tasks":1,"sessionId":"67c69af4"}
+  72s after-clear {"displayState":"working","state":"done","status":"busy","tempo":"idle","turn":null,"tasks":1,"sessionId":"67c69af4"}
+  77s after-clear {"displayState":"working","state":"done","status":"busy","tempo":"idle","turn":null,"tasks":1,"sessionId":"67c69af4"}
+  82s after-clear {"displayState":"working","state":"done","status":"busy","tempo":"idle","turn":null,"tasks":1,"sessionId":"67c69af4"}
