@@ -61,7 +61,8 @@ export const RESERVED_CHORDS: ReservedChord[] = [
   ...mod('-', 'Zoom out (menu)'),
   // App shell and agents view (labels/panels.ts shortcut overlay, App.tsx, CodeView)
   ...mod('P', 'Command palette'),
-  ...mod('K', 'Search agents, PRs and issues'),
+  ...mod('K', 'Global search'),
+  ...mod('Shift+F', 'Rail: search agents, PRs and issues'),
   ...mod('N', 'New task'),
   ...mod('B', 'Hide / show the side panel'),
   ...mod('O', 'Code: folder picker'),
