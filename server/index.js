@@ -125,6 +125,8 @@ import { cloneRepo, cloneTarget, listGithubRepos } from './services/githubRepos.
 import { ensureChatsDir } from './services/orkumoChats.js';
 import * as imageUpload from './services/imageUpload.js';
 import { agentFilesDir, agentFilesRouter } from './services/agentFiles.js';
+import { performance } from 'node:perf_hooks';
+import { SOURCES, createSearchIndex, searchRoots } from './services/globalSearch.js';
 import * as workflowProvider from './services/workflowProvider.js';
 import { ISSUE_URL_RE } from '../utils/issueUrl.js';
 import * as codeService from './services/codeService.js';
@@ -203,10 +205,15 @@ const limiter = rateLimit({
   legacyHeaders: false,
   // Skip rate limiting for SSE endpoints (they're long-lived connections, not repeated requests),
   // and for code-server assets through a module relay (VS Code loads hundreds per window; the
-  // direct proxy sits before the limiter anyway)
+  // direct proxy sits before the limiter anyway), and for the global search, which types ahead and
+  // has its own budget (searchLimiter)
   skip: (req) => {
     const sseEndpoints = ['/api/agents/stream'];
-    return sseEndpoints.some((endpoint) => req.path === endpoint) || isRelayedProxyPath(req.path);
+    return (
+      sseEndpoints.some((endpoint) => req.path === endpoint) ||
+      req.path === '/api/search' ||
+      isRelayedProxyPath(req.path)
+    );
   },
 });
 
@@ -2244,6 +2251,60 @@ const sameSiteOnly = (req, res, next) => {
     return res.status(403).json({ error: 'Cross-origin request refused' });
   next();
 };
+
+/** Cmd+K: one read-only index over the agent world; built on first use, refreshed at most every 30 s */
+const SEARCH_REFRESH_MS = 30_000;
+const searchIndex = createSearchIndex({
+  roots: searchRoots(process.env, { agentFilesDir: agentFilesDir() }),
+  sessions: () => agentService.currentSessions(),
+});
+let searchReady = null;
+let searchRefreshedAt = 0;
+const searchQuerySchema = z.object({
+  q: z.string().max(200).default(''),
+  sources: z
+    .string()
+    .max(200)
+    .optional()
+    .transform((s) =>
+      s ? s.split(',').filter((id) => SOURCES.some((src) => src.id === id)) : null
+    ),
+});
+
+// Search has its own budget: the dialog queries per keystroke (debounced) and would exhaust the
+// shared agent budget (60/min), throttling dispatch, files and replies along with itself.
+const searchLimiter = rateLimit({
+  windowMs: RATE_LIMIT.windowMs,
+  max: 600,
+  message: { error: 'Too many searches, please slow down' },
+});
+
+/** GET /api/search?q=&sources=a,b → { hits, sources, tookMs, docs } (no source code, no filesystem) */
+app.get('/api/search', searchLimiter, sameSiteOnly, async (req, res) => {
+  const parsed = searchQuerySchema.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid search query' });
+  try {
+    if (!searchReady)
+      searchReady = searchIndex.refresh().then(() => (searchRefreshedAt = Date.now()));
+    await searchReady;
+    if (Date.now() - searchRefreshedAt > SEARCH_REFRESH_MS) {
+      searchRefreshedAt = Date.now();
+      searchIndex.refresh().catch(() => {});
+    }
+    const started = performance.now();
+    const hits = searchIndex.search(parsed.data.q, { sources: parsed.data.sources });
+    const stats = searchIndex.stats();
+    res.json({
+      hits,
+      sources: stats.sources.map((s) => ({ ...s, docs: stats.counts[s.id] ?? 0 })),
+      tookMs: Math.round((performance.now() - started) * 10) / 10,
+      docs: stats.docs,
+    });
+  } catch (error) {
+    searchReady = null;
+    sendAgentError(res, error);
+  }
+});
 
 const mailStateSchema = z
   .object({

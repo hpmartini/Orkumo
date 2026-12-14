@@ -107,6 +107,18 @@ describe('shortcut conflicts (AC-4)', () => {
       blockingConflicts(shortcutConflicts('newBrowserTab', cmdT, DEFAULT_KEYBOARD_SHORTCUTS, true))
     ).toEqual([]);
   });
+
+  it('global search (Cmd+K) and rail filter (Cmd+Shift+F) both stay reserved and distinct', () => {
+    const labelOf = (key: string, shift: boolean) =>
+      shortcutConflicts(
+        'newBrowserTab',
+        { key, modifiers: { meta: true, shift }, description: 'probe' },
+        DEFAULT_KEYBOARD_SHORTCUTS,
+        true
+      ).map((c) => c.owner);
+    expect(labelOf('k', false)).toContain('Global search');
+    expect(labelOf('f', true)).toContain('Rail: search agents, PRs and issues');
+  });
 });
 
 describe('settings saved before the split shortcuts (AC-3)', () => {

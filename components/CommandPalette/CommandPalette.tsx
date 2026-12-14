@@ -9,7 +9,10 @@ interface CommandPaletteProps {
   getCommands: () => PaletteCommand[];
 }
 
-const HighlightedTitle: React.FC<{ title: string; indices: number[] }> = ({ title, indices }) => {
+export const HighlightedTitle: React.FC<{ title: string; indices: number[] }> = ({
+  title,
+  indices,
+}) => {
   if (indices.length === 0) return <>{title}</>;
   const hit = new Set(indices);
   return (

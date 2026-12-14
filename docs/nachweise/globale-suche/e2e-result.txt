@@ -1,0 +1,103 @@
+results {
+ "upload": 201,
+ "loadingVisible": true,
+ "groupsWord": [
+  "Sessions:1",
+  "Agent files:1",
+  "Commands:1"
+ ],
+ "previewText": "quillfeather checklist\nAttachment · quillfeather-checklist.md · Dec 14, 2026, 10:53 PM\n# quillfeather checklist\n\nVerify ",
+ "groupsReviewerAgents": [
+  "Agents:4"
+ ],
+ "agentsChipPressed": "true",
+ "groupsFuzzy": [
+  "Agents:2"
+ ],
+ "groupsCommands": [
+  "Commands:1"
+ ],
+ "emptyText": "No matches for “zzqxjv”",
+ "recents": [
+  "quillfeather"
+ ],
+ "errorAlert": "Search failed: server responded 500\nRetry",
+ "afterRetry": [
+  "Sessions:1",
+  "Agent files:1",
+  "Commands:1"
+ ],
+ "focusAfterRetry": "combobox",
+ "closedByEscape": true,
+ "sources": [
+  {
+   "id": "sessions",
+   "label": "Sessions",
+   "docs": 1
+  },
+  {
+   "id": "agents",
+   "label": "Agents",
+   "docs": 12
+  },
+  {
+   "id": "transcripts",
+   "label": "Transcripts",
+   "docs": 949
+  },
+  {
+   "id": "cockpit",
+   "label": "Cockpit",
+   "docs": 74
+  },
+  {
+   "id": "history",
+   "label": "History",
+   "docs": 2535
+  },
+  {
+   "id": "memories",
+   "label": "Memories",
+   "docs": 57
+  },
+  {
+   "id": "agentFiles",
+   "label": "Agent files",
+   "docs": 1
+  }
+ ],
+ "wordBySource": {
+  "agentFiles": 1,
+  "sessions": 1
+ },
+ "hitsPerSource": {
+  "sessions": 1,
+  "agents": 4,
+  "transcripts": 12,
+  "cockpit": 12,
+  "history": 12,
+  "memories": 7,
+  "agentFiles": 1
+ },
+ "negativeCodeOrFsHits": {
+  "package.json": [],
+  "createSearchIndex": [],
+  "globalSearch.js": [],
+  "node_modules": [],
+  "/etc/hosts": [],
+  "id_rsa": [],
+  ".env": []
+ },
+ "unknownSources": [],
+ "latency": {
+  "n": 100,
+  "tookP50": 3.2,
+  "tookP95": 3.8,
+  "wallP50": 4.1,
+  "wallP95": 5
+ }
+}
+errors [
+  '[error] Failed to load resource: the server responded with a status of 500 (Internal Server Error)'
+]
+failed [ '[error] 500 http://100.107.167.100:5801/api/search?q=quillfeather' ]
