@@ -168,6 +168,22 @@ describe('global search (Cmd/Ctrl+K)', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/index unavailable/);
   });
 
+  it('Retry searches again and keeps the keyboard in the dialog', async () => {
+    respond({ error: 'index unavailable' }, false);
+    renderApp();
+    fireEvent.keyDown(screen.getByLabelText('field'), searchChord);
+    await typeQuery('review');
+    const retry = within(await screen.findByRole('alert')).getByRole('button', { name: 'Retry' });
+    respond({ hits, sources, tookMs: 1, docs: 4 });
+    retry.focus();
+    fireEvent.click(retry);
+    expect(await screen.findByRole('listbox', { name: 'Results' })).toBeTruthy();
+    // the button is gone with the alert; focus must not fall to <body>, or Esc stops closing
+    expect(document.activeElement).toBe(
+      screen.getByRole('combobox', { name: 'Search everywhere' })
+    );
+  });
+
   it('shows an empty state when nothing matches', async () => {
     respond({ hits: [], sources, tookMs: 1, docs: 4 });
     renderApp();

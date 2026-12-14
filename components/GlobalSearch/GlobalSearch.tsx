@@ -419,7 +419,11 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
                 <span>Search failed: {error}</span>
                 <button
                   type="button"
-                  onClick={() => setRetry((n) => n + 1)}
+                  onClick={() => {
+                    setRetry((n) => n + 1);
+                    // the alert (and this button) unmounts on retry; keep focus in the dialog for Esc/arrows
+                    inputRef.current?.focus();
+                  }}
                   className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-gray-600 text-gray-100 hover:bg-gray-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
                 >
                   <RotateCw size={13} aria-hidden /> Retry
