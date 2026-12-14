@@ -5,6 +5,7 @@ import type { HarnessModel } from '@hpmartini/agents-ui/utils/modelMatrix';
 import { API_BASE_URL } from '../utils/apiConfig';
 import { agentApiUrl, getAgentTarget, pinTarget, targetOf } from '../utils/agentTarget';
 import { fitImage } from '@hpmartini/agents-ui/utils/imageFit';
+import { newUuid } from '@hpmartini/agents-ui/utils/uuid';
 import { PROMPT_IMAGE_TYPES, type StoredAttachment } from '@hpmartini/agents-ui/utils/composer';
 import type {
   AgentsResponse,
@@ -619,7 +620,7 @@ export function subscribeToChat(id: string, handlers: ChatHandlers): () => void 
   let stream = chatStreams.get(target);
   if (!stream) {
     stream = {
-      client: crypto.randomUUID(),
+      client: newUuid(),
       source: null,
       ready: false,
       attempts: 0,
@@ -629,7 +630,7 @@ export function subscribeToChat(id: string, handlers: ChatHandlers): () => void 
     chatStreams.set(target, stream);
     connectChatStream(target, stream);
   }
-  const sub = crypto.randomUUID();
+  const sub = newUuid();
   const watch = { chatId: id, handlers };
   stream.subs.set(sub, watch);
   if (stream.ready) startChatWatch(stream, sub, watch);
