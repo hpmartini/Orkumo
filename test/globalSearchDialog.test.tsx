@@ -168,6 +168,16 @@ describe('global search (Cmd/Ctrl+K)', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/index unavailable/);
   });
 
+  it('names a bodiless server error once, not "Search failed" twice', async () => {
+    respond({}, false);
+    renderApp();
+    fireEvent.keyDown(screen.getByLabelText('field'), searchChord);
+    await typeQuery('review');
+    const alert = (await screen.findByRole('alert')).textContent ?? '';
+    expect(alert).toMatch(/500/);
+    expect(alert.match(/Search failed/g)).toHaveLength(1);
+  });
+
   it('Retry searches again and keeps the keyboard in the dialog', async () => {
     respond({ error: 'index unavailable' }, false);
     renderApp();

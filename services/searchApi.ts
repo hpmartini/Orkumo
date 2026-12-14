@@ -50,7 +50,7 @@ export async function searchEverywhere(
   const body = (await res.json().catch(() => ({}))) as Partial<SearchResponse> & {
     error?: string;
   };
-  if (!res.ok) throw new Error(body.error || `Search failed (${res.status})`);
+  if (!res.ok) throw new Error(body.error || `server responded ${res.status}`);
   return {
     hits: body.hits ?? [],
     sources: body.sources ?? [],
