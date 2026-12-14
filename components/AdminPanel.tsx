@@ -40,7 +40,7 @@ import {
 
 const LINK_TARGETS = [
   ['builtin', 'Split next to the agent'],
-  ['side', 'Side view'],
+  ['side', 'New browser tab'],
   ['system', 'System browser'],
 ] as const;
 const LINK_GESTURES = [
