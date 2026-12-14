@@ -85,7 +85,12 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
 
   const text = query.trim();
   useEffect(() => {
-    if (!open || !text) return;
+    if (!open) return;
+    // the previous run's cleanup aborted its request, whose catch then skips the status update
+    if (!text) {
+      setStatus('idle');
+      return;
+    }
     const ctrl = new AbortController();
     setStatus('loading');
     const timer = setTimeout(() => {

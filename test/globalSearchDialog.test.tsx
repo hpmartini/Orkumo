@@ -184,6 +184,17 @@ describe('global search (Cmd/Ctrl+K)', () => {
     );
   });
 
+  it('drops the searching hint once the query is cleared mid-search', async () => {
+    // the request never settles: clearing the field aborts it, the hint must not stay behind
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    renderApp();
+    fireEvent.keyDown(screen.getByLabelText('field'), searchChord);
+    await typeQuery('review');
+    expect(screen.getAllByText('Searching…').length).toBeGreaterThan(0);
+    await typeQuery('');
+    expect(screen.queryAllByText('Searching…')).toEqual([]);
+  });
+
   it('shows an empty state when nothing matches', async () => {
     respond({ hits: [], sources, tookMs: 1, docs: 4 });
     renderApp();
