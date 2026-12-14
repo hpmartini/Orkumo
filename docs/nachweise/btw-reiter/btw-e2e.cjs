@@ -30,7 +30,6 @@ const out = process.argv[3];
   await page.getByRole('listbox', { name: 'Harness' }).getByText('Claude Code').click();
   await page.waitForTimeout(400);
   await page.getByLabel('Task description').click();
-  console.log('secure', await page.evaluate(() => [isSecureContext, typeof crypto.randomUUID]));
   await page.keyboard.press('Meta+Enter');
   await page.waitForTimeout(300);
   await page.screenshot({ path: out + '/02b-after-submit.png' });
