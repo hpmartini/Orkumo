@@ -131,6 +131,8 @@ export const orkumoTransport: AgentsTransport = {
   artifacts: {
     fetchChatArtifacts: api.fetchChatArtifacts,
     fetchChatArtifactContent: api.fetchChatArtifactContent,
+    fetchBtw: api.fetchBtw,
+    saveBtw: api.saveBtw,
   },
   servers: {
     fetchOrphanServers: api.fetchOrphanServers,

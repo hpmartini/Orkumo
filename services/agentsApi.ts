@@ -26,6 +26,7 @@ import type {
   AgentHarness,
 } from '@hpmartini/agents-ui/types';
 import type {
+  BtwEntry,
   ChatArtifact,
   ChatArtifacts,
   ChatHandlers,
@@ -494,6 +495,18 @@ export const fetchChatArtifacts = (id: string) =>
   request<{ artifacts: ChatArtifact[]; claudeArtifacts?: ClaudeArtifact[] }>(
     chatPath(id, 'artifacts')
   ).then((d): ChatArtifacts => ({ files: d.artifacts, pages: d.claudeArtifacts ?? [] }));
+
+/** /btw answers kept for a transcript session (the UI reads them from the pane screen) */
+export const fetchBtw = (sessionId: string) =>
+  request<{ entries: BtwEntry[] }>(`/agents/btw/${encodeURIComponent(sessionId)}`).then(
+    (d) => d.entries
+  );
+
+export const saveBtw = (sessionId: string, entry: BtwEntry) =>
+  request<{ entries: BtwEntry[] }>(`/agents/btw/${encodeURIComponent(sessionId)}`, {
+    method: 'POST',
+    body: JSON.stringify(entry),
+  });
 
 /** Older turns of a view: the page before cursor `before` (its `devorbit_page` event) */
 export const fetchChatHistory = (id: string, before: number) =>

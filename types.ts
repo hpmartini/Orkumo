@@ -138,6 +138,8 @@ export interface KeyboardShortcuts {
   newBrowserTab: KeyboardShortcut;
   /** Close the current agents tab (terminal, browser page and its address bar alike) */
   closeTab: KeyboardShortcut;
+  /** Open the BTW tab (all /btw answers) of the focused Claude pane */
+  openBtw: KeyboardShortcut;
 }
 
 // Off macOS a `meta` shortcut is Ctrl: Ctrl+T pins a rail row there, so the browser tab takes Ctrl+Shift+T
@@ -158,6 +160,7 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcuts = {
     description: 'New browser tab',
   },
   closeTab: { key: 'w', modifiers: { meta: true }, description: 'Close current tab' },
+  openBtw: { key: 'b', modifiers: { meta: true, shift: true }, description: 'Open BTW answers' },
 };
 
 // ---------------------------------------------------------------------------
