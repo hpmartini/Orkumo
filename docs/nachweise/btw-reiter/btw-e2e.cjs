@@ -106,7 +106,7 @@ const out = process.argv[3];
     console.log('composer after send', JSON.stringify(await composer.inputValue().catch(() => '?')));
     console.log('alerts', JSON.stringify(await page.locator('[role=alert]').allInnerTexts().catch(() => [])));
     const sid2 = sid;
-    console.log('store after', await (await fetch('http://127.0.0.1:3801/api/agents/btw/' + sid2)).text());
+    console.log('store after', await (await fetch(api + '/api/agents/btw/' + sid2)).text());
     results.slashBtw = await tabSelected('/btw').catch(() => false);
     await page.screenshot({ path: out + '/09-btw-tab-slash.png' });
     console.log('results', JSON.stringify(results));
