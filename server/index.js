@@ -125,6 +125,7 @@ import { cloneRepo, cloneTarget, listGithubRepos } from './services/githubRepos.
 import { ensureChatsDir } from './services/orkumoChats.js';
 import * as imageUpload from './services/imageUpload.js';
 import { agentFilesDir, agentFilesRouter } from './services/agentFiles.js';
+import { performance } from 'node:perf_hooks';
 import { SOURCES, createSearchIndex, searchRoots } from './services/globalSearch.js';
 import * as workflowProvider from './services/workflowProvider.js';
 import { ISSUE_URL_RE } from '../utils/issueUrl.js';
