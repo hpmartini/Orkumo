@@ -119,4 +119,32 @@ describe('pane resume after a reboot', () => {
       ptyEvents.emit('pane-ended', 'p8');
     }
   });
+
+  it('reports the session changes of a background job, also one from before this server', () => {
+    const moved = [];
+    const on = (e) => moved.push(e);
+    const job = (...sessionIds) => ({
+      kind: 'background',
+      id: 'aaaa1111',
+      sessionId: sessionIds[0],
+      sessionIds,
+    });
+    ptyEvents.on('pane-session-moved', on);
+    try {
+      withResumablePanes([job('aaaa1111-first')], new Set());
+      expect(moved).toEqual([]);
+      withResumablePanes([job('second', 'aaaa1111-first')], new Set());
+      withResumablePanes([job('second', 'aaaa1111-first')], new Set());
+      withResumablePanes([job('third', 'aaaa1111-first')], new Set());
+      expect(moved).toEqual([
+        { from: 'aaaa1111-first', to: 'second' },
+        { from: 'second', to: 'third' },
+      ]);
+      // first seen after its /clear: only the job's original session is known
+      withResumablePanes([{ ...job('later', 'bbbb2222-first'), id: 'bbbb2222' }], new Set());
+      expect(moved[2]).toEqual({ from: 'bbbb2222-first', to: 'later' });
+    } finally {
+      ptyEvents.off('pane-session-moved', on);
+    }
+  });
 });

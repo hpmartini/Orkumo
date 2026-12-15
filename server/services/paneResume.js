@@ -86,6 +86,18 @@ function resumeRow(paneId, { id, harness, sessionId, cwd, name }) {
   };
 }
 
+/** Background job id → the session it ran in the last listing */
+const jobSessions = new Map();
+
+/** /clear gives a job a new session id; its row names only that one and the original */
+function trackJobSession({ id, sessionId, sessionIds = [] }) {
+  if (!sessionId) return;
+  // unknown since the server started: the job's id is the head of its original session id
+  const from = jobSessions.get(id) ?? sessionIds.find((s) => s.startsWith(id));
+  jobSessions.set(id, sessionId);
+  if (from && from !== sessionId) ptyEvents.emit('pane-session-moved', { from, to: sessionId });
+}
+
 /**
  * Records the session of every running pane in `rows` (the listing) and returns `rows` with a
  * resume row for each recorded pane that runs nothing now (`livePanes`: panes with an agent PTY).
@@ -95,6 +107,7 @@ export function withResumablePanes(rows, livePanes) {
   const known = load();
   let changed = false;
   for (const row of rows) {
+    if (row.kind === 'background') trackJobSession(row);
     if (row.kind !== 'interactive' || !row.sessionId || !row.pid) continue;
     if (!row.paneId || !livePanes.has(row.paneId) || ended.has(row.paneId)) continue;
     const entry = {
