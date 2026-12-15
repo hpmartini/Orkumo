@@ -105,6 +105,15 @@ export function withResumablePanes(rows, livePanes) {
       name: row.name,
     };
     if (JSON.stringify(known[row.paneId]) === JSON.stringify(entry)) continue;
+    const prev = known[row.paneId];
+    // /clear gives the pane a new session id: others (btwStore) chain the old one to it
+    if (
+      prev?.harness === 'claude' &&
+      entry.harness === 'claude' &&
+      prev.sessionId !== entry.sessionId
+    ) {
+      ptyEvents.emit('pane-session-moved', { from: prev.sessionId, to: entry.sessionId });
+    }
     known[row.paneId] = entry;
     changed = true;
   }

@@ -2087,10 +2087,18 @@ app.get('/api/agents/chat/:chatId/artifacts/content', validateParams(chatIdSchem
 });
 
 /** /btw answers of an agent session (read from its pane's screen by the UI, see btwStore.js) */
-const btwStore = createBtwStore(path.join(getDataPath(), 'btw'));
+const btwStore = createBtwStore(path.join(getDataPath(), 'btw'), {
+  historyFile: path.join(searchRoots().claude, 'history.jsonl'),
+});
+// /clear: the pane's new session continues the old one's /btw history
+ptyEvents.on('pane-session-moved', ({ from, to }) => btwStore.link(from, to));
 const btwSessionSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
-app.get('/api/agents/btw/:sessionId', validateParams(btwSessionSchema), (req, res) => {
-  res.json({ entries: btwStore.list(req.params.sessionId) });
+app.get('/api/agents/btw/:sessionId', validateParams(btwSessionSchema), async (req, res) => {
+  try {
+    res.json({ entries: await btwStore.list(req.params.sessionId) });
+  } catch (error) {
+    sendAgentError(res, error);
+  }
 });
 app.post(
   '/api/agents/btw/:sessionId',

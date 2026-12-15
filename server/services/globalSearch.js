@@ -95,7 +95,21 @@ function readTail(file, size) {
     fs.closeSync(fd);
   }
 }
-const jsonLines = (text) => {
+
+/** `readTail` without blocking the event loop (btwStore reads history.jsonl while serving) */
+export async function readTailAsync(file, size) {
+  if (size <= MAX_FILE_BYTES) return fs.promises.readFile(file, 'utf8');
+  const fh = await fs.promises.open(file, 'r');
+  try {
+    const buf = Buffer.alloc(MAX_FILE_BYTES);
+    await fh.read(buf, 0, MAX_FILE_BYTES, size - MAX_FILE_BYTES);
+    const text = buf.toString('utf8');
+    return text.slice(text.indexOf('\n') + 1);
+  } finally {
+    await fh.close();
+  }
+}
+export const jsonLines = (text) => {
   const out = [];
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
