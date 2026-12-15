@@ -1,0 +1,44 @@
+ RUN  v4.1.12 <agents-ui>
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (<agents-ui>/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (<agents-ui>/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (<agents-ui>/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at <agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:139326
+    at Object.4103 (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:140546)
+    at i (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:483379)
+    at Object.1433 (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:83991)
+    at i (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:483379)
+    at Object.3955 (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:71362)
+    at i (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:483379) undefined
+stdout | src/test/chatRerender.test.tsx > a new line in a long chat > renders only the new step of the answer that grows
+GROWING 202
+stdout | src/test/chatRerender.test.tsx > a new line in a long chat > leaves finished answers alone while the pane has no listed agent
+UNLISTED 201
+ ❯ src/test/chatRerender.test.tsx (2 tests | 2 failed) 386ms
+     × renders only the new step of the answer that grows 196ms
+     × leaves finished answers alone while the pane has no listed agent 189ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/test/chatRerender.test.tsx > a new line in a long chat > renders only the new step of the answer that grows
+AssertionError: expected 202 to be less than 10
+ ❯ src/test/chatRerender.test.tsx:104:27
+    102|     await emit(step(STEPS));
+    103|     console.log('GROWING', renders.tools);
+    104|     expect(renders.tools).toBeLessThan(10);
+       |                           ^
+    105|   });
+    106|
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+ FAIL  src/test/chatRerender.test.tsx > a new line in a long chat > leaves finished answers alone while the pane has no listed agent
+AssertionError: expected 201 to be less than 10
+ ❯ src/test/chatRerender.test.tsx:116:27
+    114|     await emit(step(STEPS));
+    115|     console.log('UNLISTED', renders.tools);
+    116|     expect(renders.tools).toBeLessThan(10);
+       |                           ^
+    117|   });
+    118| });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  13:45:25
+   Duration  1.50s (transform 398ms, setup 61ms, import 679ms, tests 386ms, environment 283ms)

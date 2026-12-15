@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setImmediate } from 'node:timers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   SOURCES,
@@ -328,5 +329,36 @@ describe('globalSearch', () => {
       ])
     );
     expect(t.messages.map((m) => m.text)).toEqual(['hallo', 'antwort']);
+  });
+});
+
+describe('a rebuild does not stall the event loop (#420)', () => {
+  it('lets other work run between the files it reads', async () => {
+    const own = fs.mkdtempSync(path.join(os.tmpdir(), 'globalsearch-turns-'));
+    const FILES = 30;
+    for (let i = 0; i < FILES; i++) {
+      const dir = path.join(own, '.claude', 'projects', `-p${i}`);
+      fs.mkdirSync(path.join(dir, 'memory'), { recursive: true });
+      const user = {
+        type: 'user',
+        timestamp: NOW,
+        message: { role: 'user', content: `turn ${i}` },
+      };
+      fs.writeFileSync(path.join(dir, `${i}.jsonl`), jsonl([user]));
+      fs.writeFileSync(path.join(dir, 'memory', 'm.md'), `# note ${i}\n`);
+    }
+    const index = createSearchIndex({ roots: searchRoots({ ORKUMO_SEARCH_HOME: own }) });
+    let turns = 0;
+    let running = true;
+    const count = () => {
+      turns++;
+      if (running) setImmediate(count);
+    };
+    setImmediate(count);
+    await index.refresh();
+    running = false;
+    fs.rmSync(own, { recursive: true, force: true });
+    expect(index.stats().docs).toBe(2 * FILES);
+    expect(turns).toBeGreaterThanOrEqual(2 * FILES - 1);
   });
 });

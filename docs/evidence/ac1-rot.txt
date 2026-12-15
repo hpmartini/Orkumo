@@ -1,0 +1,7 @@
+# AC-1 e2e on unchanged electron/browserViewNav.js (main): red
+PASS plain click stays in the view (external=[] view=http://127.0.0.1:50650/plain)
+PASS plain click on target=_blank stays in the view (E-49 unchanged) (external=[] view=http://127.0.0.1:50650/blank)
+FAIL meta+click opens the system browser (external=[] view=http://127.0.0.1:50650/cmd)
+FAIL middle click opens the system browser (external=[] view=http://127.0.0.1:50650/middle)
+FAIL meta+click on target=_blank opens the system browser (external=[] view=http://127.0.0.1:50650/cmdblank)
+3 check(s) failed

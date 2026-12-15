@@ -1,0 +1,8 @@
+{"at":"2026-12-15T15:07:05.585Z","name":"renderer","event":"lag","ms":1041,"stack":"at eval (eval at evaluate (:370:30), <anonymous>:3:7) < at UtilityScript.evaluate (<anonymous>:372:16) < at UtilityScript.<anonymous> (<anonymous>:1:44)"}
+{"at":"2026-12-15T15:07:09.631Z","name":"renderer","event":"hang","ms":5089,"stack":"at eval (eval at evaluate (:370:30), <anonymous>:3:7) < at UtilityScript.evaluate (<anonymous>:372:16) < at UtilityScript.<anonymous> (<anonymous>:1:44)"}
+{"at":"2026-12-15T15:07:09.636Z","name":"renderer","event":"alert","code":0,"output":"Orkumo renderer: event loop blocked for more than 5 s\nat eval (eval at evaluate (:370:30), <anonymous>:3:7) < at UtilityScript.evaluate (<anonymous>:372:16) < at UtilityScript.<anonymous> (<anonymous>:1:44)\nLog: <clone>/home/userData/data/watchdog.log"}
+{"at":"2026-12-15T15:07:11.513Z","name":"renderer","event":"recovered","ms":6971}
+{"at":"2026-12-15T15:13:01.704Z","name":"main","event":"lag","ms":1010,"stack":"hangProbe :4:9 < listOnTimeout timers:588:17 < processTimers timers:523:7"}
+{"at":"2026-12-15T15:13:05.698Z","name":"main","event":"hang","ms":5045,"stack":"hangProbe :4:9 < listOnTimeout timers:588:17 < processTimers timers:523:7"}
+{"at":"2026-12-15T15:13:05.837Z","name":"main","event":"alert","code":0,"output":"#706 <orchestrator> BLOCKER (weckt)"}
+{"at":"2026-12-15T15:13:07.710Z","name":"main","event":"recovered","ms":7065}

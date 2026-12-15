@@ -1,0 +1,11 @@
+ RUN  v4.0.16 <orkumo>
+(node:8192) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ test/globalSearch.test.js (11 tests) 121ms
+ ✓ test/commandPaletteShortcut.test.tsx (2 tests) 33ms
+ ✓ test/commandPaletteLoop.test.tsx (1 test) 66ms
+ ✓ test/globalSearchDialog.test.tsx (11 tests) 594ms
+ Test Files  4 passed (4)
+      Tests  25 passed (25)
+   Start at  14:14:08
+   Duration  1.51s (transform 416ms, setup 265ms, import 893ms, tests 813ms, environment 1.68s)

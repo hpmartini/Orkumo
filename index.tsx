@@ -5,6 +5,8 @@ import App from './App';
 import { APP_NAME } from './constants';
 import { pairing } from './utils/apiConfig';
 import { installRemoteAuth } from './utils/remoteClient';
+// last: utilities win over the CSS the components bring along
+import './index.css';
 
 // Set document title
 document.title = APP_NAME;

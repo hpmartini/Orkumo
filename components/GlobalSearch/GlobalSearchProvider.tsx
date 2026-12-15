@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   isMac,
   SEARCH_SHORTCUT,
-  useCommandPalette,
+  usePaletteCommands,
   useRegisterCommands,
 } from '../CommandPalette/CommandPaletteProvider';
 import type { PaletteCommand } from '../../utils/commandPalette';
@@ -15,7 +15,7 @@ import { GlobalSearch } from './GlobalSearch';
  */
 export const GlobalSearchProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const { getCommands } = useCommandPalette();
+  const getCommands = usePaletteCommands();
   const navigate = useNavigate();
   const open = useCallback(() => setIsOpen(true), []);
   const close = useCallback(() => setIsOpen(false), []);

@@ -1,0 +1,15 @@
+ ✓ src/test/chatActivityR1.test.tsx > a Monitor call is a Watch pill > chatPills names it with its task id, its description and a running state 2ms
+ ✓ src/test/chatActivityR1.test.tsx > a Monitor call is a Watch pill > ends with its task notification and fails with its tool error 1ms
+ ✓ src/test/chatActivityR1.test.tsx > a Monitor call is a Watch pill > shows the pill and its card from the transcript events to the screen 102ms
+ ✓ src/test/chatActivityR1.test.tsx > the pill row remeasures when a label grows > a status that grows to "running · 1m" pushes the last pill behind "+1 more" 34ms
+ ✓ src/test/chatActivityPills.test.tsx > activity pills > shows kind, name and status for a shell and a sub-agent 37ms
+ ✓ src/test/chatActivityPills.test.tsx > activity pills > shows how long a shell has been running when the transcript knows when it started 7ms
+ ✓ src/test/chatActivityPills.test.tsx > activity pills > shows done and failed for finished work 17ms
+ ✓ src/test/chatActivityPills.test.tsx > activity pills > opens one detail card at a time and gives the focus back to the pill 91ms
+ ✓ src/test/chatActivityPills.test.tsx > activity pills > keeps a finished pill until the next turn starts, then files it under "N done" 10ms
+ ✓ src/test/chatActivityPills.test.tsx > activity pills > names the kinds and states in German 5ms
+ ✓ src/test/chatActivityPills.test.tsx > activity pills > shows only the sub-agents of the messages it is given 6ms
+ ✓ src/test/chatActivityChips.test.tsx > finished background work > an async agent runs until its notification; ends are recorded once 3ms
+ ✓ src/test/chatActivityChips.test.tsx > finished background work > shows running pills only and collects finished ones behind "N done" 186ms
+ ✓ src/test/chatActivityChips.test.tsx > finished background work > hundreds of running pills build only what a row can show, the rest on "+N more" 290ms
+      Tests  14 passed (14)

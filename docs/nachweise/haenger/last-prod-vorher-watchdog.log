@@ -1,0 +1,43 @@
+{"at":"2026-12-15T14:24:57.990Z","name":"server","event":"lag","ms":1016,"stack":"read chatService.js:334:69 < tick chatService.js:359:30 < processTicksAndRejections task_queues:105:5"}
+{"at":"2026-12-15T14:24:58.102Z","name":"server","event":"recovered","ms":1219}
+{"at":"2026-12-15T14:24:59.142Z","name":"server","event":"lag","ms":1011,"stack":"read chatService.js:334:69 < tick chatService.js:359:30 < processTicksAndRejections task_queues:105:5"}
+{"at":"2026-12-15T14:24:59.214Z","name":"server","event":"recovered","ms":1112}
+{"at":"2026-12-15T14:25:45.645Z","name":"server","event":"lag","ms":1009,"stack":"(anonymous) globalSearch.js:241:23 < cached globalSearch.js:224:12 < collect globalSearch.js:240:14 < (anonymous) globalSearch.js:604:24 < processTicksAndRejections task_queues:105:5"}
+{"at":"2026-12-15T14:25:47.097Z","name":"server","event":"recovered","ms":2523}
+{"at":"2026-12-15T14:26:37.334Z","name":"renderer","event":"lag","ms":1018,"stack":"at Array Iterator.next (<anonymous>) < at pf (:64:2982) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:26:37.484Z","name":"renderer","event":"recovered","ms":1170}
+{"at":"2026-12-15T14:26:41.045Z","name":"renderer","event":"lag","ms":1037,"stack":"at pf (:64:3024) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:26:41.057Z","name":"renderer","event":"recovered","ms":1050}
+{"at":"2026-12-15T14:26:42.196Z","name":"renderer","event":"lag","ms":1034}
+{"at":"2026-12-15T14:26:42.197Z","name":"renderer","event":"recovered","ms":1048}
+{"at":"2026-12-15T14:26:44.346Z","name":"renderer","event":"lag","ms":1037,"stack":"at pf (:64:2974) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:26:44.560Z","name":"renderer","event":"recovered","ms":1252}
+{"at":"2026-12-15T14:26:46.514Z","name":"renderer","event":"lag","ms":1040,"stack":"at pf (:64:3024) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:26:46.614Z","name":"renderer","event":"recovered","ms":1140}
+{"at":"2026-12-15T14:26:50.505Z","name":"renderer","event":"lag","ms":1031,"stack":"at pf (:64:3024) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:26:50.731Z","name":"renderer","event":"recovered","ms":1258}
+{"at":"2026-12-15T14:26:51.837Z","name":"renderer","event":"lag","ms":1030,"stack":"at pf (:64:3024) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:26:51.974Z","name":"renderer","event":"recovered","ms":1168}
+{"at":"2026-12-15T14:29:52.936Z","name":"main","event":"summary","maxMs":303}
+{"at":"2026-12-15T14:29:53.639Z","name":"server","event":"summary","maxMs":2523}
+{"at":"2026-12-15T14:29:53.971Z","name":"renderer","event":"summary","maxMs":1258}
+{"at":"2026-12-15T14:30:41.742Z","name":"renderer","event":"lag","ms":1027,"stack":"at Array Iterator.next (<anonymous>) < at pf (:64:2982) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:30:41.777Z","name":"renderer","event":"recovered","ms":1063}
+{"at":"2026-12-15T14:30:43.597Z","name":"renderer","event":"lag","ms":1030,"stack":"at pf (:64:3024) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:30:43.782Z","name":"renderer","event":"recovered","ms":1215}
+{"at":"2026-12-15T14:30:46.577Z","name":"renderer","event":"lag","ms":1031,"stack":"at Array Iterator.next (<anonymous>) < at pf (:64:3032) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:30:46.705Z","name":"renderer","event":"recovered","ms":1160}
+{"at":"2026-12-15T14:30:48.748Z","name":"renderer","event":"lag","ms":1034,"stack":"at pf (:64:2974) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:30:48.876Z","name":"renderer","event":"recovered","ms":1162}
+{"at":"2026-12-15T14:30:49.988Z","name":"renderer","event":"lag","ms":1033,"stack":"at Array Iterator.next (<anonymous>) < at pf (:64:2982) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:30:50.026Z","name":"renderer","event":"recovered","ms":1072}
+{"at":"2026-12-15T14:30:51.119Z","name":"renderer","event":"lag","ms":1028,"stack":"at pf (:64:3024) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:30:51.142Z","name":"renderer","event":"recovered","ms":1051}
+{"at":"2026-12-15T14:30:52.233Z","name":"renderer","event":"lag","ms":1009,"stack":"at pf (:64:3024) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:30:52.303Z","name":"renderer","event":"recovered","ms":1078}
+{"at":"2026-12-15T14:30:53.375Z","name":"renderer","event":"lag","ms":1039,"stack":"at pf (:64:3024) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:30:53.546Z","name":"renderer","event":"recovered","ms":1210}
+{"at":"2026-12-15T14:30:54.621Z","name":"renderer","event":"lag","ms":1040,"stack":"at vn.parse (index-BVtIvX98.js:29334:8) < at gn._action (index-BVtIvX98.js:30189:83) < at gn._innerWrite (index-BVtIvX98.js:30121:65) < at http://localhost:57118/assets/index-BVtIvX98.js:30114:29"}
+{"at":"2026-12-15T14:30:54.625Z","name":"renderer","event":"recovered","ms":1044}
+{"at":"2026-12-15T14:31:09.897Z","name":"renderer","event":"lag","ms":1028,"stack":"at Array Iterator.next (<anonymous>) < at pf (:64:2889) < at MutationObserver.observe.attributes (:64:2719)"}
+{"at":"2026-12-15T14:31:10.030Z","name":"renderer","event":"recovered","ms":1163}

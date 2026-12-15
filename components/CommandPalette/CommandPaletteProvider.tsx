@@ -16,11 +16,12 @@ interface PaletteApi {
   close: () => void;
   /** Replace the commands of one source; returns the unregister function */
   register: (sourceId: string, commands: PaletteCommand[]) => () => void;
-  /** Every registered command; the global search ranks them as its "Commands" source */
-  getCommands: () => PaletteCommand[];
 }
 
 const PaletteContext = createContext<PaletteApi | null>(null);
+// Apart from the api: it changes with every registration, and a component that registers on render
+// and reads the api would otherwise render itself forever (#420)
+const PaletteCommandsContext = createContext<() => PaletteCommand[]>(() => []);
 
 export const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
 export const PALETTE_SHORTCUT = isMac ? '⌘P' : 'Ctrl+P';
@@ -32,6 +33,9 @@ export function useCommandPalette(): PaletteApi {
   if (!api) throw new Error('useCommandPalette needs a CommandPaletteProvider');
   return api;
 }
+
+/** Every registered command; the global search ranks them as its "Commands" source */
+export const usePaletteCommands = () => useContext(PaletteCommandsContext);
 
 /** Register commands for as long as the calling component is mounted. Memoize `commands`. */
 export function useRegisterCommands(sourceId: string, commands: PaletteCommand[]): void {
@@ -76,14 +80,13 @@ export const CommandPaletteProvider: React.FC<{ children: React.ReactNode }> = (
     return () => document.removeEventListener('keydown', handler, { capture: true });
   }, []);
 
-  const api = useMemo(
-    () => ({ isOpen, open, close, register, getCommands }),
-    [isOpen, open, close, register, getCommands]
-  );
+  const api = useMemo(() => ({ isOpen, open, close, register }), [isOpen, open, close, register]);
 
   return (
     <PaletteContext.Provider value={api}>
-      {children}
+      <PaletteCommandsContext.Provider value={getCommands}>
+        {children}
+      </PaletteCommandsContext.Provider>
       <CommandPalette open={isOpen} onClose={close} getCommands={getCommands} />
     </PaletteContext.Provider>
   );

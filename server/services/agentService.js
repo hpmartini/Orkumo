@@ -121,7 +121,8 @@ function runLocal(command, args, options = {}) {
         cwd: options.cwd,
         timeout: options.timeout ?? CLI_TIMEOUT,
         maxBuffer: 8 * 1024 * 1024,
-        env: { ...process.env, ...(options.env || {}) },
+        // background jobs must not inherit the app's data folder (see config/ptyEnv.js)
+        env: { ...process.env, DEVORBIT_DATA_PATH: undefined, ...(options.env || {}) },
       },
       (error, stdout, stderr) => {
         resolve({
@@ -1678,13 +1679,14 @@ async function replyViaAttach(id, cwd, message, { raw = false } = {}) {
       clearTimeout(quietTimer);
       quietTimer = setTimeout(typeReply, 1200);
       capTimer ??= setTimeout(typeReply, 6000);
-      if (/nothing to resume|no such session|not found/i.test(output)) {
-        finish(new Error(output.replace(ANSI_ESCAPE_RE, '').trim().slice(-300)));
-      }
     });
     proc.onExit(({ exitCode }) => {
-      if (!sent) finish(new Error(`attach exited before the prompt was ready (code ${exitCode})`));
-      else finish();
+      // An unknown session ends `attach` by itself. Never search `output` for error texts while it
+      // runs: it is the session's screen, and any "not found" in the chat would match.
+      const said = output.replace(ANSI_ESCAPE_RE, '').trim().slice(-300);
+      if (sent) finish();
+      else
+        finish(new Error(`attach exited before the prompt was ready (code ${exitCode}): ${said}`));
     });
     proc.start();
   });

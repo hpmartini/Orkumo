@@ -1,0 +1,4 @@
+{"at":"2026-12-15T15:14:20.206Z","name":"main","event":"lag","ms":1009,"stack":"packagedStall main.mjs:3:68 < listOnTimeout timers:588:17 < processTimers timers:523:7"}
+{"at":"2026-12-15T15:14:21.798Z","name":"main","event":"recovered","ms":2624}
+{"at":"2026-12-15T15:14:41.672Z","name":"server","event":"lag","ms":1008,"stack":"packagedStall stall.mjs:3:68 < listOnTimeout timers:588:17 < processTimers timers:523:7"}
+{"at":"2026-12-15T15:14:43.123Z","name":"server","event":"recovered","ms":2524}

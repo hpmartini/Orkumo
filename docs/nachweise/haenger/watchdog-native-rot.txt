@@ -1,0 +1,8 @@
+     ✓ logs the stack of the blocking code and the duration  4561ms
+     ✓ runs the alert command once the loop hangs for more than 5 s  9066ms
+     × does not wait for the stack of a native call before it alerts 11566ms
+     ✓ stays silent below one second 2ms
+     ✓ reports one stall once 64ms
+     ✓ drops a stall the watcher slept through 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 5 passed (6)
