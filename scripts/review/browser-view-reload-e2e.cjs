@@ -69,6 +69,21 @@ const site = http
           .filter((b) => b.width > 0 && b.height > 0)
           .map((b) => [b.x, b.y, b.width, b.height])
       );
+    const nativePictures = () =>
+      app.evaluate(({ BrowserWindow }) =>
+        Promise.all(
+          BrowserWindow.getAllWindows()
+            .flatMap((w) =>
+              w.contentView.children.filter((v) => v.webContents && v.webContents !== w.webContents)
+            )
+            .map((v) => ({ v, b: v.getBounds() }))
+            .filter(({ b }) => b.width > 0 && b.height > 0)
+            .map(async ({ v, b }) => ({
+              bounds: [b.x, b.y, b.width, b.height],
+              src: (await v.webContents.capturePage()).toDataURL(),
+            }))
+        )
+      );
     // The pane's surface below its address bar: the place the view belongs to
     const surfaces = () =>
       page.evaluate(() =>
@@ -81,7 +96,23 @@ const site = http
       const [got, want] = [await native(), await surfaces()];
       const ok = want.length === panes && JSON.stringify(got) === JSON.stringify(want);
       check(label, ok, { view: got, pane: want });
+      // a page screenshot lacks native views: paint the view's own picture where main placed it
+      const pictures = await nativePictures();
+      await page.evaluate((views) => {
+        for (const { bounds, src } of views) {
+          const img = Object.assign(document.createElement('img'), {
+            src,
+            className: 'native-view-picture',
+          });
+          const [left, top, width, height] = bounds.map((n) => `${n}px`);
+          Object.assign(img.style, { position: 'fixed', zIndex: 99999, left, top, width, height });
+          document.body.append(img);
+        }
+      }, pictures);
       await page.screenshot({ path: path.join(out, `${label.replace(/\W+/g, '-')}.png`) });
+      await page.evaluate(() =>
+        document.querySelectorAll('.native-view-picture').forEach((img) => img.remove())
+      );
     };
     const reload = async (label, panes) => {
       await app.evaluate(({ BrowserWindow }) =>
