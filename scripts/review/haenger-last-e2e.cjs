@@ -21,6 +21,8 @@ const work = path.join(home, 'work');
 const dataDir = path.join(home, 'userData/data');
 const CHATS = 8;
 const TERMINALS = 4;
+// All sessions of the list; those beyond the panes are only read for the list's context (#734)
+const SESSIONS = Math.max(CHATS + TERMINALS, Number(process.env.SESSIONS) || 0);
 
 /** The longest transcripts of the cloned projects, as background sessions of the stub */
 function seed() {
@@ -39,7 +41,7 @@ function seed() {
         .map((file) => ({ file, size: fs.statSync(file).size }));
     })
     .sort((a, b) => b.size - a.size)
-    .slice(0, CHATS + TERMINALS);
+    .slice(0, SESSIONS);
   const sessions = picked.map(({ file }, i) => ({
     kind: 'background',
     id: `load${i}`,
@@ -51,7 +53,7 @@ function seed() {
   }));
   fs.writeFileSync(path.join(home, 'stub-state.json'), JSON.stringify(sessions));
   note('seeded', { transcriptMB: picked.map(({ size }) => Math.round(size / 1e6)) });
-  return picked.map(({ file }) => file);
+  return picked.slice(0, CHATS + TERMINALS).map(({ file }) => file);
 }
 
 /** Appends a record of the transcript's own tail every second, like a working agent does */

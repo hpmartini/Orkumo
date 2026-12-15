@@ -44,6 +44,7 @@ const ended = new Set();
 /** The pane's agent ended for good: nothing to resume */
 export function forgetPane(paneId) {
   ended.add(paneId);
+  panePids.delete(paneId);
   if (!load()[paneId]) return;
   delete panes[paneId];
   save();
