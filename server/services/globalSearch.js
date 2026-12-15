@@ -20,11 +20,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 
 const BODY_MAX = 1200; // chars kept per indexed text
 const MAX_FILE_BYTES = 8 * 1024 * 1024; // a longer transcript is read from its tail
 const TRANSCRIPT_FILES = 300; // newest transcript files per harness
 const TRANSCRIPT_DAYS = 90;
+const DOCS_PER_TURN = 1000; // docs prepared before other work gets a turn
 const HISTORY_ROWS = 5000; // newest prompts per history
 const MESSAGES_PER_FILE = 400; // newest prompts + replies per transcript
 const TEXT_EXT = new Set(['.md', '.markdown', '.txt']);
@@ -232,10 +234,11 @@ function cached(cache, file, stat, build) {
 const transcriptsSource = {
   id: 'transcripts',
   label: 'Transcripts',
-  collect({ roots, cache, now }) {
+  async collect({ roots, cache, now }) {
     const docs = [];
     for (const [harness, files] of Object.entries(transcriptFiles(roots, now))) {
       for (const { file, stat } of files) {
+        await nextTurn();
         docs.push(
           ...cached(cache, file, stat, () => {
             const t = transcriptMessages(harness, readTail(file, stat.size));
@@ -374,9 +377,10 @@ const cockpitSource = {
 };
 
 /** Markdown/text files of one folder as docs: title = first heading or `name:` line, else file name */
-function textFileDocs(cache, source, files, context) {
+async function textFileDocs(cache, source, files, context) {
   const docs = [];
   for (const file of files) {
+    await nextTurn();
     const stat = statOf(file);
     if (!stat || stat.size > MAX_FILE_BYTES) continue;
     docs.push(
@@ -425,26 +429,26 @@ const memoriesSource = {
 const agentsSource = {
   id: 'agents',
   label: 'Agents',
-  collect({ roots, cache }) {
+  async collect({ roots, cache }) {
     return [
-      ...textFileDocs(
+      ...(await textFileDocs(
         cache,
         'agents',
         filesIn(path.join(roots.claude, 'agents'), (n) => n.endsWith('.md')),
         () => 'Claude Code'
-      ),
-      ...textFileDocs(
+      )),
+      ...(await textFileDocs(
         cache,
         'agents',
         filesIn(path.join(roots.omp, 'agents'), (n) => n.endsWith('.md')),
         () => 'omp'
-      ),
-      ...textFileDocs(
+      )),
+      ...(await textFileDocs(
         cache,
         'agents',
         filesIn(path.join(roots.codex, 'agents'), (n) => n.endsWith('.toml')),
         () => 'Codex'
-      ),
+      )),
     ];
   },
 };
@@ -601,13 +605,14 @@ export function createSearchIndex({
         const fresh = new Map();
         const cache = { get: (file) => prev.get(file), set: (file, v) => fresh.set(file, v) };
         try {
-          got = source.collect({ roots, cache, sessions: rows, now: now() });
+          got = await source.collect({ roots, cache, sessions: rows, now: now() });
           caches.set(source.id, fresh);
         } catch {
           got = [];
         }
         counts[source.id] = got.length;
-        for (const d of got) {
+        for (const [i, d] of got.entries()) {
+          if (i % DOCS_PER_TURN === 0) await nextTurn();
           if (!d._title) {
             d.source = source.id;
             d._title = str(d.title).toLowerCase();

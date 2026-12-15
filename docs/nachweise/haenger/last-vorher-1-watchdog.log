@@ -1,0 +1,25 @@
+{"at":"2026-12-15T11:59:01.265Z","name":"server","event":"lag","ms":1012,"stack":"locateClaudeProcess chatTranscripts.js:444:22 < locate chatTranscripts.js:490:37 < follow chatService.js:293:32 < tick chatService.js:360:26 < processTicksAndRejections task_queues:105:5"}
+{"at":"2026-12-15T11:59:01.282Z","name":"server","event":"recovered","ms":1112}
+{"at":"2026-12-15T11:59:25.258Z","name":"server","event":"lag","ms":1009,"stack":"toString node:buffer:836:17 < readTail globalSearch.js:90:22 < (anonymous) globalSearch.js:241:51 < cached globalSearch.js:224:12 < collect globalSearch.js:240:14 < (anonymous) globalSearch.js:604:24 < processTicksAndRejections task_queues:105:5"}
+{"at":"2026-12-15T11:59:26.321Z","name":"server","event":"recovered","ms":2120}
+{"at":"2026-12-15T12:00:16.519Z","name":"renderer","event":"lag","ms":1025,"stack":"at pf (:64:3024) < at MutationObserver.<anonymous> (:64:2719)"}
+{"at":"2026-12-15T12:00:16.737Z","name":"renderer","event":"recovered","ms":1243}
+{"at":"2026-12-15T12:00:19.421Z","name":"renderer","event":"lag","ms":1041,"stack":"at pf (:64:3024) < at MutationObserver.<anonymous> (:64:2719)"}
+{"at":"2026-12-15T12:00:19.669Z","name":"renderer","event":"recovered","ms":1290}
+{"at":"2026-12-15T12:00:22.303Z","name":"renderer","event":"lag","ms":1024,"stack":"at http://localhost:53096/node_modules/.vite/deps/@hpmartini_agents-ui.js?v=8b963205:1077:754 < at Array.map (<anonymous>) < at http://localhost:53096/node_modules/.vite/deps/@hpmartini_agents-ui.js?v=8b963205:1077:750 < at Array.map (<anonymous>) < at AgentList (@hpmartini_agents-ui.js?v=8b963205:1070:1218) < at Object.react_stack_bottom_frame (react-dom_client.js?v=8b963205:18509:20) < at renderWithHooksAgain (react-dom_client.js?v=8b963205:5729:22) < at renderWithHooks (react-dom_client.js?v=8b963205:5665:24) < at updateFunctionComponent (react-dom_client.js?v=8b963205:7475:21) < at beginWork (react-dom_client.js?v=8b963205:8525:20)"}
+{"at":"2026-12-15T12:00:22.595Z","name":"renderer","event":"recovered","ms":1316}
+{"at":"2026-12-15T12:00:23.640Z","name":"renderer","event":"lag","ms":1026,"stack":"at pf (:64:2974) < at MutationObserver.<anonymous> (:64:2719)"}
+{"at":"2026-12-15T12:00:23.776Z","name":"renderer","event":"recovered","ms":1163}
+{"at":"2026-12-15T12:00:26.982Z","name":"renderer","event":"lag","ms":1063,"stack":"at check2 (chunk-VJED4OKX.js?v=8b963205:2135:50) < at gfmAtext (chunk-VJED4OKX.js?v=8b963205:10262:115) < at atext (chunk-VJED4OKX.js?v=8b963205:10005:9) < at go (chunk-VJED4OKX.js?v=8b963205:6111:13) < at main (chunk-VJED4OKX.js?v=8b963205:6098:11) < at Object.write (chunk-VJED4OKX.js?v=8b963205:6066:5) < at subcontent (chunk-VJED4OKX.js?v=8b963205:3765:17) < at subtokenize (chunk-VJED4OKX.js?v=8b963205:3689:30) < at postprocess (chunk-VJED4OKX.js?v=8b963205:6409:11) < at fromMarkdown (chunk-VJED4OKX.js?v=8b963205:6549:5)"}
+{"at":"2026-12-15T12:00:27.176Z","name":"renderer","event":"recovered","ms":1258}
+{"at":"2026-12-15T12:00:28.207Z","name":"renderer","event":"lag","ms":1017,"stack":"at Array Iterator.next (<anonymous>) < at pf (:64:3032) < at MutationObserver.<anonymous> (:64:2719)"}
+{"at":"2026-12-15T12:00:28.439Z","name":"renderer","event":"recovered","ms":1249}
+{"at":"2026-12-15T12:00:29.545Z","name":"renderer","event":"lag","ms":1031,"stack":"at pf (:64:3024) < at MutationObserver.<anonymous> (:64:2719)"}
+{"at":"2026-12-15T12:00:29.686Z","name":"renderer","event":"recovered","ms":1172}
+{"at":"2026-12-15T12:00:30.782Z","name":"renderer","event":"lag","ms":1033,"stack":"at pf (:64:3024) < at MutationObserver.<anonymous> (:64:2719)"}
+{"at":"2026-12-15T12:00:31.058Z","name":"renderer","event":"recovered","ms":1309}
+{"at":"2026-12-15T12:01:13.331Z","name":"renderer","event":"lag","ms":1043,"stack":"at commitUpdate (react-dom_client.js?v=8b963205:15887:28) < at runWithFiberInDEV (react-dom_client.js?v=8b963205:997:72) < at commitHostUpdate (react-dom_client.js?v=8b963205:9671:11) < at commitMutationEffectsOnFiber (react-dom_client.js?v=8b963205:10562:115) < at recursivelyTraverseMutationEffects (react-dom_client.js?v=8b963205:10396:13) < at commitMutationEffectsOnFiber (react-dom_client.js?v=8b963205:10547:13) < at recursivelyTraverseMutationEffects (react-dom_client.js?v=8b963205:10396:13) < at commitMutationEffectsOnFiber (react-dom_client.js?v=8b963205:10405:13) < at recursivelyTraverseMutationEffects (react-dom_client.js?v=8b963205:10396:13) < at commitMutationEffectsOnFiber (react-dom_client.js?v=8b963205:10547:13)"}
+{"at":"2026-12-15T12:01:13.470Z","name":"renderer","event":"recovered","ms":1184}
+{"at":"2026-12-15T12:03:55.352Z","name":"main","event":"summary","maxMs":314}
+{"at":"2026-12-15T12:03:56.288Z","name":"server","event":"summary","maxMs":2120}
+{"at":"2026-12-15T12:03:56.701Z","name":"renderer","event":"summary","maxMs":1316}

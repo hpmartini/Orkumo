@@ -1,0 +1,16 @@
+ RUN  v4.1.12 <agents-ui>
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (<agents-ui>/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (<agents-ui>/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (<agents-ui>/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at <agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:139326
+    at Object.4103 (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:140546)
+    at i (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:483379)
+    at Object.1433 (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:83991)
+    at i (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:483379)
+    at Object.3955 (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:71362)
+    at i (<agents-ui>/node_modules/@xterm/xterm/lib/xterm.js:1:483379) undefined
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  13:45:44
+   Duration  1.32s (transform 402ms, setup 51ms, import 629ms, tests 363ms, environment 198ms)

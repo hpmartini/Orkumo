@@ -40,12 +40,16 @@ import {
 import { buildMenuTemplate } from './menu.js';
 import { channelOf } from './selfUpdate.js';
 import { createRendererSecret, markRendererRequests } from './rendererSecret.js';
+import { startLagWatchdog } from '../config/lagWatchdog.js';
+import { allowRendererStacks, watchRenderer } from './rendererWatchdog.js';
 
 // Before anything reads userData (single-instance lock, sessions, data dir)
 // ORKUMO_USER_DATA_DIR: an isolated instance (own lock, sessions and data), e.g. a start test
 const userDataDir =
   process.env.ORKUMO_USER_DATA_DIR || path.join(app.getPath('appData'), LEGACY_USER_DATA_DIR);
 app.setPath('userData', userDataDir);
+// same folder as the server's data, so all three loops share one log
+const WATCHDOG_DIR = path.join(userDataDir, 'data');
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -164,6 +168,8 @@ function createWindow() {
   mainWindow.webContents.on('did-finish-load', () => {
     console.log('[Electron] Renderer finished loading', mainWindow.webContents.getURL());
   });
+
+  watchRenderer({ webContents: mainWindow.webContents, dataDir: WATCHDOG_DIR });
 
   // Load the app
   if (isDev) {
@@ -1002,6 +1008,8 @@ function setupUpdateIpc() {
 
 // This method will be called when Electron has finished initialization
 app.whenReady().then(async () => {
+  startLagWatchdog({ name: 'main', dataDir: WATCHDOG_DIR });
+  allowRendererStacks(session.defaultSession, (id) => isOwnWindow(mainWindow, id));
   persistSessionCookies(session.fromPartition(BROWSER_PREVIEW_PARTITION));
   try {
     // Start backend server first; a remote client has none

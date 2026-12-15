@@ -1,0 +1,21 @@
+npx vitest run test/chatService.test.js test/globalSearch.test.js (code of main, 3eaa2582)
+
+     × lets other work run between the files it reads 29ms
+     × lets other work run between small chunks of the file 146ms
+     × a watcher that comes before the file is read gets the last page, not the whole history 145ms
+     × a watcher that leaves before the file is read gets nothing 36ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/chatService.test.js > a long transcript does not stall the event loop (#420) > lets other work run between small chunks of the file
+AssertionError: expected 25170453 to be less than or equal to 2097152
+ FAIL  test/chatService.test.js > a long transcript does not stall the event loop (#420) > a watcher that comes before the file is read gets the last page, not the whole history
+AssertionError: expected [ { type: 'devorbit_page', …(2) } ] to match object [ { more: true } ]
+ FAIL  test/chatService.test.js > a long transcript does not stall the event loop (#420) > a watcher that leaves before the file is read gets nothing
+AssertionError: expected [ { type: 'devorbit_page', …(2) } ] to deeply equal []
+ FAIL  test/globalSearch.test.js > a rebuild does not stall the event loop (#420) > lets other work run between the files it reads
+AssertionError: expected 0 to be greater than or equal to 59
+ Test Files  2 failed (2)
+      Tests  4 failed | 39 passed (43)
+      Tests  2 failed (2)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/tailwindBuild.test.js > Tailwind is compiled ahead of the page (#420) > serves modules a stylesheet with their classes, host classes in cascade order
+ FAIL  test/tailwindBuild.test.js > Tailwind is compiled ahead of the page (#420) > the page loads no in-browser compiler

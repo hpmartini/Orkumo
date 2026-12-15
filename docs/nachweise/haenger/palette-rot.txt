@@ -1,0 +1,18 @@
+ RUN  v4.0.16 <orkumo>
+ ❯ test/commandPaletteLoop.test.tsx (1 test | 1 failed) 46ms
+     × does not render the registering component again (#420) 45ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/commandPaletteLoop.test.tsx > command registration > does not render the registering component again (#420)
+AssertionError: expected 203 to be less than 5
+ ❯ test/commandPaletteLoop.test.tsx:40:21
+     38|     }
+     39|     errors.mockRestore();
+     40|     expect(renders).toBeLessThan(5);
+       |                     ^
+     41|   });
+     42| });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  14:14:06
+   Duration  1.06s (transform 123ms, setup 79ms, import 283ms, tests 46ms, environment 541ms)

@@ -116,6 +116,7 @@ Modules must not import host packages (`express`, ...): the Electron bundle has 
 
 - `GET /api/modules` -> `[{ id, name, ui, mode?, slot? }]` (`ui`: boolean; `mode`: `{ label, icon?, keywords?, scoped?, orchestratorFilter?, rail? }`; `slot`: `'agents-rail'`). `[]` without modules.
 - `GET /api/modules/<id>/ui.js` is reserved for the module's UI bundle (only if `ui` is set).
+- `GET /api/modules/_ui.css` -> one stylesheet with the Tailwind classes of every loaded `ui.js` and of the host, compiled on the first request after a (re)load.
 - `GET /api/modules/_status` -> one row per module directory of the last load: `{ entry, id?, name?, version, status: 'loaded'|'error', error?, settings? }` (`version`: the `version` string of the default export, else the module's `package.json` `version`, else `null`; `settings`: the module's settings link). `POST /api/modules/_reload` reloads and answers the same rows. Both only for this machine's own UI (loopback request with a loopback or no `Origin`, or the Electron renderer), else `403`. `_` cannot start a module id, so they never shadow a module route.
 
 ## Lifecycle
@@ -153,6 +154,8 @@ export function mount(el, host) {
   // a plain function return is still accepted as cleanup (no updates)
 }
 ```
+
+The host's Tailwind (v3) classes, including its own colours (`bg-gray-850`, `bg-sel`), work in `ui.js`: the server compiles them (`_ui.css`) and the shell loads the sheet before `mount`. It finds classes by scanning the file, so write them out: `` `bg-${color}-500` `` is not found.
 
 `host` (a fresh object on every `update`):
 

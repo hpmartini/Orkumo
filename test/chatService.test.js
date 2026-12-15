@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { setImmediate } from 'timers';
 
 vi.mock('node-pty', () => ({ spawn: vi.fn() }));
 
@@ -545,6 +546,79 @@ describe('history pages', () => {
     let state = initialChatState;
     watchChat(s.id, (e) => (state = reduceChat(state, e)));
     expect(state.queued).toEqual(['later']);
+  });
+});
+
+describe('a long transcript does not stall the event loop (#420)', () => {
+  const MB = 1024 * 1024;
+  const answer = (text) => ({
+    type: 'assistant',
+    message: { id: `m-${text}`, role: 'assistant', content: [{ type: 'text', text }] },
+  });
+  /** `turns` turns, each with a tool result of 1 MB as in a real session */
+  const open = (turns) => {
+    const records = [];
+    for (let i = 1; i <= turns; i++)
+      records.push(claudeUser(`p${i}`), answer(`a${i}`), {
+        type: 'progress',
+        data: 'x'.repeat(MB),
+      });
+    const { dir } = claudeProjects(records);
+    return viewSession(
+      { harness: 'claude', sessionId: CLAUDE_ID, cwd: project },
+      { ...ctx, transcriptDir: dir }
+    );
+  };
+  const until = async (done) => {
+    for (let i = 0; i < 250 && !done(); i++) await sleep(20);
+  };
+
+  it('lets other work run between small chunks of the file', async () => {
+    let turn = 0;
+    let counting = true;
+    const count = () => {
+      turn++;
+      if (counting) setImmediate(count);
+    };
+    const perTurn = new Map();
+    const original = fs.readSync;
+    const spy = vi.spyOn(fs, 'readSync').mockImplementation((...args) => {
+      const n = original(...args);
+      perTurn.set(turn, (perTurn.get(turn) ?? 0) + n);
+      return n;
+    });
+    try {
+      count();
+      open(24);
+      const total = () => [...perTurn.values()].reduce((a, b) => a + b, 0);
+      await until(() => total() > 24 * MB);
+      expect(total()).toBeGreaterThan(24 * MB);
+      expect(Math.max(...perTurn.values())).toBeLessThanOrEqual(2 * MB);
+    } finally {
+      counting = false;
+      spy.mockRestore();
+    }
+  });
+
+  it('a watcher that comes before the file is read gets the last page, not the whole history', async () => {
+    const s = open(24);
+    const seen = [];
+    watchChat(s.id, (e) => seen.push(e));
+    const prompts = () => seen.filter((e) => e.type === 'devorbit_user').map((e) => e.text);
+    await until(() => prompts().includes('p24'));
+    expect(seen.filter((e) => e.type === 'devorbit_page')).toMatchObject([{ more: true }]);
+    expect(prompts()).toEqual(Array.from({ length: 20 }, (_, i) => `p${i + 5}`));
+  });
+
+  it('a watcher that leaves before the file is read gets nothing', async () => {
+    const s = open(3);
+    const seen = [];
+    watchChat(s.id, (e) => seen.push(e))();
+    const later = [];
+    watchChat(s.id, (e) => later.push(e));
+    await until(() => later.length > 3);
+    expect(later.length).toBeGreaterThan(3);
+    expect(seen).toEqual([]);
   });
 });
 

@@ -1,0 +1,26 @@
+
+ RUN  v4.1.12 <agents-ui>
+
+ ❯ src/test/chatActivityChips.test.tsx (3 tests | 1 failed) 418ms
+     × hundreds of running pills build only what a row can show, the rest on "+N more" 261ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/test/chatActivityChips.test.tsx > finished background work > hundreds of running pills build only what a row can show, the rest on "+N more"
+AssertionError: expected 300 to be less than or equal to 40
+ ❯ src/test/chatActivityChips.test.tsx:102:19
+    100|     );
+    101|     const built = container.querySelectorAll('[data-pill]').length;
+    102|     expect(built).toBeLessThanOrEqual(40);
+       |                   ^
+    103|     fireEvent.click(screen.getByRole('button', { name: `+${300 - built…
+    104|     expect(container.querySelectorAll('[data-pill]')).toHaveLength(300…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  14:53:10
+   Duration  2.42s (transform 393ms, setup 165ms, import 804ms, tests 418ms, environment 845ms)
+
