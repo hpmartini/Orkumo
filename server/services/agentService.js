@@ -121,7 +121,8 @@ function runLocal(command, args, options = {}) {
         cwd: options.cwd,
         timeout: options.timeout ?? CLI_TIMEOUT,
         maxBuffer: 8 * 1024 * 1024,
-        env: { ...process.env, ...(options.env || {}) },
+        // background jobs must not inherit the app's data folder (see config/ptyEnv.js)
+        env: { ...process.env, DEVORBIT_DATA_PATH: undefined, ...(options.env || {}) },
       },
       (error, stdout, stderr) => {
         resolve({
