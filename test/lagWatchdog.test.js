@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createStallTracker } from '../config/lagWatchdog.js';
+import { watchRenderer } from '../electron/rendererWatchdog.js';
 
 const dirs = [];
 const tempDir = () => {
@@ -102,5 +103,32 @@ describe('stall tracker', () => {
     tracker.discard();
     tracker.answered(100);
     expect(logOf(dir).map((l) => l.event)).not.toContain('recovered');
+  });
+});
+
+describe('renderer watchdog', () => {
+  it('drops an open stall when the page reloads', async () => {
+    const dir = tempDir();
+    let loading = false;
+    let destroy;
+    watchRenderer({
+      dataDir: dir,
+      webContents: {
+        isDestroyed: () => false,
+        isCrashed: () => false,
+        isLoadingMainFrame: () => loading,
+        executeJavaScript: () => new Promise(() => {}), // never answers
+        mainFrame: { collectJavaScriptCallStack: async () => 'stallHere' },
+        once: (_event, stop) => (destroy = stop),
+      },
+    });
+    const events = () => logOf(dir).map((l) => l.event);
+    try {
+      await vi.waitFor(() => expect(events()).toEqual(['lag']), 3000);
+      loading = true;
+      await vi.waitFor(() => expect(events()).toEqual(['lag', 'discarded']), 1000);
+    } finally {
+      destroy();
+    }
   });
 });

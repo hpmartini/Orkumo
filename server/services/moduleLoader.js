@@ -188,7 +188,7 @@ export function createModuleHost({
     } catch (error) {
       if (styles === current) styles = null; // the next request tries again
       logger.error('Compiling the module styles failed:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: 'Compiling the module styles failed, see the server log' });
     }
   });
 

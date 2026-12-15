@@ -1,0 +1,14 @@
+
+ RUN  v4.0.16 /Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/haenger
+
+ ✓ test/lagWatchdog.test.js (7 tests) 26448ms
+     ✓ logs the stack of the blocking code and the duration  4545ms
+     ✓ runs the alert command once the loop hangs for more than 5 s  9052ms
+     ✓ does not wait for the stack of a native call before it alerts  11547ms
+     ✓ drops an open stall when the page reloads  1235ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  16:39:47
+   Duration  26.91s (transform 39ms, setup 58ms, import 31ms, tests 26.45s, environment 285ms)
+

@@ -56,6 +56,7 @@ export function watchRenderer({ webContents, dataDir }) {
     const heldUp = now - checkedAt > LAG_MS / 2; // main was busy or asleep, not the renderer
     checkedAt = now;
     if (webContents.isDestroyed() || webContents.isCrashed() || webContents.isLoadingMainFrame()) {
+      tracker.discard();
       askedAt = null;
       return;
     }

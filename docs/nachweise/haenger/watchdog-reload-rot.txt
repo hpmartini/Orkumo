@@ -1,0 +1,25 @@
+
+- Expected
++ Received
+
+  [
+    "lag",
+-   "discarded",
+  ]
+
+ ❯ test/lagWatchdog.test.js:129:47
+    127|       await vi.waitFor(() => expect(events()).toEqual(['lag']), 3000);
+    128|       loading = true;
+    129|       await vi.waitFor(() => expect(events()).toEqual(['lag', 'discard…
+       |                                               ^
+    130|     } finally {
+    131|       destroy();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  16:37:51
+   Duration  27.93s (transform 40ms, setup 64ms, import 29ms, tests 27.38s, environment 369ms)
+
