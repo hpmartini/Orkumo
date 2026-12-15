@@ -4,6 +4,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from 'tailwindcss3';
 import { PORTS } from './config/defaults.js';
+import { previewLogin } from './config/previewLogin.js';
 import { hostSources, tailwindConfig } from './config/tailwind.js';
 
 export default defineConfig(({ mode }) => {
@@ -46,7 +47,8 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    plugins: [react()],
+    // Every non-loopback request (Tailnet, LAN) needs the preview login, else the proxied /api counts as local
+    plugins: [react(), previewLogin()],
     css: {
       postcss: {
         plugins: [tailwindcss({ ...tailwindConfig, content: hostSources(__dirname) })],

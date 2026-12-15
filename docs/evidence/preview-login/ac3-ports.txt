@@ -1,0 +1,17 @@
+# AC-3 alle Vite-Vorschauen auf diesem Mac, 2026-12-15T02:03:35Z, Head 37706b44
+# Status: GET / ohne Login vom VPS über Tailnet (100.107.167.100); 127.0.0.1-Ports sind aus dem Tailnet nicht erreichbar
+100.107.167.100:5801 pid=7654 ohne-plugin ohne-login=200 cwd=/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/browser-btw-suche
+100.107.167.100:5791 pid=11592 ohne-plugin ohne-login=200 cwd=/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/cockpit-system
+100.107.167.100:5796 pid=22012 ohne-plugin ohne-login=200 cwd=/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/ctab-host
+127.0.0.1:5691 pid=25455 ohne-plugin ohne-login=nur loopback cwd=/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/split-browser
+100.107.167.100:5741 pid=27888 ohne-plugin ohne-login=200 cwd=/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/clear-status
+127.0.0.1:5751 pid=27904 ohne-plugin ohne-login=nur loopback cwd=/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/clear-status
+100.107.167.100:5692 pid=34933 ohne-plugin ohne-login=200 cwd=/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/split-browser
+*:5678 pid=36921 ohne-plugin ohne-login=200 cwd=/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/folge-themen-scroll
+127.0.0.1:5792 pid=78292 ohne-plugin ohne-login=nur loopback cwd=/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/cockpit-system
+100.107.167.100:5811 pid=98325 mit-plugin ohne-login=401 cwd=/Users/hape/REPOS/apps/DevOrbitDashboard/.claude/worktrees/preview-login
+
+# Restrisiko: die sechs Tailnet-Vorschauen ohne Plugin (5801, 5791, 5796, 5741, 5692, *:5678) laufen aus
+# Worktrees ohne diesen Diff und bleiben ohne Login, bis sie nach Merge/Rebase neu starten.
+# Plan: nicht von diesem Worker angefasst (Guardrail: fremde Prozesse nicht stoppen); Neustart von :5801
+# (Hapes Dauerbetrieb) erst nach Hapes Wort zu E-60, übrige mit dem nächsten Rebase ihres Worktrees.

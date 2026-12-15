@@ -34,7 +34,7 @@ export const remoteEnv = () => envAtBoot;
 // On a shared machine (VPS) every local process reaches loopback; DEVORBIT_TRUST_LOOPBACK=false makes it pair too.
 export const trustsLoopback = () => process.env.DEVORBIT_TRUST_LOOPBACK !== 'false';
 
-const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+export const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 // Set by proxies (tailscale serve, reverse proxies): a loopback peer carrying them speaks for a remote client.
 const FORWARD_HEADERS = [
   'x-forwarded-for',
@@ -146,7 +146,7 @@ function secret(name) {
 export const getToken = () => secret('remote-token');
 
 /** Constant-time comparison; hashing first equalises lengths for timingSafeEqual. */
-const sameSecret = (candidate, expected) => {
+export const sameSecret = (candidate, expected) => {
   const hash = (s) => crypto.createHash('sha256').update(s).digest();
   return crypto.timingSafeEqual(hash(candidate), hash(expected));
 };

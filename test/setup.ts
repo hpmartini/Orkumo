@@ -7,23 +7,26 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
-// Mock matchMedia
-Object.defineProperty(window, 'matchMedia', {
-  writable: true,
-  value: (query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  }),
-});
+// Node-environment tests (`@vitest-environment node`, e.g. a real Vite server) have no window
+if (typeof window !== 'undefined') {
+  // Mock matchMedia
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
 
-// Mock scrollTo
-window.scrollTo = () => {};
+  // Mock scrollTo
+  window.scrollTo = () => {};
+}
 
 // Node >= 25 has its own localStorage global (undefined without --localstorage-file) that shadows jsdom's
 if (!globalThis.localStorage) {
