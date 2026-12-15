@@ -152,6 +152,10 @@ const seen = (locator, timeout) =>
   );
   await page.waitForTimeout(3000);
   check('no doubles after loading', (await dialog.locator('[data-btw-entry]').count()) === 2);
+  check(
+    'no false note about unsent text',
+    (await dialog.getByText('There is unsent text in the terminal input').count()) === 0
+  );
   await shoot('7-loaded');
   log('console errors', errors.length ? JSON.stringify(errors.slice(0, 5)) : 'none');
   check('no console errors', errors.length === 0);
