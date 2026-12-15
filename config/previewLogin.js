@@ -112,10 +112,11 @@ function loginPage(next, error) {
     border-radius: 12px; padding: 28px 24px; }
   h1 { margin: 0 0 4px; font-size: 20px; line-height: 1.3; letter-spacing: -0.01em; }
   p { margin: 0 0 20px; color: #a8bbe2; font-size: 14px; }
-  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: #c9d6f0; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: #c9d6f0; white-space: nowrap; }
   label { display: block; font-size: 14px; margin-bottom: 6px; }
   input { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 8px;
-    border: 1px solid #34497a; background: #101a33; color: inherit; font: inherit; }
+    border: 1px solid #34497a; background: #101a33; color: inherit; font: inherit; caret-color: #60a5fa; }
+  ::selection { background: #2563eb; color: #fff; }
   input:focus-visible, button:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
   button { width: 100%; min-height: 44px; margin-top: 16px; border: 0; border-radius: 8px;
     background: #2563eb; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
@@ -217,9 +218,14 @@ export function previewLogin({ tokenFile = defaultTokenFile() } = {}) {
     const next = safeNext(form.get('next'));
     if (!ensureKey() || !password || !sameSecret(password, key)) {
       recordFailure(ip);
-      return send(res, 401, loginPage(next, 'Schlüssel stimmt nicht.'), {
-        'Content-Type': 'text/html; charset=utf-8',
-      });
+      return send(
+        res,
+        401,
+        loginPage(next, 'Schlüssel stimmt nicht. Inhalt der Datei auf dem Mac erneut kopieren.'),
+        {
+          'Content-Type': 'text/html; charset=utf-8',
+        }
+      );
     }
     failures.delete(ip);
     return send(res, 303, '', {

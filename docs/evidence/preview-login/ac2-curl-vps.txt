@@ -1,0 +1,14 @@
+2026-12-15T01:54:14Z
+456745d5
+host: srv1329780
+OHNE  GET /                -> 401
+OHNE  GET /api/modules     -> 401
+OHNE  GET /@vite/client    -> 401
+OHNE  WS  /api/pty         -> HTTP/1.1 401 Unauthorized
+OHNE  WS  / (HMR)          -> HTTP/1.1 401 Unauthorized
+FALSCH POST login          -> 401
+LOGIN POST                 -> 303
+MIT   GET /                -> 200
+MIT   GET /api/modules     -> 200
+MIT   WS  /api/pty         -> HTTP/1.1 101 Switching Protocols
+MIT   WS  / (HMR, token)   -> HTTP/1.1 101 Switching Protocols

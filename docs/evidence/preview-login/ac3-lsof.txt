@@ -1,0 +1,7 @@
+# AC-3 lsof -iTCP -sTCP:LISTEN, Port 5811 (frisch gestarteter Vite-Server, Worktree preview-login)
+vorher (2026-12-15, vor Start): 5811 free (kein Listener)
+nachher:
+COMMAND   PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+node    98325 hape   13u  IPv4 0xb423ad91437a0c0e      0t0  TCP 100.107.167.100:5811 (LISTEN)
+
+Server mit dem normalen Startbefehl gestartet (npx vite --host 100.107.167.100); einzige Abweichung: ORKUMO_PREVIEW_TOKEN_FILE zeigt auf eine Wegwerf-Datei statt ~/.config/orkumo/preview-token, Schutz kommt aus vite.config.ts -> previewLogin(); Ergebnis ohne Login: siehe ac2-curl-vps.txt (401)
