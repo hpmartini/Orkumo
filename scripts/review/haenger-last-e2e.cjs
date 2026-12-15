@@ -99,16 +99,17 @@ async function main() {
     SERVER_PORT: port,
   };
   const app = await _electron.launch({ executablePath: bin, args: [process.env.APP_DIR], env });
+  app.process().stderr.pipe(fs.createWriteStream(path.join(out, 'app-stderr.txt')));
   let page = null;
   for (let i = 0; i < 120 && !page; i++) {
     page = app.windows().find((w) => /^https?:/.test(w.url())) ?? null;
     if (!page) await wait(500);
   }
+  const modes = page.getByRole('group', { name: 'Mode' });
+  await modes.waitFor({ timeout: 90_000 });
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows().forEach((w) => w.webContents.closeDevTools())
   );
-  const modes = page.getByRole('group', { name: 'Mode' });
-  await modes.waitFor({ timeout: 90_000 });
   const errors = new Map();
   page.on('pageerror', (e) =>
     errors.set(e.message.slice(0, 120), (errors.get(e.message.slice(0, 120)) ?? 0) + 1)
@@ -164,6 +165,8 @@ async function main() {
     await cdp.send('Profiler.start');
     await wait(20_000);
     const { profile: p } = await cdp.send('Profiler.stop');
+    // Raw profile for a look at the call chains; holds no page content
+    fs.writeFileSync(path.join(out, `${name.replace(/\W+/g, '-')}.cpuprofile`), JSON.stringify(p));
     const nodes = new Map(p.nodes.map((n) => [n.id, n.callFrame]));
     const scripts = {};
     const functions = {};
@@ -291,6 +294,7 @@ async function main() {
 main().then(
   () => process.exit(0),
   (err) => {
+    console.error(err); // with the app's whole output, for a crash of the app itself
     note('failed', { message: String(err.message).slice(0, 500) });
     process.exit(1);
   }
