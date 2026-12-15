@@ -3,6 +3,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { setImmediate } from 'timers';
 
 // node-pty is a native module - keep it out of the unit test
 vi.mock('node-pty', () => ({ spawn: vi.fn() }));
@@ -23,6 +24,7 @@ const {
   modelFromFlags,
   transcriptCandidates,
   accumulateCacheUsage,
+  sessionCache,
   contextWindowFor,
   sessionSignature,
   isCacheCurrent,
@@ -384,7 +386,7 @@ describe('agentContextService - prompt cache usage', () => {
       turn('a', '2026-10-23T10:00:00.000Z', written1h),
       turn('b', '2026-10-23T10:05:00.000Z', read),
     ].join('\n');
-    const u = accumulateCacheUsage(null, text);
+    const u = accumulateCacheUsage(null, Buffer.from(text));
     expect(u).toMatchObject({
       turns: 2,
       hits: 1,
@@ -404,7 +406,7 @@ describe('agentContextService - prompt cache usage', () => {
       '{not json',
       JSON.stringify({ type: 'user', timestamp: '2026-10-23T10:02:00.000Z', message: {} }),
     ].join('\n');
-    const u = accumulateCacheUsage(null, text);
+    const u = accumulateCacheUsage(null, Buffer.from(text));
     expect(u.turns).toBe(1);
     expect(u.lastAt).toBe(Date.parse('2026-10-23T10:00:02.000Z'));
     expect(u.ttlMs).toBe(300_000);
@@ -415,11 +417,57 @@ describe('agentContextService - prompt cache usage', () => {
       ...written1h,
       cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 1000 },
     };
-    const first = accumulateCacheUsage(null, turn('a', '2026-10-23T10:00:00.000Z', written1h));
-    const next = accumulateCacheUsage(first, turn('b', '2026-10-23T10:01:00.000Z', five));
+    const first = accumulateCacheUsage(
+      null,
+      Buffer.from(turn('a', '2026-10-23T10:00:00.000Z', written1h))
+    );
+    const next = accumulateCacheUsage(
+      first,
+      Buffer.from(turn('b', '2026-10-23T10:01:00.000Z', five))
+    );
     expect(next).toMatchObject({ turns: 2, hits: 0, ttlMs: 300_000 });
     expect(first.turns).toBe(1);
-    expect(accumulateCacheUsage(null, '').turns).toBe(0);
+    expect(accumulateCacheUsage(null, Buffer.alloc(0)).turns).toBe(0);
+  });
+
+  it('reads many long transcripts without parsing more than one small chunk per loop turn', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'session-cache-'));
+    const line = `${turn('a', '2026-10-23T10:00:00.000Z', read)}\n`;
+    const output = `${JSON.stringify({ type: 'user', message: { content: 'x'.repeat(2000) } })}\n`;
+    const files = Array.from({ length: 6 }, (_, i) => path.join(dir, `${i}.jsonl`));
+    for (const file of files) {
+      const text = Array.from({ length: 1500 }, (_, i) => line.replace('"a"', `"a${i}"`) + output);
+      fs.writeFileSync(file, text.join(''));
+    }
+    const parse = JSON.parse;
+    let parsed = 0;
+    let total = 0;
+    let most = 0;
+    const spy = vi.spyOn(JSON, 'parse').mockImplementation((text, ...rest) => {
+      parsed += text.length;
+      total += text.length;
+      most = Math.max(most, parsed);
+      return parse(text, ...rest);
+    });
+    let running = true;
+    const tick = () => {
+      parsed = 0;
+      if (running) setImmediate(tick);
+    };
+    tick();
+    try {
+      // Two callers per file (agent contexts and chat status) share one read
+      const stats = await Promise.all(
+        [...files, ...files].map((transcriptPath) => sessionCache({ transcriptPath }, 'm'))
+      );
+      expect(stats.map((s) => s.turns)).toEqual(Array(12).fill(1500));
+      expect(total).toBeLessThan(6 * 1500 * line.length * 1.1); // no tool output, no second read
+      expect(most).toBeLessThan(1024 * 1024);
+    } finally {
+      running = false;
+      spy.mockRestore();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('derives the context window', () => {

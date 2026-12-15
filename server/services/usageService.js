@@ -11,12 +11,12 @@ import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { promisify } from 'util';
+import { NL, scanJsonLines } from './jsonLines.js';
 
 const MAX_DAYS = 90;
 const FIVE_HOUR_MIN = 300;
 const WEEK_MIN = 10080;
 const PARSE_CONCURRENCY = 16;
-const NL = 10;
 const fileCache = new Map(); // path -> { mtimeMs, size, kind, result }
 
 const expandHome = (p) => (p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p);
@@ -98,32 +98,10 @@ async function forEachJsonLine(file, wanted, fn) {
   for await (const chunk of fs.createReadStream(file, { highWaterMark: 1 << 20 })) {
     const buf = carry.length ? Buffer.concat([carry, chunk]) : chunk;
     const complete = buf.lastIndexOf(NL) + 1;
-    scanLines(buf.subarray(0, complete), needles, fn);
+    scanJsonLines(buf.subarray(0, complete), needles, fn);
     carry = Buffer.from(buf.subarray(complete));
   }
-  scanLines(carry, needles, fn);
-}
-
-function scanLines(buf, needles, fn) {
-  let pos = 0;
-  const next = needles.map(() => -2); // per-needle next hit; -1 = none left
-  while (pos < buf.length) {
-    let hit = -1;
-    needles.forEach((n, k) => {
-      if (next[k] !== -1 && next[k] < pos) next[k] = buf.indexOf(n, pos);
-      if (next[k] !== -1 && (hit === -1 || next[k] < hit)) hit = next[k];
-    });
-    if (hit === -1) return;
-    const start = buf.lastIndexOf(NL, hit) + 1;
-    let end = buf.indexOf(NL, hit);
-    if (end === -1) end = buf.length;
-    try {
-      fn(JSON.parse(buf.toString('utf8', start, end)));
-    } catch {
-      /* malformed line - skip */
-    }
-    pos = end + 1;
-  }
+  scanJsonLines(carry, needles, fn);
 }
 
 /** Claude transcript -> { entries: Map(dedupeKey -> entry), meta }; whole file, window applied later. */
