@@ -42,6 +42,14 @@ function seed() {
     })
     .sort((a, b) => b.size - a.size)
     .slice(0, SESSIONS);
+  // Where the server looks for a session of `work`; elsewhere its context is never read
+  const folder = path.join(projects, work.replace(/[^a-zA-Z0-9]/g, '-'));
+  fs.mkdirSync(folder, { recursive: true });
+  for (const entry of picked) {
+    const target = path.join(folder, path.basename(entry.file));
+    fs.renameSync(entry.file, target); // within the clone
+    entry.file = target;
+  }
   const sessions = picked.map(({ file }, i) => ({
     kind: 'background',
     id: `load${i}`,
