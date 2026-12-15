@@ -87,6 +87,16 @@ describe('replySession', () => {
     expect(resumes()).toEqual([]);
   });
 
+  it('screen text like "Task not found" is no attach error: delivers', async () => {
+    job = { id: 'job12345', state: 'done', status: 'idle', pid: 4242 };
+    const result = replySession('job12345', 'hi').catch((e) => e);
+    await vi.waitFor(() => expect(ptys.length).toBe(1), { timeout: 10000 });
+    ptys[0].data('⏺ Task not found\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(await result).toEqual({ delivered: true, queued: false, mode: 'attach' });
+    expect(ptys[0].written).toBe('hi\r\x1a');
+  });
+
   it('running job whose attach fails: an error, no fork', async () => {
     job = { id: 'job12345', state: 'working', status: 'busy', pid: 4242 };
     const result = replySession('job12345', 'hi').then(
@@ -94,9 +104,11 @@ describe('replySession', () => {
       (e) => e
     );
     await vi.waitFor(() => expect(ptys.length).toBe(1), { timeout: 10000 });
+    ptys[0].data("No session matching 'job12345'.");
     ptys[0].exit({ exitCode: 1 });
     const error = await result;
     expect(error).toBeInstanceOf(Error);
+    expect(error.message).toContain("No session matching 'job12345'.");
     expect(error.message).toMatch(/not delivered \(session is running, no --resume\)/);
     expect(resumes()).toEqual([]);
   });
