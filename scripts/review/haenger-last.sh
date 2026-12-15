@@ -19,7 +19,11 @@ cp -c "$HOME/.claude/history.jsonl" "$HOME_DIR/.claude/history.jsonl" 2>/dev/nul
 PORT=$(free_port)
 VITE=$(free_port)
 CLEAN=(env -i "HOME=$HOME" "PATH=$PATH" "USER=$USER" "SHELL=/bin/zsh" "LANG=en_US.UTF-8" "TMPDIR=$TMPDIR" "TERM=xterm-256color")
-"${CLEAN[@]}" VITE_PORT="$VITE" SERVER_PORT="$PORT" bunx vite --port "$VITE" --strictPort >"$TMP/vite.log" 2>&1 &
+# The page is the production build, as shipped: a dev page runs React's checks and every effect twice.
+# Unminified only to keep function names in stacks and profiles.
+VITE_ENV=("${CLEAN[@]}" VITE_PORT="$VITE" SERVER_PORT="$PORT")
+"${VITE_ENV[@]}" bunx vite build --outDir "$TMP/page" --minify false >"$TMP/build.log" 2>&1
+"${VITE_ENV[@]}" bunx vite preview --outDir "$TMP/page" --port "$VITE" --strictPort >"$TMP/vite.log" 2>&1 &
 VITE_PID=$!
 cleanup() {
   kill "$VITE_PID" 2>/dev/null || true
