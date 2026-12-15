@@ -1,0 +1,22 @@
+   × a turn refetches at once, a burst of turns at most every 15 s 23ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/test/chatRefetchThrottle.test.tsx > a turn refetches at once, a burst of turns at most every 15 s
+AssertionError: expected 31 to be less than or equal to 7
+ ❯ src/test/chatRefetchThrottle.test.tsx:35:45
+     33|   }
+     34|   await act(() => vi.advanceTimersByTimeAsync(15_000));
+     35|   expect(fetchChatStatus.mock.calls.length).toBeLessThanOrEqual(7);
+       |                                             ^
+     36|   expect(fetchChatArtifacts.mock.calls.length).toBeLessThanOrEqual(7);
+     37| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  15:09:39
+   Duration  754ms (transform 195ms, setup 67ms, import 357ms, tests 24ms, environment 212ms)
+

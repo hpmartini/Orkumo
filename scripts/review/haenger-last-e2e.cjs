@@ -84,8 +84,10 @@ const ps = (pids) =>
 
 async function main() {
   const files = seed();
-  const { ORKUMO_WATCHDOG_ALERT: alert, ...rest } = process.env;
-  if (alert) fs.writeFileSync(path.join(dataDir, 'watchdog.json'), alert);
+  const { ORKUMO_WATCHDOG_ALERT: alert, HANG_PROBE: hang, ...rest } = process.env;
+  const alertFile = path.join(dataDir, 'watchdog.json');
+  if (alert) fs.writeFileSync(alertFile, alert);
+  else fs.rmSync(alertFile, { force: true }); // of an earlier run
   const env = {
     ...rest,
     HOME: home,
@@ -132,6 +134,22 @@ async function main() {
   let socketBytes = 0;
   await cdp.send('Network.enable', { maxTotalBufferSize: 0, maxResourceBufferSize: 0 });
   cdp.on('Network.dataReceived', (e) => (sseBytes += e.dataLength));
+  // requests that count against the server's rate limit, per route and minute
+  const perMinute = [];
+  cdp.on('Network.responseReceived', ({ response: r }) => {
+    const { pathname } = new URL(r.url, 'http://x');
+    if (!pathname.startsWith('/api/')) return;
+    const route = pathname
+      .split('/')
+      .map((part) => (/\d|%/.test(part) ? ':id' : part))
+      .join('/');
+    const minute = Math.floor((Date.now() - startedAt) / 60_000);
+    const seen = (perMinute[minute] ??= { total: 0, refused: 0, routes: {} });
+    seen.total += 1;
+    if (r.status === 429) seen.refused += 1;
+    seen.routes[route] = (seen.routes[route] ?? 0) + 1;
+  });
+  const startedAt = Date.now();
   cdp.on('Network.webSocketFrameReceived', (e) => (socketBytes += e.response.payloadData.length));
 
   const sample = () => {
@@ -156,6 +174,20 @@ async function main() {
       ),
     });
   };
+
+  // HANG_PROBE=main|renderer: one real 7 s hang instead of the load, to see log line and alert
+  if (hang) {
+    await wait(10_000);
+    const hangProbe = () => {
+      const end = Date.now() + 7000;
+      while (Date.now() < end);
+    };
+    note('hang', { loop: hang });
+    await (hang === 'main' ? app : page).evaluate(hangProbe);
+    await wait(10_000);
+    app.process().kill('SIGKILL');
+    return;
+  }
   const sampler = setInterval(sample, 10_000);
 
   /** Where the renderer's main thread spends 20 s, self time by script and function */
@@ -195,6 +227,7 @@ async function main() {
       functions: top(functions),
       heapMB: Math.round(m.JSHeapUsedSize / 1e6),
       nodes: m.Nodes,
+      pills: await page.locator('[data-pill]').count(),
       documents: m.Documents,
       listeners: m.JSEventListeners,
     });
@@ -241,7 +274,13 @@ async function main() {
     await page.reload();
     await modes.waitFor({ timeout: 90_000 });
     await wait(15_000);
-    note('opened', { panes: await panes() });
+    const open = await panes();
+    note('opened', { panes: open });
+    // Without its panes the run measures an idle app
+    if (open < CHATS) {
+      note('requests', { perMinute });
+      throw new Error(`only ${open} panes open`);
+    }
   };
 
   note('step', { name: 'open 8 long chat views' });
@@ -285,6 +324,7 @@ async function main() {
   clearInterval(sampler);
   clearInterval(writer);
   sample();
+  note('requests', { perMinute });
   note('done', { pageErrors: Object.fromEntries(errors) });
   const proc = app.process();
   await Promise.race([app.close().catch(() => {}), wait(15_000)]);
