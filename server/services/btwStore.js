@@ -46,7 +46,9 @@ const validId = (id) => typeof id === 'string' && SESSION_ID.test(id) && id !== 
 
 export function createBtwStore(dir, { historyFile = null } = {}) {
   const file = (sessionId) => {
-    if (!validId(sessionId)) throw new Error('Invalid session id');
+    if (!validId(sessionId)) {
+      throw Object.assign(new Error('Invalid session id'), { status: 400 });
+    }
     return path.join(dir, `${sessionId}.json`);
   };
 
@@ -141,15 +143,32 @@ export function createBtwStore(dir, { historyFile = null } = {}) {
     },
     /**
      * Adds the entry, or merges it into the same one (here or in a predecessor): id and time of
-     * the stored entry stay, the longer answer wins, a stored answer is never cut short.
+     * the stored entry stay, the longer answer wins, a stored answer is never cut short. A
+     * question asked again gets its own entry, also when the answer is the same.
      */
-    save(sessionId, value) {
+    async save(sessionId, value) {
       const next = btwEntrySchema.parse(value);
       const own = file(sessionId);
-      for (const id of chainOf(sessionId)) {
+      const questions = await historyQuestions();
+      // no await from here on: two saves must not overwrite each other's file
+      const ids = chainOf(sessionId);
+      const askedAt = Math.max(
+        ...questions
+          .filter(
+            (q) =>
+              ids.includes(q.sessionId) &&
+              q.at <= next.at &&
+              sameQuestion(q.question, next.question)
+          )
+          .map((q) => q.at)
+      );
+      const askedAgain = !ids
+        .flatMap((id) => read(file(id)))
+        .some((e) => sameQuestion(e.question, next.question) && e.at >= askedAt);
+      for (const id of ids) {
         const target = file(id);
         const entries = read(target);
-        const at = entries.findIndex((e) => sameEntry(e, next));
+        const at = entries.findIndex((e) => (askedAgain ? e.id === next.id : sameEntry(e, next)));
         if (at < 0) continue;
         const old = entries[at];
         const longer = squash(next.answer).length > squash(old.answer).length;

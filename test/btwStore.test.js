@@ -36,35 +36,38 @@ describe('btwStore', () => {
   });
 
   it('saves an entry and updates it by id (a page scrolled further), newest first', async () => {
-    store.save(SESSION, entry());
-    store.save(SESSION, entry({ id: 'b2', question: 'Zweite Frage', at: 1_765_000_100_000 }));
-    store.save(SESSION, entry({ answer: 'Pinguin\n\n1\n2', more: true }));
+    await store.save(SESSION, entry());
+    await store.save(SESSION, entry({ id: 'b2', question: 'Zweite Frage', at: 1_765_000_100_000 }));
+    await store.save(SESSION, entry({ answer: 'Pinguin\n\n1\n2', more: true }));
     const list = await store.list(SESSION);
     expect(list.map((e) => e.id)).toEqual(['b2', 'b1']);
     expect(list[1]).toMatchObject({ answer: 'Pinguin\n\n1\n2', more: true });
   });
 
   it('keeps sessions apart and survives a new store on the same dir', async () => {
-    store.save(SESSION, entry());
+    await store.save(SESSION, entry());
     expect(await createBtwStore(dir).list(SESSION)).toHaveLength(1);
     expect(await store.list('other-session')).toEqual([]);
   });
 
   it('rejects session ids that could leave the store dir', async () => {
-    expect(() => store.save('../escape', entry())).toThrow(/session/i);
+    await expect(store.save('../escape', entry())).rejects.toThrow(/session/i);
     await expect(store.list('a/b')).rejects.toThrow(/session/i);
     expect(fs.readdirSync(path.dirname(dir)).some((f) => f === 'escape.json')).toBe(false);
   });
 
   it('rejects malformed entries and caps the answer size', async () => {
-    expect(() => store.save(SESSION, entry({ question: '' }))).toThrow();
-    expect(() => store.save(SESSION, entry({ answer: 'x'.repeat(200_001) }))).toThrow();
+    await expect(store.save(SESSION, entry({ question: '' }))).rejects.toThrow();
+    await expect(store.save(SESSION, entry({ answer: 'x'.repeat(200_001) }))).rejects.toThrow();
     expect(await store.list(SESSION)).toEqual([]);
   });
 
   it('keeps the newest 200 entries of a session', async () => {
     for (let i = 0; i < 205; i++)
-      store.save(SESSION, entry({ id: `b${i}`, question: `Frage ${i}`, answer: `A${i}`, at: i }));
+      await store.save(
+        SESSION,
+        entry({ id: `b${i}`, question: `Frage ${i}`, answer: `A${i}`, at: i })
+      );
     const list = await store.list(SESSION);
     expect(list).toHaveLength(200);
     expect(list[0].id).toBe('b204');
@@ -73,9 +76,9 @@ describe('btwStore', () => {
 
   describe('chain across /clear', () => {
     it('lists the entries of the predecessors, newest first, and saves links.json as { new: old }', async () => {
-      store.save(OLD, entry({ id: 'o1', at: 10 }));
+      await store.save(OLD, entry({ id: 'o1', at: 10 }));
       store.link(OLD, NEW);
-      store.save(NEW, entry({ id: 'n1', question: 'Neu', answer: 'x', at: 20 }));
+      await store.save(NEW, entry({ id: 'n1', question: 'Neu', answer: 'x', at: 20 }));
       expect((await store.list(NEW)).map((e) => e.id)).toEqual(['n1', 'o1']);
       expect((await store.list(OLD)).map((e) => e.id)).toEqual(['o1']);
       expect(JSON.parse(fs.readFileSync(path.join(dir, 'links.json'), 'utf8'))).toEqual({
@@ -101,25 +104,25 @@ describe('btwStore', () => {
     it('never reads links.json as a session', async () => {
       store.link(OLD, NEW);
       await expect(store.list('links')).rejects.toThrow(/session/i);
-      expect(() => store.save('links', entry())).toThrow(/session/i);
+      await expect(store.save('links', entry())).rejects.toMatchObject({ status: 400 });
     });
   });
 
   describe('one entry per question', () => {
     it('updates by id and keeps the longer answer, never a shorter one', async () => {
-      store.save(SESSION, entry({ answer: 'Pinguin\n\nund mehr', more: true }));
-      store.save(SESSION, entry({ answer: 'Pinguin', more: false, at: 5 }));
+      await store.save(SESSION, entry({ answer: 'Pinguin\n\nund mehr', more: true }));
+      await store.save(SESSION, entry({ answer: 'Pinguin', more: false, at: 5 }));
       const [e] = await store.list(SESSION);
       expect(e).toMatchObject({ id: 'b1', answer: 'Pinguin\n\nund mehr', more: true });
       expect(e.at).toBe(1_765_000_000_000);
     });
 
     it('matches by question (whitespace, trailing … as prefix) when one answer contains the other', async () => {
-      store.save(
+      await store.save(
         SESSION,
         entry({ id: 'b1', question: 'Was   ist\nein Pinguin?', answer: 'Vogel' })
       );
-      store.save(
+      await store.save(
         SESSION,
         entry({ id: 'zz', question: 'Was ist ein Pin…', answer: 'Vogel,  flugunfähig', at: 9 })
       );
@@ -127,7 +130,7 @@ describe('btwStore', () => {
       expect(list).toHaveLength(1);
       expect(list[0]).toMatchObject({ id: 'b1', answer: 'Vogel,  flugunfähig' });
       // same question, unrelated answer: a new entry
-      store.save(
+      await store.save(
         SESSION,
         entry({ id: 'b3', question: 'Was ist ein Pinguin?', answer: 'Etwas ganz anderes', at: 11 })
       );
@@ -135,9 +138,9 @@ describe('btwStore', () => {
     });
 
     it('does not double an entry of a predecessor in the new session', async () => {
-      store.save(OLD, entry({ answer: 'Pinguin' }));
+      await store.save(OLD, entry({ answer: 'Pinguin' }));
       store.link(OLD, NEW);
-      store.save(NEW, entry({ id: 'other-id', answer: 'Pinguin und mehr' }));
+      await store.save(NEW, entry({ id: 'other-id', answer: 'Pinguin und mehr' }));
       expect(fs.existsSync(path.join(dir, `${NEW}.json`))).toBe(false);
       const list = await store.list(NEW);
       expect(list).toHaveLength(1);
@@ -191,7 +194,10 @@ describe('btwStore', () => {
 
     it('gives a stored entry the full question and the time of the history', async () => {
       write(line({ display: '/btw Wie hoch ist der Turm wirklich genau?', timestamp: 1000 }));
-      store.save(OLD, entry({ question: 'Wie hoch ist der Turm wirk…', answer: 'Hoch', at: 5000 }));
+      await store.save(
+        OLD,
+        entry({ question: 'Wie hoch ist der Turm wirk…', answer: 'Hoch', at: 5000 })
+      );
       const list = await store.list(OLD);
       expect(list).toHaveLength(1);
       expect(list[0]).toMatchObject({
@@ -203,6 +209,23 @@ describe('btwStore', () => {
       expect(
         JSON.parse(fs.readFileSync(path.join(dir, `${OLD}.json`), 'utf8'))[0].question
       ).toMatch(/…$/);
+    });
+
+    it('keeps the answer of a question asked again apart, a re-read of it is no new entry', async () => {
+      const ask = (timestamp) => line({ display: '/btw Läuft der Test?', timestamp });
+      const read = (id, answer, at) => entry({ id, question: 'Läuft der Test?', answer, at });
+      write(ask(1000));
+      await store.save(OLD, read('a', 'Ja', 2000));
+      write(ask(1000), ask(3000));
+      await store.save(OLD, read('b', 'Ja, seit 10 Minuten', 4000));
+      // after a page reload the screen is read under a new id
+      await store.save(OLD, read('c', 'Ja, seit 10 Minuten, fertig', 5000));
+      await store.save(OLD, read('d', 'Ja', 6000));
+      const list = await store.list(OLD);
+      expect(list.map((e) => [e.id, e.answer, e.at])).toEqual([
+        ['b', 'Ja, seit 10 Minuten, fertig', 3000],
+        ['a', 'Ja', 1000],
+      ]);
     });
 
     it('re-reads the file when it changed and works without it', async () => {

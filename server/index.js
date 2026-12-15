@@ -2104,8 +2104,12 @@ app.post(
   '/api/agents/btw/:sessionId',
   validateParams(btwSessionSchema),
   validate(btwEntrySchema),
-  (req, res) => {
-    res.json(btwStore.save(req.params.sessionId, req.body));
+  async (req, res) => {
+    try {
+      res.json(await btwStore.save(req.params.sessionId, req.body));
+    } catch (error) {
+      sendAgentError(res, error);
+    }
   }
 );
 

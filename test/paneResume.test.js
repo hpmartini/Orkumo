@@ -120,6 +120,23 @@ describe('pane resume after a reboot', () => {
     }
   });
 
+  it('reports no session change when another process runs in the pane (a new claude)', () => {
+    const moved = [];
+    const on = (e) => moved.push(e);
+    const row = (pid, sessionId) => ({ ...claudeRow, paneId: 'p7', pid, sessionId });
+    ptyEvents.on('pane-session-moved', on);
+    try {
+      withResumablePanes([row(70, 'A1')], new Set(['p7']));
+      withResumablePanes([row(71, 'B1')], new Set(['p7']));
+      expect(moved).toEqual([]);
+      withResumablePanes([row(71, 'C1')], new Set(['p7']));
+      expect(moved).toEqual([{ from: 'B1', to: 'C1' }]);
+    } finally {
+      ptyEvents.off('pane-session-moved', on);
+      ptyEvents.emit('pane-ended', 'p7');
+    }
+  });
+
   it('reports the session changes of a background job, also one from before this server', () => {
     const moved = [];
     const on = (e) => moved.push(e);

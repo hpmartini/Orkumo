@@ -86,6 +86,9 @@ function resumeRow(paneId, { id, harness, sessionId, cwd, name }) {
   };
 }
 
+/** paneId → pid of its agent in the last listing (not stored: unknown after a server start) */
+const panePids = new Map();
+
 /** Background job id → the session it ran in the last listing */
 const jobSessions = new Map();
 
@@ -110,6 +113,8 @@ export function withResumablePanes(rows, livePanes) {
     if (row.kind === 'background') trackJobSession(row);
     if (row.kind !== 'interactive' || !row.sessionId || !row.pid) continue;
     if (!row.paneId || !livePanes.has(row.paneId) || ended.has(row.paneId)) continue;
+    const lastPid = panePids.get(row.paneId) ?? row.pid;
+    panePids.set(row.paneId, row.pid);
     const entry = {
       id: row.id,
       harness: row.ptyCommand === 'omp' ? 'omp' : 'claude',
@@ -119,8 +124,10 @@ export function withResumablePanes(rows, livePanes) {
     };
     if (JSON.stringify(known[row.paneId]) === JSON.stringify(entry)) continue;
     const prev = known[row.paneId];
-    // /clear gives the pane a new session id: others (btwStore) chain the old one to it
+    // /clear gives the pane a new session id: others (btwStore) chain the old one to it. Another
+    // process is a new agent in the pane, no continuation.
     if (
+      lastPid === row.pid &&
       prev?.harness === 'claude' &&
       entry.harness === 'claude' &&
       prev.sessionId !== entry.sessionId
