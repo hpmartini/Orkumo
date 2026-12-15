@@ -157,6 +157,46 @@ async function main() {
   };
   const sampler = setInterval(sample, 10_000);
 
+  /** Where the renderer's main thread spends 20 s, self time by script and function */
+  const profile = async (name) => {
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+    await cdp.send('Profiler.start');
+    await wait(20_000);
+    const { profile: p } = await cdp.send('Profiler.stop');
+    const nodes = new Map(p.nodes.map((n) => [n.id, n.callFrame]));
+    const scripts = {};
+    const functions = {};
+    p.samples.forEach((id, i) => {
+      const { url, functionName, lineNumber } = nodes.get(id);
+      const ms = p.timeDeltas[i] / 1000;
+      const script = url ? url.split('?')[0].split('/').slice(-2).join('/') : functionName;
+      const fn = `${functionName || '(anonymous)'} ${script}:${lineNumber + 1}`;
+      scripts[script] = (scripts[script] ?? 0) + ms;
+      functions[fn] = (functions[fn] ?? 0) + ms;
+    });
+    const top = (o) =>
+      Object.fromEntries(
+        Object.entries(o)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 12)
+          .map(([k, v]) => [k, Math.round(v)])
+      );
+    await cdp.send('HeapProfiler.collectGarbage');
+    await cdp.send('Performance.enable');
+    const { metrics } = await cdp.send('Performance.getMetrics');
+    const m = Object.fromEntries(metrics.map(({ name, value }) => [name, value]));
+    note('profile', {
+      name,
+      scripts: top(scripts),
+      functions: top(functions),
+      heapMB: Math.round(m.JSHeapUsedSize / 1e6),
+      nodes: m.Nodes,
+      documents: m.Documents,
+      listeners: m.JSEventListeners,
+    });
+  };
+
   const go = (to) =>
     page.evaluate((p) => {
       history.pushState({}, '', p);
@@ -205,6 +245,7 @@ async function main() {
   await openAll();
   await shot('chats');
   const writer = keepWriting(files);
+  await profile('8 chats, transcripts growing');
   note('step', { name: 'first search' });
   await search('orkumo');
   note('step', { name: 'agent map' });
@@ -229,7 +270,9 @@ async function main() {
     }, round);
     await openAll();
     await shot(`round-${round % 2}`);
-    await wait(45_000);
+    await wait(15_000);
+    await profile(`round ${round}`);
+    await wait(10_000);
     await search(['test', 'watchdog', 'error'][round % 3]);
     await go('/map');
     await wait(30_000);

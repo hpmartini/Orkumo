@@ -1,0 +1,47 @@
+{"t":0,"event":"seeded","transcriptMB":[307,256,152,128,128,123,123,121,116,115,115,113]}
+{"t":4,"event":"started","pids":{"main":12099,"server":12115,"renderer":12119}}
+{"t":4,"event":"step","name":"open 8 long chat views"}
+{"t":14,"event":"sample","main":{"cpu":25.5,"rssMB":231},"server":{"cpu":150,"rssMB":652},"renderer":{"cpu":114.2,"rssMB":740},"httpMB":22,"socketMB":4,"holders":12,"logKB":2}
+{"t":20,"event":"opened","panes":12}
+{"t":24,"event":"sample","main":{"cpu":16,"rssMB":175},"server":{"cpu":202.9,"rssMB":560},"renderer":{"cpu":111,"rssMB":822},"httpMB":49,"socketMB":6,"holders":12,"logKB":2}
+{"t":25,"event":"step","name":"first search"}
+{"t":34,"event":"sample","main":{"cpu":4.2,"rssMB":188},"server":{"cpu":167.8,"rssMB":629},"renderer":{"cpu":110.1,"rssMB":992},"httpMB":53,"socketMB":11,"holders":12,"logKB":3}
+{"t":36,"event":"searched","hits":36}
+{"t":36,"event":"step","name":"agent map"}
+{"t":44,"event":"sample","main":{"cpu":1.1,"rssMB":187},"server":{"cpu":4.5,"rssMB":561},"renderer":{"cpu":105.9,"rssMB":1211},"httpMB":53,"socketMB":13,"holders":12,"logKB":3}
+{"t":54,"event":"sample","main":{"cpu":1.6,"rssMB":187},"server":{"cpu":3.8,"rssMB":588},"renderer":{"cpu":105.8,"rssMB":1259},"httpMB":53,"socketMB":19,"holders":12,"logKB":3}
+{"t":64,"event":"sample","main":{"cpu":1.2,"rssMB":188},"server":{"cpu":6.2,"rssMB":515},"renderer":{"cpu":104.8,"rssMB":1322},"httpMB":53,"socketMB":21,"holders":12,"logKB":3}
+{"t":69,"event":"step","name":"terminals"}
+{"t":69,"event":"tabs","count":2}
+{"t":69,"event":"step","name":"round 1"}
+{"t":74,"event":"sample","main":{"cpu":18.3,"rssMB":198},"server":{"cpu":96.9,"rssMB":749},"renderer":{"cpu":117.6,"rssMB":1412},"httpMB":69,"socketMB":29,"holders":24,"logKB":3}
+{"t":84,"event":"sample","main":{"cpu":19.3,"rssMB":200},"server":{"cpu":4.8,"rssMB":679},"renderer":{"cpu":108.7,"rssMB":1515},"httpMB":103,"socketMB":31,"holders":24,"logKB":4}
+{"t":86,"event":"opened","panes":12}
+{"t":94,"event":"sample","main":{"cpu":1.7,"rssMB":202},"server":{"cpu":7.8,"rssMB":808},"renderer":{"cpu":105.3,"rssMB":1560},"httpMB":119,"socketMB":33,"holders":24,"logKB":6}
+{"t":104,"event":"sample","main":{"cpu":2.6,"rssMB":202},"server":{"cpu":3.8,"rssMB":668},"renderer":{"cpu":108.8,"rssMB":1530},"httpMB":121,"socketMB":38,"holders":12,"logKB":5}
+{"t":114,"event":"sample","main":{"cpu":17.6,"rssMB":202},"server":{"cpu":13.3,"rssMB":594},"renderer":{"cpu":109.1,"rssMB":1570},"httpMB":121,"socketMB":42,"holders":12,"logKB":5}
+{"t":124,"event":"sample","main":{"cpu":0.9,"rssMB":203},"server":{"cpu":3.4,"rssMB":601},"renderer":{"cpu":104.1,"rssMB":1629},"httpMB":121,"socketMB":46,"holders":12,"logKB":5}
+{"t":134,"event":"sample","main":{"cpu":1,"rssMB":203},"server":{"cpu":134,"rssMB":728},"renderer":{"cpu":105.4,"rssMB":1594},"httpMB":121,"socketMB":48,"holders":12,"logKB":5}
+{"t":144,"event":"sample","main":{"cpu":3.3,"rssMB":203},"server":{"cpu":4.5,"rssMB":704},"renderer":{"cpu":106.7,"rssMB":1638},"httpMB":121,"socketMB":53,"holders":12,"logKB":6}
+{"t":148,"event":"searched","hits":10}
+{"t":154,"event":"sample","main":{"cpu":3.1,"rssMB":203},"server":{"cpu":3.7,"rssMB":559},"renderer":{"cpu":104.7,"rssMB":1596},"httpMB":121,"socketMB":55,"holders":12,"logKB":6}
+{"t":164,"event":"sample","main":{"cpu":0.8,"rssMB":203},"server":{"cpu":3.6,"rssMB":666},"renderer":{"cpu":105.6,"rssMB":1649},"httpMB":121,"socketMB":60,"holders":12,"logKB":6}
+{"t":174,"event":"sample","main":{"cpu":0.6,"rssMB":203},"server":{"cpu":3,"rssMB":713},"renderer":{"cpu":103.8,"rssMB":1603},"httpMB":121,"socketMB":62,"holders":12,"logKB":6}
+{"t":184,"event":"sample","main":{"cpu":1.5,"rssMB":203},"server":{"cpu":4.8,"rssMB":600},"renderer":{"cpu":108.5,"rssMB":1666},"httpMB":121,"socketMB":68,"holders":12,"logKB":6}
+{"t":189,"event":"step","name":"round 2"}
+{"t":194,"event":"sample","main":{"cpu":33.8,"rssMB":204},"server":{"cpu":218.7,"rssMB":708},"renderer":{"cpu":128,"rssMB":1548},"httpMB":137,"socketMB":72,"holders":24,"logKB":7}
+{"t":204,"event":"sample","main":{"cpu":12.8,"rssMB":205},"server":{"cpu":5.8,"rssMB":832},"renderer":{"cpu":109.6,"rssMB":1579},"httpMB":168,"socketMB":75,"holders":24,"logKB":7}
+{"t":207,"event":"opened","panes":12}
+{"t":214,"event":"sample","main":{"cpu":5.4,"rssMB":205},"server":{"cpu":26.3,"rssMB":647},"renderer":{"cpu":105.9,"rssMB":1618},"httpMB":175,"socketMB":80,"holders":24,"logKB":7}
+{"t":224,"event":"sample","main":{"cpu":1.8,"rssMB":205},"server":{"cpu":3.7,"rssMB":771},"renderer":{"cpu":105.4,"rssMB":1867},"httpMB":175,"socketMB":82,"holders":12,"logKB":6}
+{"t":234,"event":"sample","main":{"cpu":10.7,"rssMB":205},"server":{"cpu":28.2,"rssMB":831},"renderer":{"cpu":108.6,"rssMB":2039},"httpMB":175,"socketMB":85,"holders":12,"logKB":6}
+{"t":244,"event":"sample","main":{"cpu":3.1,"rssMB":205},"server":{"cpu":3.3,"rssMB":766},"renderer":{"cpu":106.2,"rssMB":2054},"httpMB":175,"socketMB":89,"holders":12,"logKB":6}
+{"t":254,"event":"sample","main":{"cpu":3.5,"rssMB":206},"server":{"cpu":195.2,"rssMB":650},"renderer":{"cpu":103.1,"rssMB":2070},"httpMB":175,"socketMB":92,"holders":12,"logKB":6}
+{"t":263,"event":"searched","hits":41}
+{"t":264,"event":"sample","main":{"cpu":2.4,"rssMB":206},"server":{"cpu":3.5,"rssMB":795},"renderer":{"cpu":112.6,"rssMB":2270},"httpMB":175,"socketMB":97,"holders":12,"logKB":6}
+{"t":274,"event":"sample","main":{"cpu":2.7,"rssMB":206},"server":{"cpu":3.2,"rssMB":740},"renderer":{"cpu":106.2,"rssMB":2289},"httpMB":175,"socketMB":99,"holders":12,"logKB":6}
+{"t":284,"event":"sample","main":{"cpu":2.1,"rssMB":207},"server":{"cpu":29.3,"rssMB":577},"renderer":{"cpu":104.7,"rssMB":2305},"httpMB":175,"socketMB":104,"holders":12,"logKB":6}
+{"t":294,"event":"sample","main":{"cpu":2.5,"rssMB":208},"server":{"cpu":3,"rssMB":850},"renderer":{"cpu":106.6,"rssMB":2358},"httpMB":175,"socketMB":106,"holders":12,"logKB":6}
+{"t":304,"event":"sample","main":{"cpu":1.2,"rssMB":209},"server":{"cpu":27.9,"rssMB":588},"renderer":{"cpu":105,"rssMB":2408},"httpMB":175,"socketMB":111,"holders":12,"logKB":7}
+{"t":305,"event":"sample","main":{"cpu":1.9,"rssMB":209},"server":{"cpu":3.6,"rssMB":787},"renderer":{"cpu":108.4,"rssMB":2411},"httpMB":175,"socketMB":112,"holders":12,"logKB":7}
+{"t":305,"event":"done","pageErrors":{}}
