@@ -70,6 +70,9 @@ interface MountHandle {
   unmount?: () => void;
 }
 
+type MountStatus = { phase: 'loading' } | { phase: 'ready' } | { phase: 'failed'; reason: string };
+const LOADING: MountStatus = { phase: 'loading' };
+
 const urls: ModuleHost['urls'] = {
   code: codeUrl,
   board: boardUrl,
@@ -144,10 +147,13 @@ export function ModuleMount({
   id,
   host,
   className,
+  showStatus = false,
 }: {
   id: string;
   host: ModuleHost;
   className?: string;
+  /** Show loading and failure in place of the module; for a whole view, not for small slots */
+  showStatus?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const handle = useRef<MountHandle | null>(null);
@@ -155,6 +161,8 @@ export function ModuleMount({
   const hostRef = useRef(host);
   // After a module reload: unmount, then import the new ui.js (new URL, the browser caches per URL)
   const gen = useModulesGeneration();
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<MountStatus>(LOADING);
 
   useEffect(() => {
     hostRef.current = host;
@@ -165,22 +173,63 @@ export function ModuleMount({
     let cancelled = false;
     // The list refetch removes this mount right after; importing now would only 404
     if (!isModuleLoaded(id)) return;
+    setStatus(LOADING);
     const src = `${API_BASE_URL}/modules/${id}/ui.js`;
-    Promise.all([import(/* @vite-ignore */ gen ? `${src}?v=${gen}` : src), loadModuleStyles(gen)])
+    const query = new URLSearchParams({
+      ...(gen && { v: String(gen) }),
+      ...(attempt && { retry: String(attempt) }),
+    }).toString();
+    Promise.all([import(/* @vite-ignore */ query ? `${src}?${query}` : src), loadModuleStyles(gen)])
       .then(([mod]) => {
         if (cancelled || !ref.current) return;
         const result = mod.mount(ref.current, hostRef.current);
         handle.current = typeof result === 'function' ? { unmount: result } : (result ?? null);
+        setStatus({ phase: 'ready' });
       })
-      .catch((error) => console.error(`[Modules] UI of "${id}" failed to load:`, error));
+      .catch((error) => {
+        console.error(`[Modules] UI of "${id}" failed to load:`, error);
+        if (cancelled) return;
+        setStatus({
+          phase: 'failed',
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      });
     return () => {
       cancelled = true;
       handle.current?.unmount?.();
       handle.current = null;
     };
-  }, [id, gen]);
+  }, [id, gen, attempt]);
 
-  return <div ref={ref} data-module={id} className={className} />;
+  const covered = showStatus && status.phase !== 'ready';
+  return (
+    <>
+      {covered && (
+        <div
+          className={`flex flex-col items-center justify-center gap-3 p-6 text-sm text-gray-400 ${className ?? ''}`}
+        >
+          {status.phase === 'failed' ? (
+            <>
+              <div role="alert" className="max-w-prose text-center">
+                <p className="text-red-300">This view could not be loaded.</p>
+                <p className="mt-1 break-words">{status.reason}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAttempt((n) => n + 1)}
+                className="rounded border border-gray-600 px-3 py-1 text-gray-200 hover:bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
+              >
+                Load again
+              </button>
+            </>
+          ) : (
+            <p role="status">Loading…</p>
+          )}
+        </div>
+      )}
+      <div ref={ref} data-module={id} className={className} hidden={covered} />
+    </>
+  );
 }
 
 /**
@@ -201,5 +250,5 @@ export function ModuleMode({
 }) {
   const outlet = useContext(RailOutletContext);
   const host = useModuleHost(active, shell, shell && active ? outlet : null, inPane);
-  return <ModuleMount id={id} host={host} className="flex-1 min-h-0" />;
+  return <ModuleMount id={id} host={host} className="flex-1 min-h-0" showStatus />;
 }

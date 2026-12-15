@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ModeSwitcher } from '../components/ModeSwitcher';
 import { ModuleMode, type ModeShell, type ModuleHost } from '../components/ModuleMount';
@@ -17,6 +17,16 @@ vi.mock('/api/modules/with-rail/ui.js', () => ({
     seen.host = host;
     return { update: (next: ModuleHost) => (seen.host = next) };
   },
+}));
+
+// A ui.js that fails, and works when it is asked for again (new URL: the browser caches per URL)
+vi.mock('/api/modules/with-failure/ui.js', () => ({
+  mount: () => {
+    throw new Error('no backend');
+  },
+}));
+vi.mock('/api/modules/with-failure/ui.js?retry=1', () => ({
+  mount: (el: HTMLElement) => void (el.textContent = 'module ui'),
 }));
 
 const MODE: ModeEntry = { id: 'with-mode', label: 'Fixture Mode', icon: 'Boxes', scoped: true };
@@ -64,6 +74,25 @@ describe('module modes (#165)', () => {
     await waitFor(() => expect(el()).toHaveTextContent('active=false'));
     act(() => setActive(true));
     expect(el()).toHaveTextContent('active=true');
+  });
+
+  it('a mode says that it loads, names a failure and loads again on request', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <MemoryRouter>
+        <ModuleMode id="with-failure" active />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Loading');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('no backend');
+    expect(screen.queryByRole('status')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load again' }));
+    expect(await screen.findByText('module ui')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    log.mockRestore();
   });
 
   it('a `rail` mode gets the rail column while visible, the workspace switch and openAgent', async () => {
