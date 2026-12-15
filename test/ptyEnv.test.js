@@ -22,7 +22,10 @@ vi.mock('../server/services/heldPty.js', () => ({
 
 const { openTerminalPty, killPtySession } = await import('../server/services/ptyService.js');
 
+const { runOnHost } = await import('../server/services/agentService.js');
+
 const LAUNCHER = {
+  DEVORBIT_DATA_PATH: '/tmp/orkumo-live-data',
   NO_COLOR: '1',
   FORCE_COLOR: '0',
   CI: 'true',
@@ -81,6 +84,15 @@ describe('PTY env when the server was launched from an agent or CI shell', () =>
       'CLAUDE_CODE_CHILD_SESSION',
     ])
       expect(env).not.toHaveProperty(key);
+  });
+
+  // A dev server started by an agent would otherwise write into the running app's data folder
+  it('keeps the data folder of the running app out of panes and background jobs', async () => {
+    Object.assign(process.env, LAUNCHER);
+    await openTerminalPty('env-test', '/tmp', 80, 24, { command: 'claude', args: ['attach', 'x'] });
+    expect(specs.at(-1).env).not.toHaveProperty('DEVORBIT_DATA_PATH');
+    const job = await runOnHost('/bin/sh', ['-c', 'printf %s "${DEVORBIT_DATA_PATH-unset}"']);
+    expect(job.stdout).toBe('unset');
   });
 
   it('still passes them when the caller sets them explicitly', async () => {
