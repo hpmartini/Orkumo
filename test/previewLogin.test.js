@@ -251,6 +251,12 @@ describe('isFromThisMachine', () => {
 });
 
 describe('login rate limit', () => {
+  it('counts wrong X-DevOrbit-Token headers and then refuses even the right one', async () => {
+    const withKey = (k) => request({ path: '/api/ping', headers: { 'x-devorbit-token': k } });
+    for (let i = 0; i < 10; i++) expect((await withKey('wrong')).status).toBe(401);
+    expect((await withKey(TOKEN)).status).toBe(401);
+  });
+
   it('blocks an address after 10 wrong keys', async () => {
     let last;
     for (let i = 0; i < 11; i++) last = await login('wrong');

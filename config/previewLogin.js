@@ -19,6 +19,8 @@ const LOGIN_PATH = '/__orkumo/login';
 const COOKIE = 'orkumo_preview';
 const COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
 const MAX_FAILURES = 10;
+// Expired entries are pruned once this many addresses are tracked
+const MAX_TRACKED_ADDRESSES = 1000;
 const FAILURE_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FORM_BYTES = 4096;
 
@@ -145,7 +147,10 @@ function readForm(req) {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;
-      if (body.length > MAX_FORM_BYTES) req.destroy();
+      if (body.length > MAX_FORM_BYTES) {
+        req.destroy();
+        resolve(new URLSearchParams());
+      }
     });
     req.on('end', () => resolve(new URLSearchParams(body)));
     req.on('error', () => resolve(new URLSearchParams()));
@@ -177,10 +182,16 @@ export function previewLogin({ tokenFile = defaultTokenFile() } = {}) {
 
   const loggedIn = (req) => {
     if (!ensureKey()) return false;
-    const header = req.headers['x-devorbit-token'];
-    if (typeof header === 'string' && header && sameSecret(header, key)) return true;
     const cookie = cookieValue(req);
-    return !!cookie && sameSecret(cookie, cookieToken);
+    if (cookie && sameSecret(cookie, cookieToken)) return true;
+    const header = req.headers['x-devorbit-token'];
+    if (typeof header !== 'string' || !header) return false;
+    // The header carries the key itself, so it shares the login form's rate limit
+    const ip = req.socket?.remoteAddress ?? '';
+    if (blocked(ip)) return false;
+    if (sameSecret(header, key)) return true;
+    recordFailure(ip);
+    return false;
   };
 
   const blocked = (ip) => {
@@ -189,6 +200,9 @@ export function previewLogin({ tokenFile = defaultTokenFile() } = {}) {
     return entry.count >= MAX_FAILURES;
   };
   const recordFailure = (ip) => {
+    if (failures.size >= MAX_TRACKED_ADDRESSES) {
+      for (const [k, v] of failures) if (v.until < Date.now()) failures.delete(k);
+    }
     const entry = failures.get(ip);
     if (!entry || entry.until < Date.now())
       failures.set(ip, { count: 1, until: Date.now() + FAILURE_WINDOW_MS });
