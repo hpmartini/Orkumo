@@ -22,3 +22,13 @@ Vertrag: `~/MAGOS/briefings/2026-12-15-orkumo-links-login-vertrag.md` · Bericht
 ## Review-Fixes nach R1
 
 - `X-DevOrbit-Token`-Header zählt ins Rate-Limit (Test rot → grün), `readForm` antwortet bei zu großem Formular, Fehlversuch-Map begrenzt (1000 Adressen).
+
+## Review
+
+- R1: 0 Blocker / 2 Major; R2: 0 Blocker / 1 Major. Urteil `~/MAGOS/briefings/2026-12-15-orkumo-links-login-vertrag.urteil-r2.json` (R1-Datei von R2 überschrieben).
+- REVIEW-2 offen: [major] AC-5: PR #416/#417 nicht gemergt, E-60 unbeantwortet; :5801 gibt App, API und PTY-WS ohne Login ins Tailnet (bestand vorher, nicht aus dem Diff) – wartet auf Hape.
+- REVIEW-2 offen: [minor] Cookie ohne `Secure`, ohne Logout/Rotation, gilt portübergreifend.
+- REVIEW-2 offen: [minor] `foreignOrigin` prüft keine GETs; Anfragen vom eigenen Mac an die Tailnet-IP gelten als lokal (Vertragsannahme).
+- REVIEW-2 offen: [minor] Header-Name `X-DevOrbit-Token` gleich dem API-Pairing-Token.
+- REVIEW-2 offen: [minor] PR #416 `openExternal` ohne Allowlist (nur http(s)); kein iframe-e2e.
+- REVIEW-2 behoben ohne Review (Runde-2-Grenze): [minor] PR-#417-Body nannte `ac3-ports.txt` und 18/18 nicht.
