@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createStallTracker } from '../config/lagWatchdog.js';
+import { createAlert, createStallTracker } from '../config/lagWatchdog.js';
 import { watchRenderer } from '../electron/rendererWatchdog.js';
 
 const dirs = [];
@@ -72,6 +72,26 @@ describe('lag watchdog on a really blocked process', () => {
     // the stack follows once the call returned
     expect(log.find((l) => l.event === 'stack').stack).toMatch(/stallHere /);
   }, 30_000);
+});
+
+describe('alert', () => {
+  it('finds the interpreter of its command after a start from the Finder', async () => {
+    const dir = tempDir();
+    fs.writeFileSync(
+      path.join(dir, 'watchdog.json'),
+      JSON.stringify({ alertCommand: ['/bin/sh', '-c', 'echo "$PATH"'] })
+    );
+    vi.stubEnv('PATH', '/usr/bin:/bin:/usr/sbin:/sbin');
+    try {
+      createAlert({ name: 't', dataDir: dir })('text');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    await vi.waitFor(() => expect(logOf(dir)).toHaveLength(1), 3000);
+    expect(logOf(dir)[0].output).toBe(
+      '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'
+    );
+  });
 });
 
 describe('stall tracker', () => {

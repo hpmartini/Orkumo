@@ -83,7 +83,7 @@ A hang over 5 s can also raise an alert. Without this step it is only logged. Cr
 ```
 
 - The command runs without a shell, gets the message on stdin, and runs at most once in 10 minutes per watched process.
-- Use an absolute path: an app started from the Finder does not have the `PATH` of your shell.
+- Use an absolute path: an app started from the Finder does not have the `PATH` of your shell. The command itself runs with `/opt/homebrew/bin` and `/usr/local/bin` in front of the app's `PATH`.
 - The file is read for each alert, so no restart is needed. The outcome is logged as `"event":"alert"`.
 
 ## 🤖 Claude Code Agents View

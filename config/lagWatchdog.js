@@ -22,6 +22,8 @@ export const BEAT_MS = 100;
 /** How long a line waits for its stack; a native call yields none before it returns, maybe never */
 const STACK_WAIT_MS = 1000;
 export const SUMMARY_MS = 5 * 60_000;
+/** A start from the Finder leaves only the system PATH, whose python3 or node may be too old or missing */
+const ALERT_PATH_PREFIX = '/opt/homebrew/bin:/usr/local/bin';
 const ALERT_PAUSE_MS = 10 * 60_000;
 const MAX_LOG_BYTES = 5 * 1024 * 1024;
 
@@ -76,7 +78,10 @@ export function createAlert({ name, dataDir }) {
     const cmd = alertCommand(dataDir);
     if (!cmd || performance.now() - lastAt < ALERT_PAUSE_MS) return;
     lastAt = performance.now();
-    const proc = spawn(cmd[0], cmd.slice(1), { stdio: ['pipe', 'pipe', 'pipe'] });
+    const proc = spawn(cmd[0], cmd.slice(1), {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, PATH: `${ALERT_PATH_PREFIX}:${process.env.PATH ?? ''}` },
+    });
     let output = '';
     const collect = (data) => (output = (output + data).slice(-500));
     proc.stdout.on('data', collect);

@@ -1,0 +1,37 @@
+
+ RUN  v4.0.16 <worktree>
+
+ ❯ test/lagWatchdog.test.js (8 tests | 1 failed) 26508ms
+     ✓ logs the stack of the blocking code and the duration  4561ms
+     ✓ runs the alert command once the loop hangs for more than 5 s  9047ms
+     ✓ does not wait for the stack of a native call before it alerts  11548ms
+     × finds the interpreter of its command after a start from the Finder 64ms
+     ✓ stays silent below one second 1ms
+     ✓ reports one stall once 53ms
+     ✓ drops a stall the watcher slept through 3ms
+     ✓ drops an open stall when the page reloads  1228ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/lagWatchdog.test.js > alert > finds the interpreter of its command after a start from the Finder
+AssertionError: expected '/usr/bin:/bin:/usr/sbin:/sbin' to be '/opt/homebrew/bin:/usr/local/bin:/usr…' // Object.is equality
+
+Expected: "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+Received: "/usr/bin:/bin:/usr/sbin:/sbin"
+
+ ❯ test/lagWatchdog.test.js:91:34
+     89|     }
+     90|     await vi.waitFor(() => expect(logOf(dir)).toHaveLength(1), 3000);
+     91|     expect(logOf(dir)[0].output).toBe(
+       |                                  ^
+     92|       '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'
+     93|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  16:45:38
+   Duration  26.99s (transform 36ms, setup 47ms, import 28ms, tests 26.51s, environment 296ms)
+

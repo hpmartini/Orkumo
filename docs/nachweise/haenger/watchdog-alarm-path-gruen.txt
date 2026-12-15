@@ -1,0 +1,14 @@
+
+ RUN  v4.0.16 <worktree>
+
+ ✓ test/lagWatchdog.test.js (8 tests) 26512ms
+     ✓ logs the stack of the blocking code and the duration  4560ms
+     ✓ runs the alert command once the loop hangs for more than 5 s  9046ms
+     ✓ does not wait for the stack of a native call before it alerts  11549ms
+     ✓ drops an open stall when the page reloads  1232ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  16:46:05
+   Duration  26.95s (transform 37ms, setup 45ms, import 27ms, tests 26.51s, environment 275ms)
+
