@@ -27,6 +27,8 @@ async function bundle() {
         scanWorker: 'server/services/scanWorker.js',
         // worker thread of config/lagWatchdog.js
         lagWatchdogWorker: 'config/lagWatchdogWorker.js',
+        // worker thread of server/services/moduleStyles.js
+        moduleStylesWorker: 'server/services/moduleStylesWorker.js',
       },
       bundle: true,
       platform: 'node',

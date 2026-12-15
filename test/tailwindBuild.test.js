@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import express from 'express';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { createModuleHost } from '../server/services/moduleLoader.js';
 
@@ -25,7 +24,7 @@ describe('Tailwind is compiled ahead of the page (#420)', () => {
   });
 
   it('serves modules a stylesheet with their classes, host classes in cascade order', async () => {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orkumo-styles-'));
+    tmp = fs.mkdtempSync(path.join(ROOT, 'test/fixtures/tmp-styles-'));
     const dir = path.join(tmp, 'styled');
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
@@ -40,7 +39,7 @@ describe('Tailwind is compiled ahead of the page (#420)', () => {
     host = createModuleHost({ services: {}, logger, hostRoot: ROOT });
     const app = express();
     app.use('/api/modules', host.router);
-    await host.load(tmp);
+    expect(await host.load(tmp)).toEqual([{ id: 'styled', name: 'Styled' }]);
     server = await new Promise((resolve) => {
       const s = app.listen(0, () => resolve(s));
     });

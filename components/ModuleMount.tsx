@@ -12,6 +12,7 @@ import {
   getBackend,
   type Backend,
 } from '../utils/backendTarget';
+import { loadModuleStyles } from '../utils/moduleStyles';
 import { isModuleLoaded, useModulesGeneration } from '../hooks/useModules';
 
 /** What the shell hands a module UI on mount and on every update (docs/MODULES.md, "Frontend") */
@@ -165,8 +166,8 @@ export function ModuleMount({
     // The list refetch removes this mount right after; importing now would only 404
     if (!isModuleLoaded(id)) return;
     const src = `${API_BASE_URL}/modules/${id}/ui.js`;
-    import(/* @vite-ignore */ gen ? `${src}?v=${gen}` : src)
-      .then((mod) => {
+    Promise.all([import(/* @vite-ignore */ gen ? `${src}?v=${gen}` : src), loadModuleStyles(gen)])
+      .then(([mod]) => {
         if (cancelled || !ref.current) return;
         const result = mod.mount(ref.current, hostRef.current);
         handle.current = typeof result === 'function' ? { unmount: result } : (result ?? null);

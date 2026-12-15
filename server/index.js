@@ -309,6 +309,8 @@ app.use('/api/usage', usageRouter);
 // Function declarations below are hoisted; the getter defers agentLimiter (defined later) until
 // modules use it, which is only after load().
 const moduleHost = createModuleHost({
+  // parent of server/ as well as of dist-server/
+  hostRoot: fileURLToPath(new URL('..', import.meta.url)),
   services: {
     agentService,
     boardService,

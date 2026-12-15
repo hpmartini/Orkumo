@@ -14,6 +14,7 @@ import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import { getDataPath } from './dataPath.js';
+import { compileModuleStyles } from './moduleStyles.js';
 import { getProvider, setProvider, validateProvider } from './workflowProvider.js';
 import { addAuthorizer, authVia, getServeSecret, isViaServe } from './remoteAccess.js';
 
@@ -119,10 +120,11 @@ function readVersion(moduleDir) {
 }
 
 /**
- * @param {{ services: object, logger?: object, isAdmin?: (req) => boolean, onReload?: () => void }}
+ * @param {{ services: object, logger?: object, isAdmin?: (req) => boolean, onReload?: () => void,
+ *   hostRoot?: string }}
  *   options services are handed to modules as ctx.services; isAdmin gates the status and reload
  *   routes (owner only) and is the local half of ctx.isOwner; onReload runs after every reload
- *   (host caches built from module output)
+ *   (host caches built from module output); hostRoot has the host's sources or `dist/` (_ui.css)
  * @returns {{ router: import('express').Router, load: (dir: string) => Promise<object[]>,
  *   reload: () => Promise<object[]>, upgradeHandler: (id: string) => Function | undefined }}
  *   router is mounted once, synchronously; it dispatches to the routers of the current module
@@ -133,6 +135,7 @@ export function createModuleHost({
   logger = createLogger('[Modules]'),
   isAdmin = () => false,
   onReload = () => {},
+  hostRoot = process.cwd(),
 }) {
   const router = express.Router();
   // Current generation: module records { id, name, ui, mode, slot, dispose }, their routers, upgrades
@@ -143,6 +146,8 @@ export function createModuleHost({
   let results = [];
   let dirsLoaded = null;
   let generation = 0;
+  // Promise of the module stylesheet of this generation, compiled on the first request
+  let styles = null;
   // Loads and reloads run one after another
   let queue = Promise.resolve();
   const serialized = (fn) => {
@@ -171,6 +176,18 @@ export function createModuleHost({
     try {
       res.json(await reload());
     } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  router.get('/_ui.css', async (_req, res) => {
+    const uiFiles = loaded.map((m) => m.ui).filter(Boolean);
+    const current = (styles ??= compileModuleStyles(hostRoot, uiFiles));
+    try {
+      res.type('css').send(await current);
+    } catch (error) {
+      if (styles === current) styles = null; // the next request tries again
+      logger.error('Compiling the module styles failed:', error);
       res.status(500).json({ error: error.message });
     }
   });
@@ -287,6 +304,7 @@ export function createModuleHost({
     loaded = [];
     modules = express.Router();
     upgradeHandlers = new Map();
+    styles = null;
     results = [];
     generation += 1;
     for (const m of old.reverse()) {
