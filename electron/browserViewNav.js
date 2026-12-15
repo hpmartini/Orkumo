@@ -120,25 +120,31 @@ export function wireBrowserViewNav(webContents, send, platform = process.platfor
  * Where a window.open from the view goes: 'popup' (a sized window.open: OAuth/Google
  * Identity popups post their result to window.opener, so they need a real child
  * window; loaded into the view, accounts.google.com/gsi/transform stays white),
- * 'view' (target=_blank links), or null (non-http, blocked).
+ * 'view' (target=_blank links), 'system' (Cmd/Ctrl+click and middle click), or null
+ * (non-http, blocked).
+ * Chromium reports exactly those two gestures as 'background-tab'; a plain click on a
+ * target=_blank link is 'foreground-tab' and stays in the view (E-49 is open: not touched here).
  */
 export function windowOpenTarget({ url, disposition }, route) {
   if (route(url) !== 'renderer') return null;
+  if (disposition === 'background-tab') return 'system';
   return disposition === 'new-window' ? 'popup' : 'view';
 }
 
 /**
  * Wire window.open for one view; returns the live set of its popup windows (the
- * caller closes them with the view). route(url) is validation.js windowOpenRoute.
+ * caller closes them with the view). route(url) is validation.js windowOpenRoute,
+ * openExternal(url) opens the system browser.
  */
 // Sign-in needs one popup; a few more cover multi-step flows, a page cannot flood the screen
 const MAX_POPUPS = 3;
 
-export function wireViewPopups(webContents, { parent, partition, route }) {
+export function wireViewPopups(webContents, { parent, partition, route, openExternal }) {
   const popups = new Set();
   webContents.setWindowOpenHandler((details) => {
     const target = windowOpenTarget(details, route);
     if (target === 'view') webContents.loadURL(details.url).catch(() => {});
+    if (target === 'system') Promise.resolve(openExternal?.(details.url)).catch(() => {});
     if (target !== 'popup' || popups.size >= MAX_POPUPS) return { action: 'deny' };
     return {
       action: 'allow',
