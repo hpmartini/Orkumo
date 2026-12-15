@@ -112,7 +112,7 @@ describe('windowOpenTarget (Google sign-in popup)', () => {
   it.each([
     [{ url: 'https://accounts.google.com/o/oauth2/v2/auth', disposition: 'new-window' }, 'popup'],
     [{ url: 'https://example.com', disposition: 'foreground-tab' }, 'view'],
-    [{ url: 'https://example.com', disposition: 'background-tab' }, 'view'],
+    [{ url: 'https://example.com', disposition: 'background-tab' }, 'system'],
     [{ url: 'file:///etc/passwd', disposition: 'new-window' }, null],
   ])('%o -> %s', (details, expected) => {
     expect(windowOpenTarget(details, route)).toBe(expected);

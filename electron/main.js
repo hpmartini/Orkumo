@@ -729,6 +729,9 @@ function setupIpcHandlers() {
         parent: mainWindow,
         partition: BROWSER_PREVIEW_PARTITION,
         route: windowOpenRoute,
+        // Cmd/Ctrl+click and middle click. Not isValidExternalUrl: that bars localhost outside dev,
+        // and local dev apps are what this browser previews; route already limits to http(s)
+        openExternal: (url) => shell.openExternal(url),
       });
 
       wireBrowserViewNav(

@@ -1,0 +1,7 @@
+# AC-1 e2e with fix: green
+PASS plain click stays in the view (external=[] view=http://127.0.0.1:54130/plain)
+PASS plain click on target=_blank stays in the view (E-49 unchanged) (external=[] view=http://127.0.0.1:54130/blank)
+PASS meta+click opens the system browser (external=["http://127.0.0.1:54130/cmd"] view=http://127.0.0.1:54130/)
+PASS middle click opens the system browser (external=["http://127.0.0.1:54130/middle"] view=http://127.0.0.1:54130/)
+PASS meta+click on target=_blank opens the system browser (external=["http://127.0.0.1:54130/cmdblank"] view=http://127.0.0.1:54130/)
+all checks passed
