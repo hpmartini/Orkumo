@@ -145,6 +145,7 @@ import {
 } from '../config/harnesses.js';
 import { DISPATCH_PROMPT_MAX } from '../config/limits.js';
 import { dropRunAsNode } from '../config/runAsNode.js';
+import { startLagWatchdog } from '../config/lagWatchdog.js';
 
 // Load environment variables from .env.local
 dotenv.config({ path: '.env.local' });
@@ -5129,6 +5130,7 @@ async function startServer() {
     : remoteAccess.isRemoteEnabled()
       ? '127.0.0.1'
       : process.env.DEVORBIT_LISTEN_HOST || '127.0.0.1';
+  startLagWatchdog({ name: 'server', dataDir: getDataPath() });
   server.listen(PORT, host, () => {
     // Cold 30-day scan takes seconds; warm the file cache so the first page view is fast.
     getUsage({ days: 30 }).catch((err) => console.warn('Usage warm-up failed:', err.message));

@@ -25,6 +25,8 @@ async function bundle() {
         ptyHolder: 'server/services/ptyHolder.js',
         // the project scan runs per root in this child (server/services/scannerService.js runScanJob)
         scanWorker: 'server/services/scanWorker.js',
+        // worker thread of config/lagWatchdog.js
+        lagWatchdogWorker: 'config/lagWatchdogWorker.js',
       },
       bundle: true,
       platform: 'node',
