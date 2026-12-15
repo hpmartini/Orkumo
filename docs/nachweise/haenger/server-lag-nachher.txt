@@ -1,0 +1,5 @@
+{"name":"1 view, largest transcript","worstLagMs":17,"cpuMs":1110,"rssMB":240,"info":{"mb":307}}
+{"name":"8 views at once","worstLagMs":80,"cpuMs":4207,"rssMB":576,"info":{"mb":986}}
+{"name":"search refresh, cold","worstLagMs":266,"cpuMs":4236,"rssMB":486,"info":{"docs":22900,"cachedFiles":1100}}
+{"name":"search refresh, warm","worstLagMs":76,"cpuMs":136,"rssMB":492}
+{"name":"sub-agents of 20 sessions","worstLagMs":457,"cpuMs":275,"rssMB":500,"info":527}

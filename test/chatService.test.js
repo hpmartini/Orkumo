@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { setImmediate } from 'timers';
 
 vi.mock('node-pty', () => ({ spawn: vi.fn() }));
 

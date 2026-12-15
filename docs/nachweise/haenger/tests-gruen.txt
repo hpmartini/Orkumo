@@ -1,0 +1,6 @@
+ ✓ test/globalSearch.test.js > a rebuild does not stall the event loop (#420) > lets other work run between the files it reads 26ms
+ ✓ test/chatService.test.js > a long transcript does not stall the event loop (#420) > lets other work run between small chunks of the file 189ms
+ ✓ test/chatService.test.js > a long transcript does not stall the event loop (#420) > a watcher that comes before the file is read gets the last page, not the whole history 138ms
+ ✓ test/chatService.test.js > a long transcript does not stall the event loop (#420) > a watcher that leaves before the file is read gets nothing 67ms
+ Test Files  2 passed (2)
+      Tests  43 passed (43)

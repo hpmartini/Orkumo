@@ -12,6 +12,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { StringDecoder } from 'string_decoder';
+import { setImmediate as nextTurn } from 'timers/promises';
 import { CLI_BUILTINS, CLI_INTERACTIVE_BUILTINS } from './claudeBuiltins.js';
 import { READ_CHUNK_BYTES, TRANSCRIPT_READERS, commandsEvent } from './chatTranscripts.js';
 import {
@@ -259,6 +260,8 @@ export function viewSession(opts, context = {}) {
     nextSession: () => null,
     model: null,
     running: true,
+    /** The transcript was read once; watchers wait for it, else they get the whole history live */
+    ready: false,
     startedAt: Date.now(),
     events: [],
     /** Events cut off the front of `events` (MAX_EVENTS): buffer position = dropped + index */
@@ -298,7 +301,8 @@ export function viewSession(opts, context = {}) {
     if (!next || next === s.sessionId || !s.running) return false;
     const nextFile = await reader.findTranscript(next, s.cwd, context.transcriptDir);
     if (!nextFile || !s.running) return false; // not written yet: the next tick
-    if (file) read(); // the old file's last lines first
+    if (file) await read(); // the old file's last lines first
+    if (!s.running) return false;
     s.sessionId = next;
     if (!s.sessionIds.includes(next)) s.sessionIds.push(next);
     file = nextFile;
@@ -309,7 +313,7 @@ export function viewSession(opts, context = {}) {
     chatEvents.emit('change', listChats());
     return true;
   };
-  const read = () => {
+  const read = async () => {
     let size;
     try {
       size = fs.statSync(file).size;
@@ -327,7 +331,7 @@ export function viewSession(opts, context = {}) {
     const buffer = Buffer.alloc(Math.min(size - offset, READ_CHUNK_BYTES));
     const fd = fs.openSync(file, 'r');
     try {
-      while (offset < size) {
+      while (offset < size && s.running) {
         const n = fs.readSync(fd, buffer, 0, Math.min(buffer.length, size - offset), offset);
         if (n <= 0) break;
         offset += n;
@@ -345,6 +349,8 @@ export function viewSession(opts, context = {}) {
           switchedAt = null;
         }
         for (const event of events) record(s, event);
+        // A transcript of hundreds of MB must not hold every pane and request until it is parsed
+        if (offset < size) await nextTurn();
       }
     } finally {
       fs.closeSync(fd);
@@ -356,15 +362,19 @@ export function viewSession(opts, context = {}) {
     try {
       file ??= await reader.findTranscript(s.sessionId, s.cwd, context.transcriptDir);
       s.transcript = file;
-      if (file && s.running) read();
+      if (file && s.running) await read();
       if (file && (await follow())) {
         s.transcript = file;
-        read();
+        await read();
       }
     } catch {
       // unreadable now; the next tick retries
     } finally {
       ticking = false;
+      if (!s.ready) {
+        s.ready = true;
+        chatEvents.emit(`ready:${s.id}`);
+      }
     }
   };
   tick();
@@ -427,6 +437,25 @@ export function stopAllChats() {
  */
 export function watchChat(id, onEvent, turns = PAGE_TURNS) {
   const s = get(id);
+  const listener = (event) => onEvent(event);
+  const attach = () => {
+    replay(s, onEvent, turns);
+    chatEvents.on(`event:${id}`, listener);
+  };
+  if (s.ready) attach();
+  else chatEvents.once(`ready:${id}`, attach);
+  s.watchers++;
+  clearTimeout(s.orphanTimer);
+  return () => {
+    chatEvents.off(`ready:${id}`, attach);
+    chatEvents.off(`event:${id}`, listener);
+    s.watchers--;
+    armOrphanTimer(s);
+  };
+}
+
+/** What a new watcher gets first: the picker entries, the state and the last `turns` turns */
+function replay(s, onEvent, turns) {
   if (s.commands) onEvent(s.commands);
   // Only the last `turns` turns; older ones on request. State events before them still count.
   const start = pageStart(s.events, s.events.length, turns);
@@ -438,15 +467,6 @@ export function watchChat(id, onEvent, turns = PAGE_TURNS) {
     ...olderTs(s.events, start),
   });
   for (let i = start; i < s.events.length; i++) onEvent(s.events[i]);
-  const listener = (event) => onEvent(event);
-  chatEvents.on(`event:${id}`, listener);
-  s.watchers++;
-  clearTimeout(s.orphanTimer);
-  return () => {
-    chatEvents.off(`event:${id}`, listener);
-    s.watchers--;
-    armOrphanTimer(s);
-  };
 }
 
 /**
