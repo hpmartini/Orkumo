@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { setTimeout } from 'node:timers/promises';
 import { Worker } from 'node:worker_threads';
 
 /** Stalls from here on are logged with their stack */
@@ -18,6 +19,8 @@ export const LAG_MS = 1000;
 /** Stalls from here on also raise an alert */
 export const HANG_MS = 5000;
 export const BEAT_MS = 100;
+/** How long a line waits for its stack; a native call yields none before it returns, maybe never */
+const STACK_WAIT_MS = 1000;
 export const SUMMARY_MS = 5 * 60_000;
 const ALERT_PAUSE_MS = 10 * 60_000;
 const MAX_LOG_BYTES = 5 * 1024 * 1024;
@@ -89,7 +92,7 @@ export function createAlert({ name, dataDir }) {
 
 /**
  * Turns heartbeat ages into log lines: `lag` once a stall passes LAG_MS, `hang` (plus alert) once it
- * passes HANG_MS, `recovered` with the full duration, and a `summary` every SUMMARY_MS.
+ * passes HANG_MS, `stack` if that arrived only after its line, `recovered` with the full duration, and a `summary` every SUMMARY_MS.
  * `sample()` resolves to the stack of the blocked code, or null.
  */
 export function createStallTracker({
@@ -104,7 +107,15 @@ export function createStallTracker({
 
   const report = async (event, ms) => {
     const current = stall;
-    current.stack = (await sample()) ?? current.stack;
+    let late = false;
+    const sampled = sample()
+      .catch(() => null) // the frame went away: the stall is still worth its line
+      .then((stack) => {
+        if (!stack || stack === current.stack) return;
+        current.stack = stack;
+        if (late) writeLag(dataDir, { name, event: 'stack', stack });
+      });
+    await Promise.race([sampled, setTimeout(STACK_WAIT_MS).then(() => (late = true))]);
     writeLag(dataDir, { name, event, ms: Math.round(ms), stack: current.stack });
     if (event === 'hang') {
       alert(

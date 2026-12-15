@@ -19,13 +19,16 @@ const logOf = (dir) => {
 
 afterEach(() => dirs.splice(0).forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
 
+const busyLoop = (ms) => `const end = Date.now() + ${ms}; while (Date.now() < end);`;
+
 /** A real process whose loop is blocked by `stallHere` for `ms` */
-const runBlocked = (dataDir, ms) =>
+const runBlocked = (dataDir, ms, body = busyLoop(ms)) =>
   new Promise((resolve, reject) => {
     const script = `
       import { startLagWatchdog } from ${JSON.stringify(path.resolve('config/lagWatchdog.js'))};
       startLagWatchdog({ name: 'probe', dataDir: ${JSON.stringify(dataDir)} });
-      function stallHere() { const end = Date.now() + ${ms}; while (Date.now() < end); }
+      import { execFileSync } from 'node:child_process';
+      function stallHere() { ${body} }
       setTimeout(stallHere, 700);
       setTimeout(() => process.exit(0), ${ms} + 2500);`;
     spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: 'inherit' })
@@ -55,6 +58,18 @@ describe('lag watchdog on a really blocked process', () => {
     const log = logOf(dir);
     expect(log.map((l) => l.event).sort()).toEqual(['alert', 'hang', 'lag', 'recovered']);
     expect(log.find((l) => l.event === 'alert')).toMatchObject({ code: 0, output: 'sent-1' });
+  }, 30_000);
+
+  it('does not wait for the stack of a native call before it alerts', async () => {
+    const dir = tempDir();
+    fs.writeFileSync(path.join(dir, 'watchdog.json'), '{"alertCommand":["/bin/cat"]}');
+    await runBlocked(dir, 9000, `execFileSync('/bin/sleep', ['9']);`);
+    const log = logOf(dir);
+    const events = log.map((l) => l.event);
+    expect(events.indexOf('alert')).toBeGreaterThan(-1);
+    expect(events.indexOf('alert')).toBeLessThan(events.indexOf('recovered'));
+    // the stack follows once the call returned
+    expect(log.find((l) => l.event === 'stack').stack).toMatch(/stallHere /);
   }, 30_000);
 });
 

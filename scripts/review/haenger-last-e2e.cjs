@@ -178,13 +178,16 @@ async function main() {
   // HANG_PROBE=main|renderer: one real 7 s hang instead of the load, to see log line and alert
   if (hang) {
     await wait(10_000);
+    // From a timer, as app code runs: inside evaluate() the inspector is busy and yields no stack
     const hangProbe = () => {
-      const end = Date.now() + 7000;
-      while (Date.now() < end);
+      setTimeout(function hangProbe() {
+        const end = Date.now() + 7000;
+        while (Date.now() < end);
+      }, 0);
     };
     note('hang', { loop: hang });
     await (hang === 'main' ? app : page).evaluate(hangProbe);
-    await wait(10_000);
+    await wait(17_000);
     app.process().kill('SIGKILL');
     return;
   }

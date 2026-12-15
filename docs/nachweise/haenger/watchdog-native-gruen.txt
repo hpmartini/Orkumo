@@ -1,0 +1,5 @@
+ ✓ test/lagWatchdog.test.js (6 tests) 25223ms
+     ✓ logs the stack of the blocking code and the duration  4561ms
+     ✓ runs the alert command once the loop hangs for more than 5 s  9058ms
+     ✓ does not wait for the stack of a native call before it alerts  11545ms
+      Tests  6 passed (6)
