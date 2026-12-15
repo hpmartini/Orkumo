@@ -1,8 +1,9 @@
 /* global document -- read inside page.evaluate, in the renderer */
 // The native browser view sits exactly on its pane after a window reload (A-21, AC-3), also when the
 // renderer is slow, with a split and while another mode covers the pane. Measures the real bounds in
-// main, so it needs an unpackaged Electron and a Vite server of this worktree.
-// Usage: APP_DIR=<repo> VITE_DEV_SERVER_URL=<vite> NODE_PATH=<dir with playwright> \
+// main, so it needs an unpackaged Electron. The page comes from a Vite server, or from the app's own
+// server (http://localhost:<port>) with DEVORBIT_WEB_DIST=<vite build>.
+// Usage: APP_DIR=<repo> VITE_DEV_SERVER_URL=<url> NODE_PATH=<dir with playwright> \
 //          node scripts/review/browser-view-reload-e2e.cjs <electron binary> <outDir> <home> <port>
 const { _electron } = require('playwright');
 const fs = require('fs');
@@ -143,9 +144,19 @@ const site = http
     }
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     await go('Agents');
-    await page.keyboard.press('Meta+d');
     await wait(1500);
-    await page.keyboard.press('Escape');
+    const full = (await surfaces())[0];
+    await page.keyboard.press('Meta+d');
+    await page
+      .getByRole('combobox', { name: 'Search agents, sessions and views' })
+      .fill('Dashboard');
+    await page
+      .locator('[data-pane-id^="empty:"]')
+      .getByRole('option', { name: 'Dashboard', exact: true })
+      .click();
+    await wait(1500);
+    const half = (await surfaces())[0];
+    check('split halves the pane', half[2] * half[3] < full[2] * full[3] * 0.7, { full, half });
     for (let i = 1; i <= 3; i++) await reload(`split reload ${i}`, 1);
   } catch (err) {
     check('run', false, String(err).slice(0, 400));
