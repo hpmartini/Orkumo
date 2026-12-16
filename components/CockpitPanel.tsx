@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ResizeHandle, useStoredWidth } from '@hpmartini/agents-ui';
 import { X } from 'lucide-react';
 import { ModuleMode } from './ModuleMount';
@@ -19,8 +19,23 @@ export function CockpitPanel({ open, onClose }: { open: boolean; onClose: () => 
     onClose();
     document.getElementById('cockpit-toggle')?.focus();
   };
+  const ref = useRef<HTMLDivElement>(null);
+  // The views beside the panel are absolutely positioned: the row's margin makes room for the panel
+  useEffect(() => {
+    const row = ref.current?.parentElement;
+    if (!row) return;
+    row.style.setProperty('--cockpit-inset', open && !compact ? `${width}px` : '0px');
+    return () => {
+      row.style.removeProperty('--cockpit-inset');
+    };
+  }, [open, compact, width]);
   return (
-    <div className={open ? 'flex min-h-0 max-sm:absolute max-sm:inset-0 max-sm:z-20' : 'hidden'}>
+    <div
+      ref={ref}
+      className={
+        open ? 'absolute top-0 bottom-0 right-0 z-20 flex min-h-0 max-sm:inset-0' : 'hidden'
+      }
+    >
       {!compact && (
         <ResizeHandle
           edge="left"

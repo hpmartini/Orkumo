@@ -392,7 +392,10 @@ function AppContent() {
         )}
 
         <div className="flex-1 min-h-0 relative flex">
-          <div className="flex-1 min-w-0 relative">
+          <div
+            className="flex-1 min-w-0 relative"
+            style={{ marginRight: 'var(--cockpit-inset, 0px)' }}
+          >
             {/* Always mounted so attached terminals survive navigation */}
             <div className="absolute inset-0 flex flex-col min-h-0">
               <AgentsProvider transport={agentsTransport} host={viewHost}>
