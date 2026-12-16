@@ -55,7 +55,7 @@ async function openBusy(p, UI, API, { split = true } = {}) {
     await api('PUT', '/settings/agent-view', {
       revision: view.revision,
       orchestrators: [...new Set([...(view.orchestrators ?? []), ...panes])],
-      mainAgent: { ...view.mainAgent, keepAlive: false },
+      generalDirector: view.generalDirector,
     });
   const { messages = [] } = await api('GET', '/agents/mailbox');
   const texts = [

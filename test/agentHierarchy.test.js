@@ -43,7 +43,7 @@ const sessions = [
     detail: '[from agent c0000001 "General-Director" via orkumo send] Review the landing copy',
   }),
   job('d0000002', '🧭 App-Orchestrator', 'blocked', { result: 'Release notes drafted' }),
-  job('d0000003', 'main-orchestrator', 'blocked'),
+  job('d0000003', 'ops-orchestrator', 'blocked'),
   job('e0000001', 'ALPHA', 'blocked'),
   job('aaaa0001', 'unrelated job', 'done'),
 ];
@@ -58,8 +58,8 @@ describe('sessionRole / sessionState', () => {
     ).toBe('general-director');
     expect(sessionRole({ id: 'x', name: '🧭 App-Orchestrator' })).toBe('app-orchestrator');
     expect(
-      sessionRole({ id: 'x', name: 'n', intent: 'Du bist … (Rolle: main-orchestrator) in' })
-    ).toBe('main-orchestrator');
+      sessionRole({ id: 'x', name: 'n', intent: 'Du bist … (Rolle: general-director) in' })
+    ).toBe('general-director');
     expect(sessionRole({ id: 'x', name: 'ALPHA' })).toBeNull();
   });
 
@@ -111,7 +111,15 @@ describe('buildHierarchy', () => {
       },
     ],
   };
-  const h = buildHierarchy({ sessions, messages, processes, subagents, now: NOW, host: 'mac' });
+  const h = buildHierarchy({
+    sessions,
+    messages,
+    processes,
+    subagents,
+    domainRoles: ['website-orchestrator', 'app-orchestrator', 'ops-orchestrator'],
+    now: NOW,
+    host: 'mac',
+  });
   const node = h.nodes[0];
   const domain = (id) => node.domains.find((d) => d.id === id);
 
@@ -123,7 +131,7 @@ describe('buildHierarchy', () => {
       name: 'General-Director',
       state: 'done',
     });
-    expect(node.domains.map((d) => d.id)).toEqual(['website', 'app', 'main', null]);
+    expect(node.domains.map((d) => d.id)).toEqual(['website', 'app', 'ops', null]);
     expect(domain('app').orchestrator).toMatchObject({
       id: 'd0000002',
       state: 'blocked',
@@ -165,7 +173,7 @@ describe('buildHierarchy', () => {
     // sender tag of a relayed message dropped; else the last result; else honest unknown
     expect(domain('website').orchestrator.topic).toBe('Review the landing copy');
     expect(domain('app').orchestrator.topic).toBe('Release notes drafted');
-    expect(domain('main').orchestrator.topic).toBeNull();
+    expect(domain('ops').orchestrator.topic).toBeNull();
   });
 
   it('marks claude -p workers as not openable and lists their sub-agents', () => {
@@ -241,20 +249,19 @@ describe('readers', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-map-'));
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-  it('keeps the template order of the domain role files: website, app, main, then others', () => {
+  it('keeps the template order of the domain role files: website, app, then others by name', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rollen-'));
     for (const f of [
       'app-orchestrator.md',
       'zeta-orchestrator.md',
-      'general-director.md',
-      'main-orchestrator.md',
+      'ops-orchestrator.md',
       'website-orchestrator.md',
     ])
       fs.writeFileSync(path.join(dir, f), '');
     expect(readDomainRoles({ MW_ROLLEN: dir })).toEqual([
       'website-orchestrator',
       'app-orchestrator',
-      'main-orchestrator',
+      'ops-orchestrator',
       'zeta-orchestrator',
     ]);
   });

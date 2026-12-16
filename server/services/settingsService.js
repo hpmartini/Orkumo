@@ -44,8 +44,8 @@ export const DEFAULT_AGENT_VIEW_SETTINGS = {
   collapsedGroups: [],
   notifications: true,
   desktopNotifications: false,
-  // Main agent (#252): session name behind the "Main Agent" dialog; keepAlive respawns it when stopped
-  mainAgent: { name: 'main-orchestrator', keepAlive: true },
+  // General Director: session name or id (unique prefix) of the popover's chat
+  generalDirector: 'General-Director',
   // Orchestrator sessions (orchestratorService.js): row id, transcript uuid or pane id
   orchestrators: [],
   orchestratorRoles: {}, // orchestrator session key -> role id (roles/<id>.md)
@@ -614,8 +614,11 @@ class SettingsService {
    */
   getAgentViewSettings() {
     const settings = readSettings();
-    const stored =
+    const all =
       settings.agentView && typeof settings.agentView === 'object' ? settings.agentView : {};
+    // #252 stored a main agent with keep-alive; it is not read any more and leaves on the next write
+    const stored = { ...all };
+    delete stored.mainAgent;
     return {
       ...DEFAULT_AGENT_VIEW_SETTINGS,
       ...stored,

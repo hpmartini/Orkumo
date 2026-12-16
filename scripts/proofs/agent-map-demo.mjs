@@ -20,7 +20,7 @@ export function demoInput(now = Date.now()) {
   return {
     host: 'demo-mac',
     now,
-    domainRoles: ['website-orchestrator', 'app-orchestrator', 'main-orchestrator'],
+    domainRoles: ['website-orchestrator', 'app-orchestrator', 'general-director'],
     sessions: [
       session('c0000001', 'General-Director', 'working', 300, {
         respawnFlags: ['--name', 'General-Director'],

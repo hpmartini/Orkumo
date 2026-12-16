@@ -57,9 +57,8 @@ export const agentViewSettingsSchema = z
     backgroundInChat: z.boolean().optional(), // chat pane: shells and sub-agents in the conversation, else side panel
     chatShowSteps: z.boolean().optional(),
     agentOpenView: z.enum(['chat', 'terminal']).optional(),
-    mainAgent: z
-      .object({ name: z.string().trim().min(1).max(100), keepAlive: z.boolean() })
-      .optional(),
+    // Session name or id (unique prefix) of the General Director popover
+    generalDirector: z.string().trim().min(1).max(100).optional(),
     // Orchestrator sessions: row id, transcript uuid or pane id (orchestratorService.js)
     orchestrators: z
       .array(z.string().regex(/^[\w.:-]{1,200}$/))

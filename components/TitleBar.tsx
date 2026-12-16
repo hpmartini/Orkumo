@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Bot, Rocket, Search } from 'lucide-react';
+import { Bot, PanelRight, Rocket, Search } from 'lucide-react';
 import { isElectron } from '../utils/apiConfig';
-import { MAIN_AGENT_EVENT } from '@hpmartini/agents-ui';
+import { GENERAL_DIRECTOR_EVENT } from '@hpmartini/agents-ui';
 import { PALETTE_SHORTCUT } from './CommandPalette/CommandPaletteProvider';
 
 type TitleBarProps = {
@@ -11,12 +11,14 @@ type TitleBarProps = {
   onOpenPalette: () => void;
   /** Receives the element the agent tab strip renders into (AgentsView `tabsOutlet`) */
   onTabsOutlet: (el: HTMLElement | null) => void;
+  cockpit?: { open: boolean; toggle: () => void };
 };
 
 export const TitleBar: React.FC<TitleBarProps> = ({
   onOpenDashboard,
   onOpenPalette,
   onTabsOutlet,
+  cockpit,
 }) => {
   // Track fullscreen state to hide traffic light spacer when in fullscreen
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -89,17 +91,6 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       />
       <div className="flex-1 h-full" />
 
-      {/* Main agent (#252): the dialog lives in AgentsView, which is mounted in every view */}
-      <button
-        onClick={() => window.dispatchEvent(new Event(MAIN_AGENT_EVENT))}
-        className="mr-2 flex items-center gap-1.5 shrink-0 px-2 py-1 rounded border border-gray-700 bg-gray-950 text-xs text-gray-400 hover:text-white hover:border-gray-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cursor"
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-        title="Main agent"
-        aria-label="Open main agent"
-      >
-        <Bot size={13} aria-hidden />
-        <span className="hidden sm:inline">Main</span>
-      </button>
       <button
         onClick={onOpenPalette}
         className="mr-2 flex items-center gap-2 shrink-0 px-2 py-1 rounded border border-gray-700 bg-gray-950 text-xs text-gray-400 hover:text-white hover:border-gray-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cursor"
@@ -110,6 +101,34 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         <Search size={13} aria-hidden />
         <span className="hidden sm:inline">Search</span>
         <kbd className="font-mono text-[11px] text-gray-500">{PALETTE_SHORTCUT}</kbd>
+      </button>
+      {cockpit && (
+        <button
+          id="cockpit-toggle"
+          type="button"
+          onClick={cockpit.toggle}
+          aria-expanded={cockpit.open}
+          aria-controls="cockpit-panel"
+          aria-label="Cockpit"
+          aria-keyshortcuts="Meta+Shift+Y Control+Shift+Y"
+          title="Toggle Cockpit panel (Ctrl/⌘+Shift+Y)"
+          className="mr-2 flex items-center gap-1.5 shrink-0 px-2 py-1 rounded border border-gray-700 bg-gray-950 text-xs text-gray-400 hover:text-white hover:border-gray-600 aria-expanded:border-blue-400 aria-expanded:text-blue-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cursor"
+          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        >
+          <PanelRight size={13} aria-hidden />
+          <span className="hidden sm:inline">Cockpit</span>
+        </button>
+      )}
+      {/* Main agent (#252): the dialog lives in AgentsView, which is mounted in every view */}
+      <button
+        onClick={() => window.dispatchEvent(new Event(GENERAL_DIRECTOR_EVENT))}
+        className="mr-2 flex items-center gap-1.5 shrink-0 px-2 py-1 rounded border border-gray-700 bg-gray-950 text-xs text-gray-400 hover:text-white hover:border-gray-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cursor"
+        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        title="General Director"
+        aria-label="Open General Director"
+      >
+        <Bot size={13} aria-hidden />
+        <span className="hidden sm:inline">GD</span>
       </button>
     </div>
   );
