@@ -67,7 +67,7 @@ function PaneModeView({
         onClose();
       }}
     >
-      <ModuleMount id={modeId} host={host} className="flex-1 min-h-0" />
+      <ModuleMount id={modeId} host={host} className="flex-1 min-h-0" showStatus />
     </div>
   );
 }

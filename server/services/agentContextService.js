@@ -6,9 +6,11 @@ import fs from 'fs';
 import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { setImmediate as nextTurn } from 'timers/promises';
 import * as agentService from './agentService.js';
 import { listChats } from './chatService.js';
 import { piSessionsDir } from './chatTranscripts.js';
+import { NL, scanJsonLines } from './jsonLines.js';
 import { findOmpSessionFile, ompSessionsDir, readContextTokens } from './ompSessions.js';
 import {
   mainCheckoutOf,
@@ -241,14 +243,15 @@ export async function sessionModel(session) {
 
 const CACHE_TTL_5M = 5 * 60_000;
 const CACHE_TTL_1H = 60 * 60_000;
-const CACHE_CHUNK_BYTES = 8 * 1024 * 1024;
+const CACHE_CHUNK_BYTES = 1024 * 1024;
+const USAGE_NEEDLES = [Buffer.from('"usage"')];
 const cacheUsageCache = new Map(); // transcript file -> { offset, usage }
 
 /**
- * Folds the main-thread assistant turns of a transcript chunk into the running prompt-cache
+ * Folds the main-thread assistant turns of a transcript chunk (Buffer) into the running prompt-cache
  * stats. A turn is split into one line per content block sharing message.id: counted once.
  */
-export function accumulateCacheUsage(prev, text) {
+export function accumulateCacheUsage(prev, chunk) {
   const usage = prev
     ? { ...prev }
     : {
@@ -261,22 +264,16 @@ export function accumulateCacheUsage(prev, text) {
         cachedTokens: 0,
         lastMessageId: null,
       };
-  for (const line of String(text || '').split('\n')) {
-    let entry;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      continue;
-    }
+  scanJsonLines(chunk, USAGE_NEEDLES, (entry) => {
     const u = entry?.message?.usage;
-    if (entry?.type !== 'assistant' || entry.isSidechain || !u) continue;
-    if (entry.message.model === '<synthetic>') continue;
+    if (entry?.type !== 'assistant' || entry.isSidechain || !u) return;
+    if (entry.message.model === '<synthetic>') return;
     const at = Date.parse(entry.timestamp);
     const read = u.cache_read_input_tokens || 0;
     const written = u.cache_creation_input_tokens || 0;
     if (entry.message.id && entry.message.id === usage.lastMessageId) {
       if (Number.isFinite(at)) usage.lastAt = Math.max(usage.lastAt || 0, at);
-      continue;
+      return;
     }
     usage.lastMessageId = entry.message.id || null;
     usage.turns += 1;
@@ -289,7 +286,7 @@ export function accumulateCacheUsage(prev, text) {
     // A read-only turn refreshes the cache with the TTL it was written with
     else if (usage.ttlMs === null) usage.ttlMs = CACHE_TTL_5M;
     if (Number.isFinite(at)) usage.lastAt = at;
-  }
+  });
   return usage;
 }
 
@@ -304,43 +301,58 @@ export function contextWindowFor(model, cachedTokens) {
     : 200_000;
 }
 
-/** Prompt-cache stats of a session; reads only the bytes appended since the last call */
+/** Prompt-cache usage of one transcript; reads only the bytes appended since the last call */
+async function readCacheUsage(file) {
+  const { size } = await fsp.stat(file);
+  let hit = cacheUsageCache.get(file);
+  if (!hit || size < hit.offset) hit = { offset: 0, usage: null };
+  if (size === hit.offset) return hit.usage;
+  const handle = await fsp.open(file, 'r');
+  try {
+    for (let chunk = CACHE_CHUNK_BYTES; hit.offset < size; ) {
+      const buffer = Buffer.alloc(Math.min(chunk, size - hit.offset));
+      await handle.read(buffer, 0, buffer.length, hit.offset);
+      // Only complete lines: a partially written last line is read again next time
+      const end = buffer.lastIndexOf(NL) + 1;
+      if (end === 0) {
+        if (buffer.length < chunk) break; // the rest is an unfinished line
+        chunk *= 2; // one line longer than the chunk
+        continue;
+      }
+      chunk = CACHE_CHUNK_BYTES;
+      hit = {
+        offset: hit.offset + end,
+        usage: accumulateCacheUsage(hit.usage, buffer.subarray(0, end)),
+      };
+      await nextTurn(); // first reads are hundreds of MB: let the server answer in between
+    }
+  } finally {
+    await handle.close();
+  }
+  cacheUsageCache.set(file, hit);
+  return hit.usage;
+}
+
+// One transcript at a time: reads finishing together are all parsed in the same loop turn, which
+// blocked the server for seconds after a start with many sessions. A second caller of the same
+// file waits for the first and finds its result.
+let cacheReads = Promise.resolve();
+function queueCacheRead(file) {
+  const read = cacheReads.then(() => readCacheUsage(file));
+  cacheReads = read.catch(() => {});
+  return read;
+}
+
+/** Prompt-cache stats of a session */
 export async function sessionCache(session, model) {
   for (const file of transcriptCandidates(session)) {
-    let size;
+    let u;
     try {
-      ({ size } = await fsp.stat(file));
-    } catch {
-      continue; // no transcript under this path, try the next
+      u = await queueCacheRead(file);
+    } catch (err) {
+      if (err.code === 'ENOENT') continue; // no transcript under this path, try the next
+      throw err;
     }
-    let hit = cacheUsageCache.get(file);
-    if (!hit || size < hit.offset) hit = { offset: 0, usage: null };
-    if (size > hit.offset) {
-      const handle = await fsp.open(file, 'r');
-      try {
-        // Chunked: first reads of long sessions are hundreds of MB
-        for (let chunk = CACHE_CHUNK_BYTES; hit.offset < size; ) {
-          const buffer = Buffer.alloc(Math.min(chunk, size - hit.offset));
-          await handle.read(buffer, 0, buffer.length, hit.offset);
-          // Only complete lines: a partially written last line is read again next time
-          const end = buffer.lastIndexOf(0x0a) + 1;
-          if (end === 0) {
-            if (buffer.length < chunk) break; // the rest is an unfinished line
-            chunk *= 2; // one line longer than the chunk
-            continue;
-          }
-          chunk = CACHE_CHUNK_BYTES;
-          hit = {
-            offset: hit.offset + end,
-            usage: accumulateCacheUsage(hit.usage, buffer.subarray(0, end).toString('utf-8')),
-          };
-        }
-      } finally {
-        await handle.close();
-      }
-      cacheUsageCache.set(file, hit);
-    }
-    const u = hit.usage;
     if (!u?.turns || !u.lastAt) return null;
     return {
       lastActivityAt: u.lastAt,

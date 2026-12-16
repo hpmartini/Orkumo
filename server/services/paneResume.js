@@ -44,6 +44,7 @@ const ended = new Set();
 /** The pane's agent ended for good: nothing to resume */
 export function forgetPane(paneId) {
   ended.add(paneId);
+  panePids.delete(paneId);
   if (!load()[paneId]) return;
   delete panes[paneId];
   save();
@@ -86,6 +87,21 @@ function resumeRow(paneId, { id, harness, sessionId, cwd, name }) {
   };
 }
 
+/** paneId → pid of its agent in the last listing (not stored: unknown after a server start) */
+const panePids = new Map();
+
+/** Background job id → the session it ran in the last listing */
+const jobSessions = new Map();
+
+/** /clear gives a job a new session id; its row names only that one and the original */
+function trackJobSession({ id, sessionId, sessionIds = [] }) {
+  if (!sessionId) return;
+  // unknown since the server started: the job's id is the head of its original session id
+  const from = jobSessions.get(id) ?? sessionIds.find((s) => s.startsWith(id));
+  jobSessions.set(id, sessionId);
+  if (from && from !== sessionId) ptyEvents.emit('pane-session-moved', { from, to: sessionId });
+}
+
 /**
  * Records the session of every running pane in `rows` (the listing) and returns `rows` with a
  * resume row for each recorded pane that runs nothing now (`livePanes`: panes with an agent PTY).
@@ -95,8 +111,11 @@ export function withResumablePanes(rows, livePanes) {
   const known = load();
   let changed = false;
   for (const row of rows) {
+    if (row.kind === 'background') trackJobSession(row);
     if (row.kind !== 'interactive' || !row.sessionId || !row.pid) continue;
     if (!row.paneId || !livePanes.has(row.paneId) || ended.has(row.paneId)) continue;
+    const lastPid = panePids.get(row.paneId) ?? row.pid;
+    panePids.set(row.paneId, row.pid);
     const entry = {
       id: row.id,
       harness: row.ptyCommand === 'omp' ? 'omp' : 'claude',
@@ -105,6 +124,17 @@ export function withResumablePanes(rows, livePanes) {
       name: row.name,
     };
     if (JSON.stringify(known[row.paneId]) === JSON.stringify(entry)) continue;
+    const prev = known[row.paneId];
+    // /clear gives the pane a new session id: others (btwStore) chain the old one to it. Another
+    // process is a new agent in the pane, no continuation.
+    if (
+      lastPid === row.pid &&
+      prev?.harness === 'claude' &&
+      entry.harness === 'claude' &&
+      prev.sessionId !== entry.sessionId
+    ) {
+      ptyEvents.emit('pane-session-moved', { from: prev.sessionId, to: entry.sessionId });
+    }
     known[row.paneId] = entry;
     changed = true;
   }

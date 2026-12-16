@@ -93,6 +93,24 @@ export const ElectronBrowserView = ({
     };
   }, [viewport]);
 
+  const lastBoundsRef = useRef('');
+  const updateBounds = useCallback(() => {
+    // The native view paints above all HTML: collapse it while a modal is open (#140),
+    // unless that modal is the one showing this view (PR modal, MAPLE#497)
+    const covered = [...document.querySelectorAll('[aria-modal="true"]')].some(
+      (modal) => !modal.contains(containerRef.current)
+    );
+    const bounds = covered ? HIDDEN : calculateBounds();
+    // body mutations fire constantly (terminals); only send real changes over IPC
+    const key = JSON.stringify(bounds);
+    if (bounds && key !== lastBoundsRef.current) {
+      lastBoundsRef.current = key;
+      api?.resize(viewIdRef.current, bounds).catch(console.error);
+    }
+  }, [api, calculateBounds]);
+  const updateBoundsRef = useRef(updateBounds);
+  updateBoundsRef.current = updateBounds;
+
   // Create BrowserView on mount
   useEffect(() => {
     if (!api) {
@@ -121,6 +139,9 @@ export const ElectronBrowserView = ({
       // Create the BrowserView
       const createResult = await api.create(viewId, bounds);
       if (!mounted) return;
+      // Until now main had no view to resize: changes sent meanwhile are lost, send the current bounds
+      lastBoundsRef.current = '';
+      updateBoundsRef.current();
 
       if (!createResult.success) {
         // If view already exists, try to use it
@@ -179,24 +200,7 @@ export const ElectronBrowserView = ({
   useEffect(() => {
     if (!api || !containerRef.current) return;
 
-    const viewId = viewIdRef.current;
-    let lastBounds = '';
-
-    const updateBounds = () => {
-      // The native view paints above all HTML: collapse it while a modal is open (#140),
-      // unless that modal is the one showing this view (PR modal, MAPLE#497)
-      const covered = [...document.querySelectorAll('[aria-modal="true"]')].some(
-        (modal) => !modal.contains(containerRef.current)
-      );
-      const bounds = covered ? { x: 0, y: 0, width: 0, height: 0 } : calculateBounds();
-      // body mutations fire constantly (terminals); only send real changes over IPC
-      const key = JSON.stringify(bounds);
-      if (bounds && key !== lastBounds) {
-        lastBounds = key;
-        api.resize(viewId, bounds).catch(console.error);
-      }
-    };
-
+    lastBoundsRef.current = '';
     // Initial update
     updateBounds();
 
@@ -219,7 +223,7 @@ export const ElectronBrowserView = ({
       window.removeEventListener('resize', updateBounds);
       window.removeEventListener('scroll', updateBounds, true);
     };
-  }, [api, calculateBounds, viewport]);
+  }, [api, updateBounds]);
 
   // Handle URL changes
   useEffect(() => {

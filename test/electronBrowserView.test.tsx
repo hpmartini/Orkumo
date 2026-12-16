@@ -82,6 +82,77 @@ describe('ElectronBrowserView', () => {
   });
 });
 
+describe('ElectronBrowserView bounds while main builds the view', () => {
+  const rectAt = (y: number, height: number) =>
+    vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ x: 10, y, width: 800, height } as never);
+
+  // Like main: a resize before create (or after destroy) finds no view and is lost
+  const setup = (slow: 'destroy' | 'create') => {
+    let bounds: unknown = null;
+    let finish = () => {};
+    const gate = new Promise<void>((resolve) => (finish = resolve));
+    const api = {
+      destroy: vi.fn(async () => {
+        if (slow === 'destroy') await gate;
+        return { success: true };
+      }),
+      create: vi.fn(async (_id: string, b: unknown) => {
+        if (slow === 'create') await gate;
+        bounds = b;
+        return { success: true };
+      }),
+      resize: vi.fn(async (_id: string, b: unknown) => {
+        if (bounds) bounds = b;
+        return { success: !!bounds };
+      }),
+      navigate: vi.fn(ok),
+    };
+    (window as unknown as { electronAPI: unknown }).electronAPI = { browserView: api };
+    return { api, finish, shown: () => bounds };
+  };
+
+  it.each(['destroy', 'create'] as const)(
+    'follows a layout change during a slow %s',
+    async (slow) => {
+      rectAt(154, 745);
+      const { api, finish, shown } = setup(slow);
+      const view = render(
+        <ElectronBrowserView url="https://a.test/" appId="" viewKey={`layout-${slow}`} />
+      );
+      await waitFor(() => expect(api[slow]).toHaveBeenCalled());
+      rectAt(118, 781);
+      act(() => void window.dispatchEvent(new Event('resize')));
+      finish();
+      await waitFor(() => expect(api.navigate).toHaveBeenCalled());
+      expect(shown()).toEqual({ x: 10, y: 118, width: 800, height: 781 });
+      view.unmount();
+    }
+  );
+
+  it.each(['destroy', 'create'] as const)(
+    'stays collapsed under a modal opened during a slow %s',
+    async (slow) => {
+      rectAt(118, 781);
+      const { api, finish, shown } = setup(slow);
+      const view = render(
+        <ElectronBrowserView url="https://a.test/" appId="" viewKey={`modal-${slow}`} />
+      );
+      await waitFor(() => expect(api[slow]).toHaveBeenCalled());
+      const modal = document.createElement('div');
+      modal.setAttribute('aria-modal', 'true');
+      document.body.appendChild(modal);
+      await act(async () => {});
+      finish();
+      await waitFor(() => expect(api.navigate).toHaveBeenCalled());
+      expect(shown()).toEqual({ x: 0, y: 0, width: 0, height: 0 });
+      modal.remove();
+      view.unmount();
+    }
+  );
+});
+
 type NavState = { viewId: string; url: string; canGoBack: boolean; canGoForward: boolean };
 
 describe('ElectronBrowserView navigation (#182)', () => {

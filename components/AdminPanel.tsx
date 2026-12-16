@@ -620,8 +620,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <p className="mt-2 text-xs text-gray-500">
               Links from agent chats, terminals, the app and VS Code (desktop app). A split detaches
               into its own tab from its header; outside an agent it opens in the side view. In
-              terminals Cmd/Ctrl-click is the click itself, Shift and Option on top pick the target.
-              Pages in the built-in browser keep an &quot;open externally&quot; button.
+              terminals a plain click selects text; Shift or Option on top of Cmd/Ctrl uses the
+              setting of that key. Pages in the built-in browser keep an &quot;open externally&quot;
+              button.
             </p>
           </fieldset>
 

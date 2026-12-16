@@ -99,4 +99,69 @@ describe('pane resume after a reboot', () => {
     withResumablePanes([], new Set());
     expect(withResumablePanes([], new Set())).toEqual([]);
   });
+
+  it('reports a session change of a Claude pane once (/clear), not omp or a first record', () => {
+    const moved = [];
+    const on = (e) => moved.push(e);
+    ptyEvents.on('pane-session-moved', on);
+    try {
+      withResumablePanes([{ ...claudeRow, paneId: 'p9', sessionId: 'A1' }], new Set(['p9']));
+      withResumablePanes([{ ...claudeRow, paneId: 'p9', sessionId: 'B1' }], new Set(['p9']));
+      withResumablePanes([{ ...claudeRow, paneId: 'p9', sessionId: 'B1' }], new Set(['p9']));
+      expect(moved).toEqual([{ from: 'A1', to: 'B1' }]);
+      const omp = { ...ompEnded, paneId: 'p8', pid: 5 };
+      withResumablePanes([omp], new Set(['p8']));
+      withResumablePanes([{ ...omp, sessionId: 'O2' }], new Set(['p8']));
+      expect(moved).toHaveLength(1);
+    } finally {
+      ptyEvents.off('pane-session-moved', on);
+      ptyEvents.emit('pane-ended', 'p9');
+      ptyEvents.emit('pane-ended', 'p8');
+    }
+  });
+
+  it('reports no session change when another process runs in the pane (a new claude)', () => {
+    const moved = [];
+    const on = (e) => moved.push(e);
+    const row = (pid, sessionId) => ({ ...claudeRow, paneId: 'p7', pid, sessionId });
+    ptyEvents.on('pane-session-moved', on);
+    try {
+      withResumablePanes([row(70, 'A1')], new Set(['p7']));
+      withResumablePanes([row(71, 'B1')], new Set(['p7']));
+      expect(moved).toEqual([]);
+      withResumablePanes([row(71, 'C1')], new Set(['p7']));
+      expect(moved).toEqual([{ from: 'B1', to: 'C1' }]);
+    } finally {
+      ptyEvents.off('pane-session-moved', on);
+      ptyEvents.emit('pane-ended', 'p7');
+    }
+  });
+
+  it('reports the session changes of a background job, also one from before this server', () => {
+    const moved = [];
+    const on = (e) => moved.push(e);
+    const job = (...sessionIds) => ({
+      kind: 'background',
+      id: 'aaaa1111',
+      sessionId: sessionIds[0],
+      sessionIds,
+    });
+    ptyEvents.on('pane-session-moved', on);
+    try {
+      withResumablePanes([job('aaaa1111-first')], new Set());
+      expect(moved).toEqual([]);
+      withResumablePanes([job('second', 'aaaa1111-first')], new Set());
+      withResumablePanes([job('second', 'aaaa1111-first')], new Set());
+      withResumablePanes([job('third', 'aaaa1111-first')], new Set());
+      expect(moved).toEqual([
+        { from: 'aaaa1111-first', to: 'second' },
+        { from: 'second', to: 'third' },
+      ]);
+      // first seen after its /clear: only the job's original session is known
+      withResumablePanes([{ ...job('later', 'bbbb2222-first'), id: 'bbbb2222' }], new Set());
+      expect(moved[2]).toEqual({ from: 'bbbb2222-first', to: 'later' });
+    } finally {
+      ptyEvents.off('pane-session-moved', on);
+    }
+  });
 });

@@ -3,6 +3,7 @@
 # against a copy-on-write clone of this machine's transcripts, with its own home, userData and ports.
 # The installed app and its stores are not touched; the agents' CLI is a stub (no Claude process).
 # Usage: OUT=<dir> MINUTES=30 bash scripts/review/haenger-last.sh
+# SESSIONS=200: that many sessions in the list (default: the 12 with a pane)
 # HANG_PROBE=main|renderer: one real 7 s hang there instead of the load; ALERT: watchdog.json content
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -38,5 +39,6 @@ for _ in $(seq 60); do curl -fs "http://localhost:$VITE" >/dev/null && break; sl
 "${CLEAN[@]}" APP_DIR="$PWD" VITE_PORT="$VITE" VITE_DEV_SERVER_URL="http://localhost:$VITE" NODE_PATH="$TMP/node_modules" \
   ${ALERT:+ORKUMO_WATCHDOG_ALERT="$ALERT"} \
   ${HANG_PROBE:+HANG_PROBE="$HANG_PROBE"} \
+  ${SESSIONS:+SESSIONS="$SESSIONS"} \
   node scripts/review/haenger-last-e2e.cjs \
   "$PWD/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" "$OUT" "$HOME_DIR" "$PORT" "$MINUTES"
