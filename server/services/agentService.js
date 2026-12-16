@@ -38,7 +38,6 @@ import { getAllPtySessions, ptyEvents, PTY_ACTIVE_MS } from './ptyService.js';
 import { settingsService } from './settingsService.js';
 import { paneIdOf } from '../../config/ptyEnv.js';
 import { withResumablePanes, forgetSession } from './paneResume.js';
-import { keepMainAgentAlive } from './mainAgent.js';
 import { orchestratorDir, isOrchestratorSession } from './orchestratorService.js';
 import { chatsDir } from './orkumoChats.js';
 import { agentWatchSources, createRefreshScheduler, watchSources } from './agentRefresh.js';
@@ -2189,13 +2188,6 @@ async function refreshSessions() {
   // A failing CLI keeps the Claude rows it listed last; omp rows stay current
   latestClaude = claude ?? latestClaude ?? [];
   const sessions = [...(claude ?? latestClaude.map((s) => withPane(s, panes))), ...omp];
-  if (claude) {
-    // #252: the main agent is restarted when it stopped (Orkumo sends no prompt with it)
-    keepMainAgentAlive(sessions, {
-      config: settingsService.getAgentViewSettings().mainAgent,
-      respawn: respawnSession,
-    }).catch((err) => console.warn('[Agents] main agent keep-alive failed:', err.message));
-  }
   publishSessions(await withUnanswered(sessions));
 }
 

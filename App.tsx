@@ -32,6 +32,8 @@ import { InstructDialog } from './components/InstructDialog';
 import { paneModeHost, usePaneModes } from './components/PaneModeActions';
 import { BackendBar } from './components/BackendBar';
 import { ModuleMode, type ModeShell } from './components/ModuleMount';
+import { CockpitPanel } from './components/CockpitPanel';
+import { useStoredToggle } from '@hpmartini/agents-ui/hooks/useStoredToggle';
 import { isAgentTarget, setAgentTarget } from './utils/agentTarget';
 import {
   modeCommands,
@@ -74,6 +76,26 @@ function AppContent() {
 
   // Modes of loaded modules (docs/MODULES.md) live at /<id> next to the host routes
   const { modules, ready: modulesReady } = useModulesState();
+  const cockpitAvailable = modules.some(({ id, ui }) => id === 'cockpit' && ui);
+  const [cockpitOpen, toggleCockpit] = useStoredToggle('orkumo.cockpit.open');
+  useEffect(() => {
+    if (!cockpitAvailable) return;
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        !event.shiftKey ||
+        event.altKey ||
+        event.repeat ||
+        event.code !== 'KeyY' ||
+        event.defaultPrevented
+      )
+        return;
+      event.preventDefault();
+      toggleCockpit();
+    };
+    window.addEventListener('keydown', shortcut, true);
+    return () => window.removeEventListener('keydown', shortcut, true);
+  }, [cockpitAvailable, toggleCockpit]);
   const modes = useMemo<ModeEntry[]>(
     () => modules.flatMap((m) => (m.ui && m.mode ? [{ id: m.id, ...m.mode }] : [])),
     [modules]
@@ -277,6 +299,9 @@ function AppContent() {
     ),
     command('code', 'Open code mode', 'Navigate', () => navigate('/code'), 'ide vscode editor'),
     ...modeCommands(modes, navigate),
+    ...(cockpitAvailable
+      ? [command('app.cockpit.panel', 'Toggle Cockpit panel', 'View', toggleCockpit)]
+      : []),
     command(
       'btw',
       'Open BTW answers',
@@ -339,6 +364,7 @@ function AppContent() {
         onOpenDashboard={handleSelectDashboard}
         onOpenPalette={palette.open}
         onTabsOutlet={setTabsOutlet}
+        cockpit={cockpitAvailable ? { open: cockpitOpen, toggle: toggleCockpit } : undefined}
       />
 
       {/* One shell: the agents rail on every route; the other views fill its main area */}
@@ -487,6 +513,7 @@ function AppContent() {
               </AgentsProvider>
             </div>
           </div>
+          {cockpitAvailable && <CockpitPanel open={cockpitOpen} onClose={toggleCockpit} />}
         </div>
       </main>
 

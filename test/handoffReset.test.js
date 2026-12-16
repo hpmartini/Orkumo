@@ -1009,7 +1009,7 @@ describe('createPaneLookup', () => {
       pid: 12950,
       status: 'busy',
       state: 'working',
-      name: 'main-orchestrator',
+      name: 'general-director',
     };
     const lookupWith = (
       rows,
@@ -1066,7 +1066,7 @@ describe('createPaneLookup', () => {
     it('a job that is not running is refused with its state', async () => {
       const lookup = lookupWith([{ ...job, pid: null, status: null, displayState: 'completed' }]);
       expect((await lookup(job.id)).refusal).toBe(
-        'Background job main-orchestrator (13c54a91) is not running (completed): nothing to reset'
+        'Background job general-director (13c54a91) is not running (completed): nothing to reset'
       );
     });
 
@@ -1180,7 +1180,7 @@ describe('createPaneLookup', () => {
         state: 'blocked',
         status: 'idle',
         displayState: 'needs-input',
-        name: 'main-orchestrator',
+        name: 'general-director',
       };
       const delivered = [];
       const at = (ms, fn) => events.push({ at: clock + ms, fn });

@@ -49,7 +49,9 @@ describe('worker profile', () => {
     const args = claudeCalls()[0];
     expect(args.slice(0, 3)).toEqual(['--bg', '--settings', workerSettings]);
     expect(args).toContain('--strict-mcp-config');
-    expect(args[args.indexOf('--mcp-config') + 1]).toBe(path.join(home, 'profiles', 'worker.mcp.json'));
+    expect(args[args.indexOf('--mcp-config') + 1]).toBe(
+      path.join(home, 'profiles', 'worker.mcp.json')
+    );
     expect(args.slice(-2)).toEqual(['--', 'fix the login']);
   });
 
@@ -189,7 +191,7 @@ describe('orchestrator profile', () => {
 
   it('resume: a session marked as orchestrator but started without --settings gets the profile', async () => {
     marked(['job12345']);
-    writeJob('job12345', { sessionId: 'sess-1', respawnFlags: ['--name', 'main-orchestrator'] });
+    writeJob('job12345', { sessionId: 'sess-1', respawnFlags: ['--name', 'general-director'] });
     await replySession('job12345', 'weiter', { mode: 'resume' });
     expect(claudeCalls()[0]).toContain(ORCHESTRATOR_SETTINGS);
     marked([]);
@@ -200,11 +202,11 @@ describe('orchestrator profile', () => {
 
   it('respawn: a marked orchestrator gets the profile written into its respawn flags first', async () => {
     marked(['job12345']);
-    writeJob('job12345', { sessionId: 'sess-1', respawnFlags: ['--name', 'main-orchestrator'] });
+    writeJob('job12345', { sessionId: 'sess-1', respawnFlags: ['--name', 'general-director'] });
     await respawnSession('job12345');
     expect(readFlags('job12345')).toEqual([
       '--name',
-      'main-orchestrator',
+      'general-director',
       '--settings',
       ORCHESTRATOR_SETTINGS,
     ]);
@@ -239,13 +241,13 @@ describe('orchestrator profile', () => {
       sessionId: 'sess-1',
       respawnFlags: ['--settings', LEGACY_ORCHESTRATOR_SETTINGS],
     });
-    writeJob('job22222', { sessionId: 'sess-2', respawnFlags: ['--name', 'main-orchestrator'] });
+    writeJob('job22222', { sessionId: 'sess-2', respawnFlags: ['--name', 'general-director'] });
     writeJob('job33333', { sessionId: 'sess-3', respawnFlags: ['--name', 'w'] });
     await respawnSession('--all');
     expect(readFlags('job11111')).toEqual(['--settings', ORCHESTRATOR_SETTINGS]);
     expect(readFlags('job22222')).toEqual([
       '--name',
-      'main-orchestrator',
+      'general-director',
       '--settings',
       ORCHESTRATOR_SETTINGS,
     ]);

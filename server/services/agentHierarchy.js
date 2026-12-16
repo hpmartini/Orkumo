@@ -24,11 +24,7 @@ const ADDRESS = /^[A-Za-z0-9._@:-]{1,80}$/;
 const ROLE_RE = /\b([a-z0-9]+-(?:orchestrator|director))\b/;
 const COORDINATOR_ROLE = 'general-director';
 // Domains of the mw role model when its role folder is not there yet
-export const DEFAULT_DOMAIN_ROLES = [
-  'website-orchestrator',
-  'app-orchestrator',
-  'main-orchestrator',
-];
+export const DEFAULT_DOMAIN_ROLES = ['website-orchestrator', 'app-orchestrator'];
 const STALE_MS = 30 * 60 * 1000; // shortcut: a sub-agent silent for 30 min shows state unknown (aborts leave no end marker); drop once Claude Code writes one
 
 const stateDir = (env = process.env) =>
