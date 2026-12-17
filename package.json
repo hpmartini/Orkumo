@@ -47,7 +47,7 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@hpmartini/agents-ui": "github:hpmartini/agents-ui#be6a07a7a080bf5965fcd1e80c4224c2a87afd12",
+    "@hpmartini/agents-ui": "github:hpmartini/agents-ui#a7d3f3491a30250040348d808408b3fc803a8071",
     "@tanstack/react-virtual": "^3.13.15",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-image": "0.9.0",
