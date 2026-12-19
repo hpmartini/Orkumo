@@ -47,6 +47,7 @@ function makeWorld({
   react = {},
   paneEnv = true,
   background = false,
+  orchestrator = false,
   paneId = PANE,
 } = {}) {
   const world = {
@@ -103,6 +104,7 @@ function makeWorld({
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
   world.svc = createHandoffReset({
+    isOrchestrator: async () => orchestrator,
     lookupPane: async () => ({
       harness,
       cwd,
@@ -140,6 +142,26 @@ const finished = async (world) => {
 };
 
 describe('Handoff + Reset job', () => {
+  it('resets an orchestrator directly and leaves pending markers alone', async () => {
+    const world = makeWorld({ orchestrator: true });
+    world.writeMarker(world.marker, 'old');
+    await world.svc.start(PANE);
+    await finished(world);
+    expect(world.svc.get(PANE)).toMatchObject({
+      phase: 'done', newSessionId: NEW, handoffFile: null, markerKey: null,
+    });
+    expect(world.typed).toEqual(['/clear']);
+    expect(fs.readFileSync(world.marker, 'utf8')).toContain('old');
+  });
+
+  it('lets the harness compact an orchestrator automatically', async () => {
+    const world = makeWorld({ orchestrator: true });
+    await expect(world.svc.start(PANE, { trigger: 'auto', session: OLD })).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(world.typed).toEqual([]);
+  });
+
   for (const harness of ['claude', 'omp']) {
     it(`${harness}: types skill, reset, weiter in order and walks the phases`, async () => {
       const world = makeWorld({ harness });
