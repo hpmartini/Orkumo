@@ -2554,9 +2554,10 @@ app.post(
   })
 );
 
-// Handoff + Reset (server/services/handoffReset.js): the agent writes a handoff file, the pane is
-// reset and the new session continues from it; one in-memory job per pane
+// Orchestrators reset directly. Project sessions first write a handoff and resume from it.
+// Both paths use one in-memory job per pane.
 const handoffReset = createHandoffReset({
+  isOrchestrator: isOrchestratorRef,
   lookupPane: createPaneLookup({
     listRows: () => agentService.currentSessions(),
     ptySessions: getAllPtySessions,

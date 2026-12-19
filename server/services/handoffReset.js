@@ -7,8 +7,8 @@
  * reset = taken. K is the pane key (`orkumo-pane-<paneId>`; every agent pane PTY has env
  * `ORKUMO_PANE_ID`; a Claude background job is keyed by its job id, which handoff.py reads from
  * the session's `CLAUDE_JOB_DIR`), or, for a pane started before that env existed, the cwd key.
- * This service types the three steps into the pane PTY (a background job without an open attach
- * pane: through a hidden `claude attach`) and watches the marker; one in-memory job per pane.
+ * Orchestrators reset directly. Project sessions use the three steps and the marker.
+ * A background job without an open attach pane is reached through a hidden `claude attach`.
  *
  * Everything outside (clock, PTY, pane lookup, pending dir) is injected, so tests run with fakes.
  */
@@ -302,6 +302,7 @@ export function createHandoffReset({
   lookupPane,
   paneRunning,
   type,
+  isOrchestrator = async () => false,
   pendingDir = defaultPendingDir(),
   now = Date.now,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -317,7 +318,7 @@ export function createHandoffReset({
 
   const isActive = (entry) => !!entry && ACTIVE.has(entry.job.phase);
 
-  async function run(entry, candidates) {
+  async function run(entry) {
     const { job, ctl } = entry;
     const { paneId } = job;
     const steps = HARNESS_STEPS[job.harness];
@@ -362,6 +363,31 @@ export function createHandoffReset({
       locate,
     });
 
+    const reset = async () => {
+      phase('resetting');
+      await typeStep(steps.reset);
+      if (steps.observeReset) {
+        const next = await until(t.resetMs, async () => {
+          const id = await track();
+          return id && id !== job.oldSessionId ? id : null;
+        });
+        if (!next) {
+          throw new Error(
+            `Reset not observed: the pane still runs session ${job.oldSessionId} ${Math.round(t.resetMs / 1000)} s after ${steps.reset}`
+          );
+        }
+        job.newSessionId = next;
+      } else {
+        await sleep(t.blindResetMs);
+      }
+    };
+
+    if (entry.direct) {
+      await reset();
+      phase('done');
+      return;
+    }
+
     // An automatic handoff (compaction threshold) starts while the agent is still working: wait
     // for the turn to end before typing anything, so the skill command is not read as input.
     // The phase stays 'writing' (the phase agents-ui knows: it polls and offers Cancel) and the
@@ -392,20 +418,17 @@ export function createHandoffReset({
     );
     let file = null; // the marker of this job, once it is written
     const marked = await until(t.markerMs, () => {
-      for (const candidate of candidates) {
-        const marker = readMarker(path.join(pendingDir, candidate.key));
-        if (marker?.handoffFile && marker.resetId === job.resetId) {
-          file = path.join(pendingDir, candidate.key);
-          job.markerKey = candidate.key;
-          job.keyMode = candidate.mode;
-          return marker.handoffFile;
-        }
+      const markerPath = path.join(pendingDir, job.markerKey);
+      const marker = readMarker(markerPath);
+      if (marker?.handoffFile && marker.resetId === job.resetId) {
+        file = markerPath;
+        return marker.handoffFile;
       }
       return null;
     });
     if (!marked) {
       throw new Error(
-        `Timed out after ${Math.round(t.markerMs / 60_000)} min waiting for the handoff (no marker at ${candidates.map((c) => path.join(pendingDir, c.key)).join(' or ')})`
+        `Timed out after ${Math.round(t.markerMs / 60_000)} min waiting for the handoff (no marker at ${path.join(pendingDir, job.markerKey)})`
       );
     }
     job.handoffFile = marked;
@@ -423,22 +446,7 @@ export function createHandoffReset({
       );
     }
 
-    phase('resetting');
-    await typeStep(steps.reset);
-    if (steps.observeReset) {
-      const next = await until(t.resetMs, async () => {
-        const id = await track();
-        return id && id !== job.oldSessionId ? id : null;
-      });
-      if (!next) {
-        throw new Error(
-          `Reset not observed: the pane still runs session ${job.oldSessionId} ${Math.round(t.resetMs / 1000)} s after ${steps.reset}`
-        );
-      }
-      job.newSessionId = next;
-    } else {
-      await sleep(t.blindResetMs);
-    }
+    await reset();
     await sleep(t.afterResetMs);
 
     phase('continuing');
@@ -511,6 +519,13 @@ export function createHandoffReset({
         if (session && pane.sessionId !== session) {
           throw httpError(400, `Caller session ${session} is not the session of pane ${paneId}`);
         }
+        const direct = await isOrchestrator(paneId);
+        if (direct && trigger === 'auto') {
+          throw httpError(400, 'Orchestrator sessions compact in their harness');
+        }
+        if (direct && pane.working) {
+          throw httpError(400, 'Wait for the orchestrator to finish its turn before resetting');
+        }
         const cooledUntil = autoCooldown.get(paneId);
         if (trigger === 'auto' && cooledUntil && now() < cooledUntil) {
           throw httpError(
@@ -521,6 +536,7 @@ export function createHandoffReset({
         const started = now();
         entry = {
           pane,
+          direct,
           ctl: { cancelled: false },
           job: {
             paneId,
@@ -529,17 +545,17 @@ export function createHandoffReset({
             trigger,
             // agents-ui (v0.4.63) knows the phases writing/resetting/continuing: it polls them
             // and shows Cancel. The wait for the turn end is a field, not a phase of its own.
-            phase: 'writing',
+            phase: direct ? 'resetting' : 'writing',
             waitingForTurn: trigger === 'auto',
             startedAt: started,
             updatedAt: started,
             oldSessionId: pane.sessionId,
             newSessionId: null,
             handoffFile: null,
-            resetId: newResetId(),
+            resetId: direct ? null : newResetId(),
             // Until the marker shows which file it is: the pane key unless the env is known absent
-            keyMode: pane.paneEnv === false ? 'cwd' : 'pane',
-            markerKey: pane.paneEnv === false ? markerKey(pane.cwd) : paneKey(paneId),
+            keyMode: direct ? null : pane.paneEnv === false ? 'cwd' : 'pane',
+            markerKey: direct ? null : pane.paneEnv === false ? markerKey(pane.cwd) : paneKey(paneId),
             error: null,
           },
         };
@@ -547,15 +563,7 @@ export function createHandoffReset({
       } finally {
         starting.delete(paneId);
       }
-      const { paneEnv, cwd } = entry.pane;
-      // `--key` makes handoff.py write the pane marker whatever the env; only a pane known to lack
-      // the env is typed without it and marks under the cwd key
-      const candidates = [
-        paneEnv === false
-          ? { key: markerKey(cwd), mode: 'cwd' }
-          : { key: paneKey(paneId), mode: 'pane' },
-      ];
-      run(entry, candidates).catch((error) => {
+      run(entry).catch((error) => {
         if (error instanceof Cancelled || entry.ctl.cancelled) return;
         entry.job.phase = 'error';
         entry.job.error = error.message;
