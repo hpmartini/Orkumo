@@ -11,7 +11,7 @@ agents-ui: `/Users/hape/REPOS/wt/agents-ui-ansicht`, Branch `fix/links-und-scrol
 | AC-3 | Tabelle „Auslöser“ unten, Protokolle [vorher](docs/nachweise/links-und-scrollruhe/messung-vorher.md) und [nachher](docs/nachweise/links-und-scrollruhe/messung-nachher.md)                                                                                                                                                             | erfüllt: Auslöser sind Verbindungsabriss, Serverneustart, Split und zeitweise der Wechsel des Arbeitsordners. Neu gebaute Zeilen vorher 20 bis 44, nachher 0 (Split: 44, siehe Grenzen)                                                                                             |
 | AC-4 | `bash scripts/review/ansicht.sh`; Lage je Bild [vorher](docs/nachweise/links-und-scrollruhe/messung-vorher.csv) und [nachher](docs/nachweise/links-und-scrollruhe/messung-nachher.csv); GIF [vorher](docs/nachweise/links-und-scrollruhe/verbindung-vorher.gif), [nachher](docs/nachweise/links-und-scrollruhe/verbindung-nachher.gif) | erfüllt: 1.100 Einträge in der Ansicht, jeder einzeln auf Neuaufbau geprüft, 33 Fälle. Vorher 26 bestanden, 7 gefallen; nachher 33 bestanden, 0 gefallen. Mit sechsfach gebremster CPU vorher 10 und 6, nachher 16 und 0. In jedem gewerteten Bild ist die Lage gezeichnet gemessen |
 | AC-5 | dieselben Messungen, Fälle „oben“, „Bild lädt spät“, „Ältere Seite geladen“; agents-ui `src/test/followLogRestore.test.tsx`                                                                                                                                                                                                            | erfüllt: am Ende bleibt das Ende, oben bleibt die Lesezeile. Ältere Seite 44 auf 80 Zeilen, Lesezeile um höchstens 1 px verschoben                                                                                                                                                  |
-| AC-6 | PR 429, PR 58; `npx vitest run`, `npx tsc --noEmit`, `npx eslint .`, `vite build`; `curl http://100.107.167.100:5921/agents`                                                                                                                                                                                                           | erfüllt: beide PRs offen, Typen, Lint und Build sauber, agents-ui 1408 von 1408 Tests grün, Orkumo im Gesamtlauf der bekannte `ptyFds`-Test und einmal `workflowRoutes` rot (siehe Tests), Vorschau 200                                                                             |
+| AC-6 | PR 429, PR 58; `npx vitest run`, `npx tsc --noEmit`, `npx eslint .`, `vite build`; `curl http://100.107.167.100:5921/agents`; CI: `gh pr checks 429 --repo hpmartini/Orkumo`, `gh pr checks 58 --repo hpmartini/agents-ui`                                                                                                             | erfüllt: beide PRs offen, Typen, Lint und Build sauber, agents-ui 1408 von 1408 Tests grün, Orkumo im Gesamtlauf der bekannte `ptyFds`-Test und einmal `workflowRoutes` rot (siehe Tests), Vorschau 200                                                                             |
 
 ## Auslöser
 
@@ -48,18 +48,18 @@ Ursache: Jede neue Verbindung des Chatstroms leerte den Verlauf und spielte die 
 Runde 1 (Codex, `mw delegate codex`): 1 blocker, 10 major, 2 minor. [Bericht](docs/nachweise/links-und-scrollruhe/review-1.md). Behoben und mit Tests belegt, bis auf:
 
 - REVIEW-1 offen: [major] Cmd+Umschalt auf ein Skript öffnet es in VS Code. So gewollt und auf main getestet: VS Code zeigt den Text, startet aber nichts.
-- REVIEW-1 offen: [major] In der Web-IDE folgt der Mittelklick der Einstellung für Cmd-Klick. Chromium meldet beide Gesten gleich. Ab Werk führen beide ins System, der Unterschied zeigt sich nur bei getrennter Einstellung.
-- REVIEW-1 offen: [major] Split baut die Zeilen neu, siehe Grenzen. Der Split gehört nicht zu den Fällen in AC-4.
+- REVIEW-2 offen: [major] In der Web-IDE folgt der Mittelklick der Einstellung für Cmd-Klick. Chromium meldet beide Gesten gleich. Ab Werk führen beide ins System, der Unterschied zeigt sich nur bei getrennter Einstellung.
+- REVIEW-3 offen: [major] Split baut die Zeilen neu, siehe Grenzen. Der Split gehört nicht zu den Fällen in AC-4.
 
-Runde 2 (Codex): 0 blocker, 6 major, 1 minor. [Bericht](docs/nachweise/links-und-scrollruhe/review-2.md). Alle Korrekturen haben nach dieser Runde keine weitere Prüfung bekommen:
+Runde 2 (Codex): 0 blocker, 6 major, 1 minor. [Bericht](docs/nachweise/links-und-scrollruhe/review-2.md). Das Urteil des Reviewers (`mw urteil`) gilt dem Stand vor den Korrekturen: AC-3 erfüllt, AC-1 und AC-2 nicht erfüllt, AC-4 bis AC-6 nicht prüfbar. Die Korrekturen danach hat niemand Unabhängiges geprüft:
 
-- REVIEW-2 behoben ohne Review (Runde-2-Grenze): [major] relative Ordner mit Leerzeichen. `linkGestures.test.tsx` „a relative folder with spaces“, vorher rot. Dabei auch die Reihenfolge der Lesarten berichtigt.
-- REVIEW-2 behoben ohne Review (Runde-2-Grenze): [major] gesperrte Schemata ohne `//` (`data:`, `javascript:` und weitere) melden sich. `linkGestures.test.tsx` „a blocked scheme without slashes“, vorher rot.
-- REVIEW-2 behoben ohne Review (Runde-2-Grenze): [major] ein gewählter Editor für `.ts` gilt. `fileOpenRoutes.test.js` „TypeScript goes to the editor“, vorher rot.
-- REVIEW-2 behoben ohne Review (Runde-2-Grenze): [major] Nachladen nach Sitzungswechsel. `chatReplay.test.tsx` „a pending page of the old session“, vorher rot. Dabei auch verhindert, dass der Seitenzeiger der alten Sitzung in der neuen benutzt wird.
-- REVIEW-2 behoben ohne Review (Runde-2-Grenze): [major] Messung ohne gezeichneten Wert. Neu gemessen, `ohneMessung` 0 in allen 49 Fällen.
-- REVIEW-2 behoben ohne Review (Runde-2-Grenze): [minor] falsche Zahl 12 und 4, richtig 10 und 6.
-- REVIEW-2 offen: [major] Fehlen nach einem Abriss mehr als 20 Runden und scheitert der Abruf der Zwischenseiten viermal in 6 Sekunden, wird der Verlauf ersetzt. Die Alternativen sind schlechter: ein Chat, der stehen bleibt, oder eine stille Lücke darin.
+- REVIEW-4 behoben ohne Review (Runde-2-Grenze): [major] relative Ordner mit Leerzeichen. `linkGestures.test.tsx` „a relative folder with spaces“, vorher rot. Dabei auch die Reihenfolge der Lesarten berichtigt.
+- REVIEW-5 behoben ohne Review (Runde-2-Grenze): [major] gesperrte Schemata ohne `//` (`data:`, `javascript:` und weitere) melden sich. `linkGestures.test.tsx` „a blocked scheme without slashes“, vorher rot.
+- REVIEW-6 behoben ohne Review (Runde-2-Grenze): [major] ein gewählter Editor für `.ts` gilt. `fileOpenRoutes.test.js` „TypeScript goes to the editor“, vorher rot.
+- REVIEW-7 behoben ohne Review (Runde-2-Grenze): [major] Nachladen nach Sitzungswechsel. `chatReplay.test.tsx` „a pending page of the old session“, vorher rot. Dabei auch verhindert, dass der Seitenzeiger der alten Sitzung in der neuen benutzt wird.
+- REVIEW-8 behoben ohne Review (Runde-2-Grenze): [major] Messung ohne gezeichneten Wert. Neu gemessen, `ohneMessung` 0 in allen 49 Fällen.
+- REVIEW-9 behoben ohne Review (Runde-2-Grenze): [minor] falsche Zahl 12 und 4, richtig 10 und 6.
+- REVIEW-10 offen: [major] Fehlen nach einem Abriss mehr als 20 Runden und scheitert der Abruf der Zwischenseiten viermal in 6 Sekunden, wird der Verlauf ersetzt. Die Alternativen sind schlechter: ein Chat, der stehen bleibt, oder eine stille Lücke darin.
 
 ## Aufrufe
 
