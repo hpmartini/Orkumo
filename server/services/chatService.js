@@ -465,8 +465,11 @@ function replay(s, onEvent, turns) {
     before: s.dropped + start,
     more: start > 0,
     ...olderTs(s.events, start),
+    // the view shows a replay in one step: this says that `devorbit_replayed` ends it
+    replay: true,
   });
   for (let i = start; i < s.events.length; i++) onEvent(s.events[i]);
+  onEvent({ type: 'devorbit_replayed' });
 }
 
 /**
