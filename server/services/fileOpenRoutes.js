@@ -30,7 +30,7 @@ const DOCUMENT_EXT = new Set(
     'pdf png jpg jpeg gif webp heic heif tiff tif bmp ico ' +
     'txt md markdown log csv tsv json jsonl yaml yml toml ini xml ' +
     'ts tsx js jsx mjs cjs css scss go rs java kt swift c h cpp hpp ' +
-    'html htm svg sql diff patch vue svelte astro ' +
+    'sql diff patch vue svelte astro ' +
     'doc docx xls xlsx ppt pptx pages numbers key rtf odt ods odp ' +
     'mp3 m4a wav aac flac mp4 m4v mov'
   )
@@ -181,16 +181,42 @@ const defaultApp = (file) =>
 const isVsCode = (app) =>
   !!app && (app === process.env.VSCODE_PATH || path.basename(app) === 'Visual Studio Code.app');
 
-/** The default program; `open` cannot pass a line, so where that program is VS Code its CLI does */
-async function openAtLine(res, target, cwd) {
-  if (!target.reveal && target.line && fs.statSync(target.path).isFile())
-    if (isVsCode(await defaultApp(target.path))) return openInEditor(res, target, cwd);
-  openWithDefaultApp(res, target);
+/** `.ts` is a video (MPEG transport stream) to macOS, which plays TypeScript in VLC or QuickTime */
+const isTypeScript = (file) => {
+  if (path.extname(file).toLowerCase() !== '.ts') return false;
+  const head = Buffer.alloc(1024);
+  const fd = fs.openSync(file, 'r');
+  try {
+    return !head.subarray(0, fs.readSync(fd, head, 0, head.length, 0)).includes(0);
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
+/**
+ * The default program, with two cases `open` gets wrong: it cannot pass a line, so where that
+ * program is VS Code its CLI does, and TypeScript goes to the editor, not to a video player.
+ */
+async function openInSystem(res, target, cwd) {
+  if (target.reveal || !fs.statSync(target.path).isFile()) return openWithDefaultApp(res, target);
+  if (isTypeScript(target.path)) {
+    if (vscodeCli() !== 'code') return openInEditor(res, target, cwd);
+    return openWithDefaultApp(res, target, ['-t']);
+  }
+  if (!target.line) return openWithDefaultApp(res, target);
+  const editor = isVsCode(await defaultApp(target.path));
+  // the path may have been swapped while the question was open: what opens now is checked now
+  const now = resolveOpenTarget(target.path);
+  if (now.reveal || now.path !== target.path)
+    return openWithDefaultApp(res, { ...now, reveal: true });
+  if (editor) openInEditor(res, target, cwd);
+  else openWithDefaultApp(res, target);
 }
 
-function openWithDefaultApp(res, target) {
+/** `flags`: `-t` picks the default text editor */
+function openWithDefaultApp(res, target, flags = []) {
   // the resolved path is absolute, so it can never be read as an option
-  const args = target.reveal ? ['-R', target.path] : [target.path];
+  const args = target.reveal ? ['-R', target.path] : [...flags, target.path];
   execFile('open', args, (error) => {
     if (error) return res.status(500).json({ error: `open failed: ${error.message}` });
     res.json({ success: true, action: target.reveal ? 'revealed' : 'opened', path: target.path });
@@ -250,7 +276,10 @@ router.post('/open', openLimiter, (req, res) => {
   if (!target) return;
   // `reveal` only ever downgrades opening to showing the file in Finder
   if (body.reveal) openWithDefaultApp(res, { ...target, reveal: true });
-  else void openAtLine(res, target, body.cwd);
+  else
+    openInSystem(res, target, body.cwd).catch((error) =>
+      res.status(500).json({ error: `open failed: ${error.message}` })
+    );
 });
 
 router.post('/open-in-editor', openLimiter, (req, res) => {

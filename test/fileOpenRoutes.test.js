@@ -84,13 +84,11 @@ describe('POST /api/files/open', () => {
     expect(execFile.mock.calls[0].slice(0, 2)).toEqual(['open', [path.join(dir, 'report.pdf')]]);
   });
 
-  it.each(['page.html', 'Übersicht für März.md'])(
-    'opens %s in its default program',
-    async (name) => {
-      expect((await (await post({ path: name, cwd: dir })).json()).action).toBe('opened');
-      expect(execFile.mock.calls[0].slice(0, 2)).toEqual(['open', [path.join(dir, name)]]);
-    }
-  );
+  it('opens a name with umlauts and spaces in its default program', async () => {
+    const name = 'Übersicht für März.md';
+    expect((await (await post({ path: name, cwd: dir })).json()).action).toBe('opened');
+    expect(execFile.mock.calls[0].slice(0, 2)).toEqual(['open', [path.join(dir, name)]]);
+  });
 
   it('opens a folder', async () => {
     const res = await post({ path: 'folder', cwd: dir });
@@ -108,6 +106,7 @@ describe('POST /api/files/open', () => {
     'deploy.sh',
     'script.scpt',
     'binary',
+    'page.html',
     'alias.pdf',
     ...(isMac ? ['classic.pdf'] : []),
   ])('reveals launchable %s in Finder instead of opening it', async (name) => {
@@ -174,7 +173,8 @@ describe('POST /api/files/open', () => {
   });
 
   it('a line: through VS Code where that is the default program, else a plain open', async () => {
-    const file = path.join(dir, 'proj', 'src', 'app.ts');
+    const file = path.join(dir, 'proj', 'src', 'app.js');
+    fs.writeFileSync(file, 'x');
     const answer = (app) =>
       execFile.mockImplementation((cmd, ...a) =>
         a.at(-1)(null, cmd === 'osascript' ? app : '', '')
@@ -196,6 +196,56 @@ describe('POST /api/files/open', () => {
       expect(execFile.mock.calls.at(-1).slice(0, 2)).toEqual(['open', [file]]);
     } finally {
       execFile.mockImplementation((...a) => a.at(-1)?.(null, '', ''));
+    }
+  });
+
+  it('a path swapped while the default program is asked for is checked again', async () => {
+    const file = path.join(dir, 'swap.js');
+    fs.writeFileSync(file, 'x');
+    execFile.mockImplementation((cmd, ...a) => {
+      if (cmd === 'osascript') {
+        fs.rmSync(file);
+        fs.symlinkSync(path.join(dir, 'run.command'), file);
+      }
+      a.at(-1)(null, '', '');
+    });
+    try {
+      const res = await post({ path: file, line: 3 });
+      expect((await res.json()).action).toBe('revealed');
+      expect(execFile.mock.calls.at(-1).slice(0, 2)).toEqual([
+        'open',
+        ['-R', path.join(dir, 'run.command')],
+      ]);
+    } finally {
+      execFile.mockImplementation((...a) => a.at(-1)?.(null, '', ''));
+      fs.rmSync(file);
+    }
+  });
+
+  it('TypeScript goes to the editor, not to the video player macOS has for .ts', async () => {
+    const file = path.join(dir, 'proj', 'src', 'app.ts');
+    const app = path.join(dir, 'Visual Studio Code.app');
+    const cli = path.join(app, 'Contents', 'Resources', 'app', 'bin', 'code');
+    fs.mkdirSync(path.dirname(cli), { recursive: true });
+    fs.writeFileSync(cli, '');
+    const before = process.env.VSCODE_PATH;
+    try {
+      process.env.VSCODE_PATH = app;
+      await post({ path: file });
+      expect(execFile.mock.calls.map((c) => c.slice(0, 2))).toEqual([[cli, [file]]]);
+      execFile.mockClear();
+      process.env.VSCODE_PATH = path.join(dir, 'not-installed.app');
+      await post({ path: file });
+      expect(execFile.mock.calls[0].slice(0, 2)).toEqual(['open', ['-t', file]]);
+      // a real transport stream keeps its player
+      const video = path.join(dir, 'clip.ts');
+      fs.writeFileSync(video, Buffer.from([0x47, 0x40, 0x00, 0x10, 0x00]));
+      execFile.mockClear();
+      await post({ path: video });
+      expect(execFile.mock.calls[0].slice(0, 2)).toEqual(['open', [video]]);
+    } finally {
+      if (before === undefined) delete process.env.VSCODE_PATH;
+      else process.env.VSCODE_PATH = before;
     }
   });
 

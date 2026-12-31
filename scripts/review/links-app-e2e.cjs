@@ -58,7 +58,13 @@ const check = (id, ok, detail) => {
     });
     for (let i = 0; i < 180 && !page; i++) {
       for (const w of app.windows())
-        if (await w.getByRole('group', { name: 'Mode' }).count().catch(() => 0)) page = w;
+        if (
+          await w
+            .getByRole('group', { name: 'Mode' })
+            .count()
+            .catch(() => 0)
+        )
+          page = w;
       if (!page) await wait(500);
     }
     if (!page) throw new Error('no app window');
@@ -158,6 +164,12 @@ const check = (id, ok, detail) => {
       ['Datei mit Leerzeichen und Umlaut', 'Büro/Übersicht März.pdf', open(pdf)],
       ['Ordner', '~/Mein Büro/Ablage', open(real(path.join(office, 'Ablage')))],
       ['Pfad mit Zeile, relativ', 'src/app.ts:12', code(ts, 12)],
+      [
+        'TypeScript ohne Zeile',
+        'src/start.ts',
+        [['code', real(PROJ), real(path.join(PROJ, 'src/start.ts'))]],
+      ],
+      ['Ordner, relativ', 'in docs/bilder', open(real(path.join(PROJ, 'docs/bilder')))],
       ['mailto', 'team@example.org', web('mailto:team@example.org')],
       ['Skript wird nur gezeigt', './deploy.sh', open('-R', run)],
     ]);
@@ -170,7 +182,10 @@ const check = (id, ok, detail) => {
     ]);
     // tool calls show with the steps switched on, their output in a folded block
     const paneOf = '[data-agent-pane="long-1"][data-chat-pane]';
-    await page.locator(paneOf).getByRole('button', { name: 'Show thinking and tool calls', exact: true }).click();
+    await page
+      .locator(paneOf)
+      .getByRole('button', { name: 'Show thinking and tool calls', exact: true })
+      .click();
     await wait(1500);
     await page.locator(`${LOG} summary`, { hasText: 'liste-belege' }).last().click();
     await wait(800);
@@ -196,17 +211,16 @@ const check = (id, ok, detail) => {
     await says('Fehlende Datei meldet sich', '/gibt/es/nicht.md', /not found|nicht gefunden/i);
     await says('Gesperrtes Schema meldet sich', 'Einstellungen', /^Not opened/);
 
+    await says('Gesperrtes Schema im Text meldet sich', 'smb://server/share', /^Not opened.*smb:/);
+
     // ---- a terminal pane
-    await page.evaluate(
-      (id) => {
-        localStorage.setItem(
-          'devOrbitAgentWorkspace.v2',
-          JSON.stringify({ openIds: [id], activeId: id })
-        );
-        location.reload();
-      },
-      `shell:e2e1:${PROJ}`
-    );
+    await page.evaluate((id) => {
+      localStorage.setItem(
+        'devOrbitAgentWorkspace.v2',
+        JSON.stringify({ openIds: [id], activeId: id })
+      );
+      location.reload();
+    }, `shell:e2e1:${PROJ}`);
     const screen = page.locator('[data-agent-pane^="shell:"] .xterm-screen');
     await screen.waitFor({ timeout: 60_000 });
     await wait(3000);
@@ -249,7 +263,7 @@ const check = (id, ok, detail) => {
   } finally {
     await Promise.race([app?.close().catch(() => {}), wait(15_000)]);
   }
-  fs.writeFileSync(path.join(OUT, 'links-app.log'), lines.join('\n') + '\n');
+  fs.writeFileSync(path.join(OUT, 'links-app.txt'), lines.join('\n') + '\n');
   console.log(`${lines.length - failed} PASS, ${failed} FAIL`);
   process.exit(failed ? 1 : 0);
 })();

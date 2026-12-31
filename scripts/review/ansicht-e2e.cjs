@@ -57,6 +57,19 @@ const append = (text) =>
     }) + '\n'
   );
 
+const ask = (text) =>
+  fs.appendFileSync(
+    transcript,
+    JSON.stringify({
+      sessionId: path.basename(transcript, '.jsonl'),
+      timestamp: new Date().toISOString(),
+      isSidechain: false,
+      type: 'user',
+      uuid: `ask-${++sent}`,
+      message: { role: 'user', content: text },
+    }) + '\n'
+  );
+
 // ---- a proxy whose connections can be cut
 const SLOW = Number(process.env.SLOW) || 0;
 let slow = false;
@@ -112,6 +125,10 @@ const install = () => {
       window.__p = p;
       const known = new WeakSet(document.querySelectorAll('[data-chat-key]'));
       p.kept = [...(log()?.querySelectorAll('[data-chat-key]') ?? [])];
+      // the entries themselves: a row holds a whole answer, up to 55 of them
+      p.entries = [...(log()?.querySelectorAll('[data-chat-key] p') ?? [])].filter((e) =>
+        /^Entry \d+\.\d+:/.test(e.textContent)
+      );
       p.mo = new MutationObserver((list) => {
         for (const m of list) {
           for (const n of m.removedNodes)
@@ -135,15 +152,24 @@ const install = () => {
       // The gap as painted: this task may run after React's next commit, whose correction comes with
       // the next frame. An IntersectionObserver measures within the frame, after the ResizeObservers.
       let end = null;
-      const io = { seen: null };
+      const io = { seen: null, line: null };
+      let mark = null;
+      const take = (list) => {
+        for (const e of list)
+          if (e.target === io.line) mark = e;
+          else end = e;
+      };
       const watchEnd = () => {
         const el = log();
         const content = el?.querySelector('[data-chat-key]')?.parentElement;
         end = null;
+        mark = null;
         io.seen?.disconnect();
         if (!content || !el.clientHeight) return;
-        io.seen = new IntersectionObserver((l) => (end = l.at(-1)), { root: el });
+        io.seen = new IntersectionObserver((l) => take(l), { root: el });
         io.seen.observe(content);
+        // the reader's line of the last frame, measured in this one
+        if (io.line?.isConnected) io.seen.observe(io.line);
       };
       const frame = () =>
         requestAnimationFrame(() => {
@@ -152,7 +178,7 @@ const install = () => {
         });
       painted.port1.onmessage = () => {
         if (!p.on) return;
-        end = io.seen?.takeRecords().at(-1) ?? end;
+        take(io.seen?.takeRecords() ?? []);
         const el = log();
         if (el?.clientHeight) {
           const read = el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -172,6 +198,16 @@ const install = () => {
             [...row.querySelectorAll('p, .whitespace-pre-wrap')].find(
               (x) => x.getBoundingClientRect().bottom > top
             );
+          // rows came in since the frame was painted: it showed the line where it was measured
+          const grown = was && Math.abs(was.box.height - now.height) > 1;
+          const seen = grown && mark?.target.isConnected ? mark : null;
+          const shown = seen ? seen.target : line;
+          const y = seen
+            ? seen.boundingClientRect.top - seen.rootBounds.top
+            : line
+              ? line.getBoundingClientRect().top - top + up
+              : null;
+          io.line = line ?? null;
           p.frames.push({
             t: Math.round(performance.now() - p.t0),
             top: Math.round(el.scrollTop),
@@ -181,8 +217,8 @@ const install = () => {
             moved: [Math.round(up), Math.round(low)],
             read: Math.round(read),
             client: el.clientHeight,
-            line: line ? line.textContent.slice(0, 14) : null,
-            y: line ? Math.round(line.getBoundingClientRect().top - top + up) : null,
+            line: shown ? shown.textContent.slice(0, 14) : null,
+            y: y === null ? null : Math.round(y),
             rows: el.querySelectorAll('[data-chat-key]').length,
           });
         }
@@ -202,6 +238,8 @@ const install = () => {
         nodes: p.nodes,
         before: p.kept.length,
         lost: p.kept.filter((r) => !r.isConnected).length,
+        entries: p.entries.length,
+        entriesLost: p.entries.filter((e) => !e.isConnected).length,
         frames: p.frames,
       };
     },
@@ -295,6 +333,15 @@ const results = [];
       await wait(1500);
       const after = await shown();
       return `Bilder geladen: ${before} > ${after} (zurückgehalten ${waiting})`;
+    },
+    // a prompt and its answer: two new rows below the others
+    'neue Runde': async () => {
+      const at = await rows().count();
+      ask('What is next?');
+      await wait(700);
+      append('A first answer to the new prompt. '.repeat(4));
+      await wait(900);
+      return `Zeilen ${at} > ${await rows().count()}`;
     },
     'neue Nachricht': async () => append('A new entry arrives below the others. '.repeat(6)),
     Statuswechsel: async () => {
@@ -482,7 +529,8 @@ const results = [];
       ).length;
       const lines = new Set(f.map((x) => x.line)).size;
       const full = f.every((x) => x.rows >= r.before);
-      const ok = !failed && (r.lost === 0 || remounts.has(name)) && full && off === 0;
+      const ok =
+        !failed && (r.lost + r.entriesLost === 0 || remounts.has(name)) && full && off === 0;
       const row = {
         trigger: name,
         stand: where,
@@ -492,6 +540,8 @@ const results = [];
         neuEingespielt: r.watches,
         zeilen: r.before,
         neuGebaut: r.lost,
+        einträge: r.entries,
+        einträgeNeu: r.entriesLost,
         entfernt: r.removed,
         eingefügt: r.added,
         teile: r.nodes,
@@ -528,7 +578,7 @@ const results = [];
       trigger: 'Ältere Seite geladen',
       stand: 'oben',
       ok:
-        r.lost === 0 &&
+        r.lost + r.entriesLost === 0 &&
         f.at(-1).rows > before &&
         ys.length === f.length &&
         Math.max(...ys) - Math.min(...ys) <= 2,
@@ -537,6 +587,8 @@ const results = [];
       neuEingespielt: r.watches,
       zeilen: r.before,
       neuGebaut: r.lost,
+      einträge: r.entries,
+      einträgeNeu: r.entriesLost,
       eingefügt: r.added,
       teile: r.nodes,
       leereBilder: f.filter((x) => x.rows === 0).length,
@@ -557,6 +609,8 @@ const results = [];
     'neuEingespielt',
     'zeilen',
     'neuGebaut',
+    'einträge',
+    'einträgeNeu',
     'eingefügt',
     'teile',
     'leereBilder',
@@ -577,6 +631,19 @@ const results = [];
       ...results.map((r) => `| ${cols.map((c) => String(r[c])).join(' | ')} |`),
       '',
     ].join('\n')
+  );
+  // the place in every painted frame, small enough to keep as evidence
+  fs.writeFileSync(
+    path.join(OUT, `${LABEL}.csv`),
+    ['auslöser;stand;ms;scrollTop;abstandEnde;obersteZeile;y;zeilen']
+      .concat(
+        results.flatMap((r) =>
+          r.frames.map((x) =>
+            [r.trigger, r.stand, x.t, x.top, x.gap, x.line, x.y, x.rows].join(';')
+          )
+        )
+      )
+      .join('\n') + '\n'
   );
   fs.writeFileSync(path.join(OUT, `${LABEL}.json`), JSON.stringify({ entries, results, errors }));
   console.log(`page errors: ${errors.length}`, errors.slice(0, 5));

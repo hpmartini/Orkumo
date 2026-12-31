@@ -18,6 +18,8 @@ if [ -z "${APP:-}" ]; then
     -c.mac.identity=null -c.directories.output="$TMP/app" -c.extraMetadata.version=0.0.0-probe >/dev/null
   APP="$TMP/app/mac-arm64/Orkumo.app"
 fi
+# a copy: the fuse and the new signature must not reach the given app
+[ "$APP" = "$TMP/app/mac-arm64/Orkumo.app" ] || { cp -cR "$APP" "$TMP/Orkumo.app"; APP="$TMP/Orkumo.app"; }
 npx electron-fuses write --app "$APP" EnableNodeCliInspectArguments=on >/dev/null
 codesign --force --deep --sign - "$APP" 2>/dev/null
 
@@ -26,7 +28,7 @@ node scripts/review/ansicht-fixture.mjs "$TMP"
 mkdir -p "$TMP/userdata" && cp -R "$TMP/data" "$TMP/userdata/data" # where the app keeps its data
 mkdir -p "$TMP/proj/.git" "$TMP/proj/docs/bilder" "$TMP/proj/belege/alt" \
   "$TMP/home/Mein Büro/Ablage" "$TMP/home/notizen/ablage"
-for f in proj/src/app.ts proj/docs/plan.md proj/belege/ac-1.png proj/deploy.sh \
+for f in proj/src/app.ts proj/src/start.ts proj/docs/plan.md proj/belege/ac-1.png proj/deploy.sh \
   "home/Mein Büro/Übersicht März.pdf" home/notizen/plan.md home/notizen/beleg.png; do
   echo x >"$TMP/$f"
 done
@@ -67,7 +69,9 @@ rows = [
 
 Das PDF liegt unter ~/Mein Büro/Übersicht März.pdf und der Ordner ist ~/Mein Büro/Ablage hier.
 
-Der Fehler steckt in src/app.ts:12 und das Skript heißt ./deploy.sh im Projekt.
+Der Fehler steckt in src/app.ts:12 nach src/start.ts und das Skript heißt ./deploy.sh im Projekt.
+
+Bilder in docs/bilder, Freigabe unter smb://server/share erreichbar.
 
 Fragen an mailto:team@example.org bitte. Weg ist {tmp}/gibt/es/nicht.md leider.
 
