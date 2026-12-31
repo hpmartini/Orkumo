@@ -4,42 +4,52 @@ Vertrag: `~/MAGOS/system/runs/handoff/auftraege-3112/orkumo-ansicht.vertrag.md`
 Orkumo: `/Users/hape/REPOS/wt/orkumo-ansicht`, Branch `fix/links-ins-system`, [PR 429](https://github.com/hpmartini/Orkumo/pull/429)
 agents-ui: `/Users/hape/REPOS/wt/agents-ui-ansicht`, Branch `fix/links-und-scrollruhe`, [PR 58](https://github.com/hpmartini/agents-ui/pull/58)
 
-| ID   | Befehl oder Artefakt                                                                                                                                                                                                                                  | Ergebnis                                                                                                                                                                                        |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC-1 | `bash scripts/review/links-app.sh` (Aufruf unten), Protokoll [docs/nachweise/links-und-scrollruhe/links-app.log](docs/nachweise/links-und-scrollruhe/links-app.log), Bilder `app-*.png`; Tests je Fundort: agents-ui `src/test/linkGestures.test.tsx` | erfüllt: 51 von 51 in der gepackten App mit echten Klicks. Chat, Codeblock, Werkzeugausgabe, Terminal und Cockpit, je Cmd-Klick und Mittelklick. Tests auf altem Code 33 rot, 7 grün            |
-| AC-2 | `npx vitest run test/fileOpenRoutes.test.js test/electronLinks.test.js`, Zeilen „meldet sich“ und „wird nur gezeigt“ in `links-app.log`                                                                                                               | erfüllt: Skripte, Apps, Binärdateien und alles außerhalb von Benutzer- und Temp-Ordner werden nur im Finder gezeigt. Fehlende Datei und gesperrtes Schema öffnen nichts und zeigen eine Meldung |
-| AC-3 | Tabelle „Auslöser“ unten, volle Protokolle [vorher](docs/nachweise/links-und-scrollruhe/messung-vorher.md) und [nachher](docs/nachweise/links-und-scrollruhe/messung-nachher.md)                                                                      | erfüllt: Auslöser sind Verbindungsabriss, Serverneustart und Split. Neu gebaute Zeilen vorher 20 bis 40, nachher 0 (Split: 40, siehe Grenzen)                                                   |
-| AC-4 | `bash scripts/review/ansicht.sh`; GIF [vorher](docs/nachweise/links-und-scrollruhe/verbindung-vorher.gif), [nachher](docs/nachweise/links-und-scrollruhe/verbindung-nachher.gif)                                                                      | erfüllt: 1.100 Einträge, 31 Fälle, Lage je gezeichnetem Bild. Vorher 25 bestanden, 6 gefallen; nachher 31 bestanden, 0 gefallen. Mit sechsfach gebremster CPU vorher 8 und 6, nachher 14 und 0  |
-| AC-5 | dieselben Messungen, Fälle „oben“, „Bild lädt spät“, „Ältere Seite geladen“                                                                                                                                                                           | erfüllt: am Ende bleibt das Ende, oben bleibt die Lesezeile. Ältere Seite 40 auf 80 Zeilen, Lesezeile um höchstens 1 px verschoben                                                              |
-| AC-6 | PR 429, PR 58; `npx vitest run`, `npx tsc --noEmit`, `npx eslint .`, `vite build`; `curl http://100.107.167.100:5921/agents`                                                                                                                          | erfüllt: beide PRs offen, Typen, Lint und Build sauber, Vorschau 200. Tests siehe unten                                                                                                         |
+| ID   | Befehl oder Artefakt                                                                                                                                                                                                                                                                                                                   | Ergebnis                                                                                                                                                                                                                 |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| AC-1 | `bash scripts/review/links-app.sh` (Aufruf unten), Protokoll [links-app.txt](docs/nachweise/links-und-scrollruhe/links-app.txt), Bilder `app-*.png`; Tests je Fundort: agents-ui `src/test/linkGestures.test.tsx`                                                                                                                      | erfüllt: 56 von 56 in der gepackten App mit echten Klicks und aufgezeichneten Aufrufen. Chat, Codeblock, Werkzeugausgabe, Terminal und Cockpit, je Cmd-Klick und Mittelklick. Tests auf altem Code 33 rot, 7 grün        |
+| AC-2 | `npx vitest run test/fileOpenRoutes.test.js test/electronLinks.test.js`, Zeilen „meldet sich“ und „wird nur gezeigt“ in `links-app.txt`                                                                                                                                                                                                | erfüllt: Skripte, Apps, Binärdateien, HTML und alles außerhalb von Benutzer- und Temp-Ordner werden nur im Finder gezeigt. Fehlende Datei und gesperrtes Schema öffnen nichts und zeigen eine Meldung                    |
+| AC-3 | Tabelle „Auslöser“ unten, Protokolle [vorher](docs/nachweise/links-und-scrollruhe/messung-vorher.md) und [nachher](docs/nachweise/links-und-scrollruhe/messung-nachher.md)                                                                                                                                                             | erfüllt: Auslöser sind Verbindungsabriss, Serverneustart, Split und zeitweise der Wechsel des Arbeitsordners. Neu gebaute Zeilen vorher 20 bis 44, nachher 0 (Split: 44, siehe Grenzen)                                  |
+| AC-4 | `bash scripts/review/ansicht.sh`; Lage je Bild [vorher](docs/nachweise/links-und-scrollruhe/messung-vorher.csv) und [nachher](docs/nachweise/links-und-scrollruhe/messung-nachher.csv); GIF [vorher](docs/nachweise/links-und-scrollruhe/verbindung-vorher.gif), [nachher](docs/nachweise/links-und-scrollruhe/verbindung-nachher.gif) | erfüllt: 1.100 Einträge in der Ansicht, jeder einzeln auf Neuaufbau geprüft, 33 Fälle. Vorher 26 bestanden, 7 gefallen; nachher 33 bestanden, 0 gefallen. Mit sechsfach gebremster CPU vorher 12 und 4, nachher 16 und 0 |
+| AC-5 | dieselben Messungen, Fälle „oben“, „Bild lädt spät“, „Ältere Seite geladen“; agents-ui `src/test/followLogRestore.test.tsx`                                                                                                                                                                                                            | erfüllt: am Ende bleibt das Ende, oben bleibt die Lesezeile. Ältere Seite 44 auf 80 Zeilen, Lesezeile um höchstens 1 px verschoben                                                                                       |
+| AC-6 | PR 429, PR 58; `npx vitest run`, `npx tsc --noEmit`, `npx eslint .`, `vite build`; `curl http://100.107.167.100:5921/agents`                                                                                                                                                                                                           | erfüllt: beide PRs offen, Typen, Lint und Build sauber, agents-ui 1399 von 1399 Tests grün, Orkumo nur der bekannte `ptyFds`-Test rot, Vorschau 200                                                                      |
 
 ## Auslöser
 
-Neu gebaute Zeilen und Weg der Scrollposition, jeweils „am Ende“ / „hochgescrollt“.
+Jeweils „am Ende“ / „hochgescrollt“. Eine Zeile ist eine Frage oder eine ganze Antwort, ein Eintrag ein Absatz darin.
 
-| Auslöser                             | Zeilen vorher | Zeilen nachher | Weg vorher (px)   | Weg nachher (px)                                                               |
-| ------------------------------------ | ------------- | -------------- | ----------------- | ------------------------------------------------------------------------------ |
-| Verbindung abgerissen                | 26 / 20       | 0 / 0          | 0 / 0             | 0 / 0                                                                          |
-| dasselbe, Leitung mit 900 KB/s (GIF) | 38 / 38       | 0 / 0          | 125.094 / 65.850  | 0 / 0                                                                          |
-| dasselbe, CPU sechsfach gebremst     | 20 / 20       | 0 / 0          | 66.262 / 54.262   | siehe [Protokoll](docs/nachweise/links-und-scrollruhe/messung-nachher-last.md) |
-| Server neu gestartet                 | 20 / 20       | 0 / 0          | 86 / 0            | 0 / 0                                                                          |
-| Split auf und zu                     | 40 / 40       | 40 / 40        | 301.080 / 295.080 | 40.576 / 36.486                                                                |
+| Auslöser                             | Neue Zeilen vorher | nachher | Neue Einträge vorher | nachher       | Scrollweg vorher (px) | nachher         |
+| ------------------------------------ | ------------------ | ------- | -------------------- | ------------- | --------------------- | --------------- |
+| Verbindung abgerissen                | 26 / 26            | 0 / 0   | 632 / 632            | 0 / 0         | 13.662 / 1.662        | 0 / 0           |
+| dasselbe, Leitung mit 900 KB/s (GIF) | 38 / 38            | 0 / 0   | –                    | 0 / 0         | 125.094 / 65.850      | 0 / 0           |
+| dasselbe, CPU sechsfach gebremst     | 20 / 20            | 0 / 0   | 440 / 440            | 0 / 0         | 54.279 / 0            | 29 / 0          |
+| Server neu gestartet                 | 20 / 20            | 0 / 0   | 440 / 440            | 0 / 0         | 86 / 0                | 0 / 0           |
+| Arbeitsordner gewechselt             | 0 / 20             | 0 / 0   | 0 / 440              | 0 / 0         | 0 / 42.250            | 0 / 0           |
+| Split auf und zu                     | 44 / 40            | 44 / 44 | 1.100 / 990          | 1.100 / 1.100 | 279.393 / 266.952     | 40.486 / 36.694 |
 
-Kein Neuaufbau, vorher wie nachher: neue Nachricht, Status, Fokus, Fensterwechsel, Tab, Terminal, Modus Issues, Fenstergröße, Entwurf, Einstellung, Arbeitsordner.
+Kein Neuaufbau, vorher wie nachher: neue Runde, neue Nachricht, Status, Fokus, Fensterwechsel, Tab, Terminal, Modus Issues, Fenstergröße, Entwurf, Einstellung.
 
 Ursache: Jede neue Verbindung des Chatstroms leerte den Verlauf und spielte die letzten 20 Runden Ereignis für Ereignis neu ein. Die Ansicht folgte dabei dem Ende. Jetzt wird die Einspielung beiseite gefaltet und mit den vorhandenen Zeilen abgeglichen.
 
 ## Tests
 
-- Orkumo: 2332 grün, 1 rot. Rot ist `test/ptyFds.test.js` „prune leaves a master open that changed …“. Der Test ist laut Vertrag auf main bekannt rot und betrifft das Aufräumen von Terminal-Handles, das hier niemand angefasst hat.
-- agents-ui: 1387 grün, 1 rot im Gesamtlauf bei hoher Rechnerlast („says so when polls keep failing“), einzeln wiederholt grün (38 von 38).
+- agents-ui: 1399 von 1399 grün.
+- Orkumo: 2334 grün, 1 rot, 1 übersprungen. Rot ist `test/ptyFds.test.js` „prune leaves a master open that changed …“. Der Test ist laut Vertrag auf main bekannt rot und betrifft das Aufräumen von Terminal-Handles. Diese Änderung fasst den Code dort nicht an.
 
 ## Grenzen
 
-- Beim Split hängt der Bereich an anderer Stelle im Baum, seine Zeilen entstehen weiterhin neu. Der Weg in der Tabelle ist der Wechsel der Gesamthöhe bei halber Breite. Falsche Bilder: hochgescrollt vorher 70 von 80, nachher 0.
+- Beim Split hängt der Bereich an anderer Stelle im Baum, seine Zeilen entstehen weiterhin neu. Sichtbar bleibt die Stelle stehen: falsche Bilder hochgescrollt vorher 81 von 88, nachher 0 von 95. Der Scrollweg in der Tabelle ist der Wechsel der Gesamthöhe bei halber Breite.
 - Die Probe läuft mit einer Kopie der gepackten App. `open`, `code`, `osascript` und `shell.openExternal` sind durch Aufzeichner ersetzt, damit am Schreibtisch nichts aufgeht. Der letzte Schritt im echten macOS ist damit nicht ausgeführt. In der Kopie ist der Schalter für den Inspektor an, sonst kommt die Prüfung nicht an den Hauptprozess.
-- Die Messung las anfangs einen Stand, den der Browser noch nicht gezeichnet hatte. Sie nimmt jetzt die Lage aus dem gezeichneten Bild (IntersectionObserver). Das Kriterium ist unverändert.
-- Vorschau über Tailscale: Dateien öffnen und Terminals sind dort vom Server gesperrt (Zugriffsschutz). Am Mac selbst geht beides unter `http://127.0.0.1:5922/agents`.
+- Die Frage nach dem Standardprogramm lief einmal echt gegen macOS (nur lesend). Dabei fiel auf, dass `.ts` auf diesem Mac zu VLC gehört. TypeScript geht deshalb an VS Code.
+- Die Messung las anfangs teils einen Stand, den der Browser noch nicht gezeichnet hatte. Sie nimmt die Lage jetzt aus dem gezeichneten Bild (IntersectionObserver). Das Kriterium ist unverändert, und an der alten Fassung schlägt sie weiter an.
+- Vorschau über Tailscale: Dateien öffnen und Terminals sind dort vom Server gesperrt (Zugriffsschutz), und der Entwicklungsserver lädt die Seite nach einem Abriss selbst neu. Beurteilen am Mac unter `http://127.0.0.1:5922/agents`.
+
+## Review
+
+Runde 1 (Codex, `mw delegate codex`): 1 blocker, 10 major, 2 minor. [Bericht](docs/nachweise/links-und-scrollruhe/review-1.md). Behoben und mit Tests belegt, bis auf:
+
+- REVIEW-1 offen: [major] Cmd+Umschalt auf ein Skript öffnet es in VS Code. So gewollt und auf main getestet: VS Code zeigt den Text, startet aber nichts.
+- REVIEW-1 offen: [major] In der Web-IDE folgt der Mittelklick der Einstellung für Cmd-Klick. Chromium meldet beide Gesten gleich. Ab Werk führen beide ins System, der Unterschied zeigt sich nur bei getrennter Einstellung.
+- REVIEW-1 offen: [major] Split baut die Zeilen neu, siehe Grenzen. Der Split gehört nicht zu den Fällen in AC-4.
 
 ## Aufrufe
 
