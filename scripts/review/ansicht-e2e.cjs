@@ -1,4 +1,4 @@
-/* global document, window, MutationObserver, requestAnimationFrame, performance, MessageChannel, Event */
+/* global document, window, MutationObserver, requestAnimationFrame, performance, MessageChannel, IntersectionObserver, Event */
 // What rebuilds the rows of the UI view or makes it scroll (contract orkumo-ansicht, AC-3/4/5).
 // Real Orkumo (ansicht.sh: isolated instance, stub agents), real Chromium. For each trigger, once
 // at the end of the log and once scrolled up, it records
@@ -58,6 +58,8 @@ const append = (text) =>
   );
 
 // ---- a proxy whose connections can be cut
+const SLOW = Number(process.env.SLOW) || 0;
+let slow = false;
 const sockets = new Set();
 const upstream = new URL(BASE);
 const proxy = net.createServer((client) => {
@@ -72,7 +74,14 @@ const proxy = net.createServer((client) => {
     });
   }
   client.pipe(server);
-  server.pipe(client);
+  // SLOW: a line of n KB/s, on which a replay lasts long enough to be filmed
+  if (!SLOW) return void server.pipe(client);
+  server.on('data', (chunk) => {
+    client.write(chunk);
+    if (!slow) return;
+    server.pause();
+    setTimeout(() => server.resume(), chunk.length / SLOW);
+  });
 });
 const cut = () => sockets.forEach((s) => s.destroy());
 
@@ -123,12 +132,37 @@ const install = () => {
       p.mo.observe(document.body, { childList: true, subtree: true });
       // after the frame was painted: a ResizeObserver may still correct the place before that
       const painted = new MessageChannel();
-      const frame = () => requestAnimationFrame(() => painted.port2.postMessage(0));
+      // The gap as painted: this task may run after React's next commit, whose correction comes with
+      // the next frame. An IntersectionObserver measures within the frame, after the ResizeObservers.
+      let end = null;
+      const io = { seen: null };
+      const watchEnd = () => {
+        const el = log();
+        const content = el?.querySelector('[data-chat-key]')?.parentElement;
+        end = null;
+        io.seen?.disconnect();
+        if (!content || !el.clientHeight) return;
+        io.seen = new IntersectionObserver((l) => (end = l.at(-1)), { root: el });
+        io.seen.observe(content);
+      };
+      const frame = () =>
+        requestAnimationFrame(() => {
+          watchEnd();
+          painted.port2.postMessage(0);
+        });
       painted.port1.onmessage = () => {
         if (!p.on) return;
+        end = io.seen?.takeRecords().at(-1) ?? end;
         const el = log();
         if (el?.clientHeight) {
-          const top = el.getBoundingClientRect().top;
+          const read = el.scrollHeight - el.scrollTop - el.clientHeight;
+          const at = el.getBoundingClientRect();
+          const top = at.top;
+          // how far the painted frame differs from what this task reads
+          const now = el.querySelector('[data-chat-key]')?.parentElement.getBoundingClientRect();
+          const was = end && now && { box: end.boundingClientRect, root: end.rootBounds };
+          const low = was ? was.box.bottom - now.bottom - (was.root.bottom - at.bottom) : 0;
+          const up = was ? was.box.top - now.top - (was.root.top - at.top) : 0;
           const row = [...el.querySelectorAll('[data-chat-key]')].find(
             (r) => r.getBoundingClientRect().bottom > top
           );
@@ -142,10 +176,13 @@ const install = () => {
             t: Math.round(performance.now() - p.t0),
             top: Math.round(el.scrollTop),
             height: el.scrollHeight,
-            gap: Math.round(el.scrollHeight - el.scrollTop - el.clientHeight),
+            gap: Math.round(read + low),
+            painted: !!was,
+            moved: [Math.round(up), Math.round(low)],
+            read: Math.round(read),
             client: el.clientHeight,
             line: line ? line.textContent.slice(0, 14) : null,
-            y: line ? Math.round(line.getBoundingClientRect().top - top) : null,
+            y: line ? Math.round(line.getBoundingClientRect().top - top + up) : null,
             rows: el.querySelectorAll('[data-chat-key]').length,
           });
         }
@@ -403,7 +440,9 @@ const results = [];
       const gif = process.env.GIF && name === process.env.GIF;
       const shots = [];
       await p.evaluate(() => window.__probe.start());
+      await wait(150);
       let filming = gif;
+      slow = true;
       const film = (async () => {
         while (filming) {
           const file = path.join(
@@ -418,7 +457,8 @@ const results = [];
       })();
       let failed = null;
       const wirkung = await run().catch((e) => void (failed = String(e.message).split('\n')[0]));
-      await wait(2500);
+      await wait(SLOW ? 6000 : 2500);
+      slow = false;
       filming = false;
       await film;
       const r = await p.evaluate(() => window.__probe.stop());
