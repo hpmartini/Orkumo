@@ -6,6 +6,7 @@
 //   nodes elements added inside the rows that stayed (a re-created part of a row)
 //   blank frames in which the log showed no row
 //   run   px scrollTop travelled over all frames (new content, a new width: not all of it is seen)
+//   ohneMessung  samples without a painted measurement (fails); verdeckt: frames without the log
 //   off   painted frames that showed another place: a gap below the end, another line on top
 // and per frame scrollTop, scrollHeight and the first visible line.
 // A TCP proxy in front of Vite drops the connections for the "stream dropped" trigger.
@@ -119,6 +120,7 @@ const install = () => {
         added: 0,
         nodes: 0,
         frames: [],
+        hidden: 0,
         on: true,
         t0: performance.now(),
       };
@@ -154,6 +156,7 @@ const install = () => {
       let end = null;
       const io = { seen: null, line: null };
       let mark = null;
+      let absent = false; // the log had no box in this frame: the frame shows none of it
       const take = (list) => {
         for (const e of list)
           if (e.target === io.line) mark = e;
@@ -165,6 +168,7 @@ const install = () => {
         end = null;
         mark = null;
         io.seen?.disconnect();
+        absent = !el?.clientHeight;
         if (!content || !el.clientHeight) return;
         io.seen = new IntersectionObserver((l) => take(l), { root: el });
         io.seen.observe(content);
@@ -180,7 +184,9 @@ const install = () => {
         if (!p.on) return;
         take(io.seen?.takeRecords() ?? []);
         const el = log();
-        if (el?.clientHeight) {
+        // it came in after the frame: what this task reads was not painted, so it is no sample
+        if (el?.clientHeight && absent) p.hidden++;
+        else if (el?.clientHeight) {
           const read = el.scrollHeight - el.scrollTop - el.clientHeight;
           const at = el.getBoundingClientRect();
           const top = at.top;
@@ -241,12 +247,15 @@ const install = () => {
         entries: p.entries.length,
         entriesLost: p.entries.filter((e) => !e.isConnected).length,
         frames: p.frames,
+        hidden: p.hidden,
       };
     },
   };
 };
 
 const results = [];
+/** Samples without a measurement of the painted frame: they prove nothing, so a run has none */
+const unmeasured = (frames) => frames.filter((x) => !x.painted).length;
 (async () => {
   await new Promise((r) => proxy.listen(0, '127.0.0.1', r));
   // the app's own page: an init script runs again on a reload, the probe of a run does not
@@ -530,7 +539,11 @@ const results = [];
       const lines = new Set(f.map((x) => x.line)).size;
       const full = f.every((x) => x.rows >= r.before);
       const ok =
-        !failed && (r.lost + r.entriesLost === 0 || remounts.has(name)) && full && off === 0;
+        !failed &&
+        (r.lost + r.entriesLost === 0 || remounts.has(name)) &&
+        full &&
+        off === 0 &&
+        unmeasured(f) === 0;
       const row = {
         trigger: name,
         stand: where,
@@ -553,6 +566,8 @@ const results = [];
         falscheBilder: off,
         obersteZeilen: lines,
         bilder: f.length,
+        ohneMessung: unmeasured(f),
+        verdeckt: r.hidden,
       };
       results.push({ ...row, frames: f });
       console.log(JSON.stringify(row));
@@ -579,6 +594,7 @@ const results = [];
       stand: 'oben',
       ok:
         r.lost + r.entriesLost === 0 &&
+        unmeasured(f) === 0 &&
         f.at(-1).rows > before &&
         ys.length === f.length &&
         Math.max(...ys) - Math.min(...ys) <= 2,
@@ -598,6 +614,8 @@ const results = [];
       falscheBilder: f.length - ys.length,
       obersteZeilen: new Set(f.map((x) => x.line)).size,
       bilder: f.length,
+      ohneMessung: unmeasured(f),
+      verdeckt: r.hidden,
     };
     results.push({ ...row, frames: f });
     console.log(JSON.stringify(row));
@@ -618,6 +636,8 @@ const results = [];
     'obersteZeilen',
     'falscheBilder',
     'bilder',
+    'ohneMessung',
+    'verdeckt',
     'wirkung',
     'ok',
   ];
@@ -635,11 +655,13 @@ const results = [];
   // the place in every painted frame, small enough to keep as evidence
   fs.writeFileSync(
     path.join(OUT, `${LABEL}.csv`),
-    ['auslöser;stand;ms;scrollTop;abstandEnde;obersteZeile;y;zeilen']
+    ['auslöser;stand;ms;scrollTop;abstandEnde;obersteZeile;y;zeilen;gezeichnetGemessen']
       .concat(
         results.flatMap((r) =>
           r.frames.map((x) =>
-            [r.trigger, r.stand, x.t, x.top, x.gap, x.line, x.y, x.rows].join(';')
+            [r.trigger, r.stand, x.t, x.top, x.gap, x.line, x.y, x.rows, x.painted ? 1 : 0].join(
+              ';'
+            )
           )
         )
       )

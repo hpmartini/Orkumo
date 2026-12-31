@@ -5,7 +5,7 @@
     "": {
       "name": "orkumo",
       "dependencies": {
-        "@hpmartini/agents-ui": "github:hpmartini/agents-ui#8473b648da7be8fac10ab1b6959f3ee7b9fb7bba",
+        "@hpmartini/agents-ui": "github:hpmartini/agents-ui#ebb8fb4ac7dd43391ba4cfab88218c938be3d0e5",
         "@tanstack/react-virtual": "^3.13.15",
         "@xterm/addon-fit": "^0.11.0",
         "@xterm/addon-image": "0.9.0",
@@ -275,7 +275,7 @@
 
     "@hapi/topo": ["@hapi/topo@6.0.2", "", { "dependencies": { "@hapi/hoek": "^11.0.2" } }, "sha512-KR3rD5inZbGMrHmgPxsJ9dbi6zEK+C3ZwUwTa+eMwWLz7oijWUTWD2pMSNNYJAU6Qq+65NkxXjqHr/7LM2Xkqg=="],
 
-    "@hpmartini/agents-ui": ["@hpmartini/agents-ui@github:hpmartini/agents-ui#8473b64", { "dependencies": { "@xterm/addon-fit": "^0.11.0", "@xterm/addon-image": "0.9.0", "@xterm/addon-web-links": "^0.12.0", "@xterm/xterm": "^6.0.0", "lucide-react": "^0.562.0", "mdast-util-from-markdown": "^2.0.0", "mdast-util-gfm": "^3.0.0", "micromark-extension-gfm": "^3.0.0", "react-markdown": "^10.1.0", "react-resizable-panels": "^4.3.3", "remark-gfm": "^4.0.1" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" } }, "hpmartini-agents-ui-8473b64", "sha512-qMvKtaXNB8gviN7WakUmeB3qtDb/H2qlIfOEQpleKeyjNbhA3LdTdqsitMAkQymqt58O2qktCvc+dJ67hB0/Xg=="],
+    "@hpmartini/agents-ui": ["@hpmartini/agents-ui@github:hpmartini/agents-ui#ebb8fb4", { "dependencies": { "@xterm/addon-fit": "^0.11.0", "@xterm/addon-image": "0.9.0", "@xterm/addon-web-links": "^0.12.0", "@xterm/xterm": "^6.0.0", "lucide-react": "^0.562.0", "mdast-util-from-markdown": "^2.0.0", "mdast-util-gfm": "^3.0.0", "micromark-extension-gfm": "^3.0.0", "react-markdown": "^10.1.0", "react-resizable-panels": "^4.3.3", "remark-gfm": "^4.0.1" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" } }, "hpmartini-agents-ui-ebb8fb4", "sha512-/TuxpuuF6lDvvKDUc51Rp4PLqplak+KKC42SLJtvzgTUkNmu5XD/5sF9PBbQRv2T3cVX4DD929lnZFhZ2sw+Zw=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.1", "", {}, "sha512-5DyQ4+1JEUzejeK1JGICcideyfUbGixgS9jNgex5nqkW+cY7WZhxBigmieN5Qnw9ZosSNVC9KQKyb+GUaGyKUA=="],
 

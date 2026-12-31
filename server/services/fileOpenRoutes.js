@@ -181,6 +181,12 @@ const defaultApp = (file) =>
 const isVsCode = (app) =>
   !!app && (app === process.env.VSCODE_PATH || path.basename(app) === 'Visual Studio Code.app');
 
+// programs that play a video: what macOS picks for `.ts` where nobody chose an editor for it
+const isPlayer = (app) =>
+  /^(?:vlc|iina|quicktime player|mpv|movist|infuse|elmedia|mplayer|5kplayer|kodi|plex|tv|music|photos|handbrake)/i.test(
+    path.basename(app)
+  );
+
 /** `.ts` is a video (MPEG transport stream) to macOS, which plays TypeScript in VLC or QuickTime */
 const isTypeScript = (file) => {
   if (path.extname(file).toLowerCase() !== '.ts') return false;
@@ -195,22 +201,20 @@ const isTypeScript = (file) => {
 
 /**
  * The default program, with two cases `open` gets wrong: it cannot pass a line, so where that
- * program is VS Code its CLI does, and TypeScript goes to the editor, not to a video player.
+ * program is VS Code its CLI does, and TypeScript that a video player would get goes to the editor.
  */
 async function openInSystem(res, target, cwd) {
   if (target.reveal || !fs.statSync(target.path).isFile()) return openWithDefaultApp(res, target);
-  if (isTypeScript(target.path)) {
-    if (vscodeCli() !== 'code') return openInEditor(res, target, cwd);
-    return openWithDefaultApp(res, target, ['-t']);
-  }
-  if (!target.line) return openWithDefaultApp(res, target);
-  const editor = isVsCode(await defaultApp(target.path));
+  const typeScript = isTypeScript(target.path);
+  if (!typeScript && !target.line) return openWithDefaultApp(res, target);
+  const app = await defaultApp(target.path);
   // the path may have been swapped while the question was open: what opens now is checked now
   const now = resolveOpenTarget(target.path);
   if (now.reveal || now.path !== target.path)
     return openWithDefaultApp(res, { ...now, reveal: true });
-  if (editor) openInEditor(res, target, cwd);
-  else openWithDefaultApp(res, target);
+  const misread = typeScript && (!app || isPlayer(app));
+  if (isVsCode(app) || (misread && vscodeCli() !== 'code')) openInEditor(res, target, cwd);
+  else openWithDefaultApp(res, target, misread ? ['-t'] : []);
 }
 
 /** `flags`: `-t` picks the default text editor */

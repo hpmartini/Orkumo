@@ -231,12 +231,22 @@ describe('POST /api/files/open', () => {
     const before = process.env.VSCODE_PATH;
     try {
       process.env.VSCODE_PATH = app;
+      const says = (program) =>
+        execFile.mockImplementationOnce((...a) => a.at(-1)(null, `${program}\n`, ''));
+      const ran = () => execFile.mock.calls.at(-1).slice(0, 2);
+      for (const player of ['/Applications/VLC.app', '/Applications/IINA.app', '']) {
+        says(player);
+        await post({ path: file });
+        expect(ran()).toEqual([cli, [file]]);
+      }
+      // an editor chosen for .ts is the reader's choice, VS Code installed or not
+      says('/Applications/Xcode.app');
       await post({ path: file });
-      expect(execFile.mock.calls.map((c) => c.slice(0, 2))).toEqual([[cli, [file]]]);
-      execFile.mockClear();
+      expect(ran()).toEqual(['open', [file]]);
       process.env.VSCODE_PATH = path.join(dir, 'not-installed.app');
+      says('/Applications/VLC.app');
       await post({ path: file });
-      expect(execFile.mock.calls[0].slice(0, 2)).toEqual(['open', ['-t', file]]);
+      expect(ran()).toEqual(['open', ['-t', file]]);
       // a real transport stream keeps its player
       const video = path.join(dir, 'clip.ts');
       fs.writeFileSync(video, Buffer.from([0x47, 0x40, 0x00, 0x10, 0x00]));
