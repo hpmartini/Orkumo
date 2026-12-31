@@ -10,6 +10,9 @@ vi.mock('child_process', async (orig) => {
   return { ...actual, default: { ...actual, execFile }, execFile };
 });
 
+// more requests than one minute allows a user
+vi.mock('express-rate-limit', () => ({ default: () => (_req, _res, next) => next() }));
+
 const {
   default: router,
   resolveOpenTarget,
@@ -34,7 +37,8 @@ beforeAll(async () => {
   fs.mkdirSync(path.join(dir, 'folder'));
   fs.mkdirSync(path.join(dir, 'Helper.xpc'));
   fs.writeFileSync(path.join(dir, 'notes.py'), 'print(1)');
-  fs.writeFileSync(path.join(dir, 'page.html'), '<script></script>');
+  for (const name of ['deploy.sh', 'script.scpt', 'binary', 'page.html', 'Übersicht für März.md'])
+    fs.writeFileSync(path.join(dir, name), 'x');
   // Finder alias (bookmark) named like a PDF; `open` would follow it to its target
   fs.writeFileSync(path.join(dir, 'alias.pdf'), Buffer.from('book\0\0\0\0mark\0\0\0\0', 'latin1'));
   // classic alias: plain data fork, target in the resource fork (only macOS has ..namedfork)
@@ -80,6 +84,14 @@ describe('POST /api/files/open', () => {
     expect(execFile.mock.calls[0].slice(0, 2)).toEqual(['open', [path.join(dir, 'report.pdf')]]);
   });
 
+  it.each(['page.html', 'Übersicht für März.md'])(
+    'opens %s in its default program',
+    async (name) => {
+      expect((await (await post({ path: name, cwd: dir })).json()).action).toBe('opened');
+      expect(execFile.mock.calls[0].slice(0, 2)).toEqual(['open', [path.join(dir, name)]]);
+    }
+  );
+
   it('opens a folder', async () => {
     const res = await post({ path: 'folder', cwd: dir });
     expect(res.status).toBe(200);
@@ -93,7 +105,9 @@ describe('POST /api/files/open', () => {
     'innocent.pdf',
     'Helper.xpc',
     'notes.py',
-    'page.html',
+    'deploy.sh',
+    'script.scpt',
+    'binary',
     'alias.pdf',
     ...(isMac ? ['classic.pdf'] : []),
   ])('reveals launchable %s in Finder instead of opening it', async (name) => {
@@ -121,10 +135,68 @@ describe('POST /api/files/open', () => {
     expect(execFile).not.toHaveBeenCalled();
   });
 
-  it('rejects paths outside home and temp', async () => {
-    expect((await post({ path: '/etc/hosts' })).status).toBe(403);
-    expect((await post({ path: `${dir}${'/..'.repeat(20)}/etc/hosts` })).status).toBe(403);
-    expect(execFile).not.toHaveBeenCalled();
+  it('never opens a file outside home and temp, only shows it in Finder', async () => {
+    const hosts = fs.realpathSync('/etc/hosts');
+    for (const p of ['/etc/hosts', `${dir}${'/..'.repeat(20)}/etc/hosts`]) {
+      execFile.mockClear();
+      expect((await (await post({ path: p, line: 3 })).json()).action).toBe('revealed');
+      expect(execFile.mock.calls.map((c) => c.slice(0, 2))).toEqual([['open', ['-R', hosts]]]);
+    }
+  });
+
+  it('of several readings of a path with spaces the first that exists opens', async () => {
+    const plan = path.join(dir, 'Mein Plan 2.pdf');
+    fs.writeFileSync(plan, 'x');
+    const res = await post({
+      path: path.join(dir, 'Mein'),
+      candidates: [
+        { path: `${plan} und mehr` },
+        { path: `${plan}` },
+        { path: path.join(dir, 'report.pdf') },
+      ],
+    });
+    expect((await res.json()).action).toBe('opened');
+    expect(execFile.mock.calls[0].slice(0, 2)).toEqual(['open', [plan]]);
+  });
+
+  it('a reading is checked like the path itself: something launchable is only shown', async () => {
+    const run = path.join(dir, 'run.command');
+    const res = await post({ path: path.join(dir, 'nope'), candidates: [{ path: run }] });
+    expect((await res.json()).action).toBe('revealed');
+    expect(execFile.mock.calls[0].slice(0, 2)).toEqual(['open', ['-R', run]]);
+  });
+
+  it('no reading exists: 404 names the plain one', async () => {
+    const missing = path.join(dir, 'weg');
+    const res = await post({ path: missing, candidates: [{ path: `${missing} a.pdf` }] });
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toBe(`File not found: ${missing}`);
+  });
+
+  it('a line: through VS Code where that is the default program, else a plain open', async () => {
+    const file = path.join(dir, 'proj', 'src', 'app.ts');
+    const answer = (app) =>
+      execFile.mockImplementation((cmd, ...a) =>
+        a.at(-1)(null, cmd === 'osascript' ? app : '', '')
+      );
+    try {
+      answer('/Applications/Visual Studio Code.app\n');
+      let res = await post({ path: file, line: 12, col: 3, cwd: path.dirname(file) });
+      expect((await res.json()).action).toBe('editor');
+      const [asked, opened] = execFile.mock.calls;
+      // the path is an argument of the fixed script, never part of it
+      expect(asked[1].at(-1)).toBe(file);
+      expect(asked[1].slice(0, 3)).toEqual(['-l', 'JavaScript', '-e']);
+      expect(opened[0]).toMatch(/(^|\/)code$/);
+      expect(opened[1]).toEqual([path.join(dir, 'proj'), '-g', `${file}:12:3`]);
+      execFile.mockClear();
+      answer('/Applications/Xcode.app\n');
+      res = await post({ path: file, line: 12 });
+      expect((await res.json()).action).toBe('opened');
+      expect(execFile.mock.calls.at(-1).slice(0, 2)).toEqual(['open', [file]]);
+    } finally {
+      execFile.mockImplementation((...a) => a.at(-1)?.(null, '', ''));
+    }
   });
 
   it('rejects option-like and malformed input', async () => {
@@ -178,10 +250,14 @@ describe('POST /api/files/open-in-editor', () => {
   });
 
   it('applies the same path checks as open', async () => {
-    expect((await editor({ path: '/etc/hosts' })).status).toBe(403);
     expect((await editor({ path: path.join(dir, 'nope.ts') })).status).toBe(404);
     expect((await editor({ path: path.join(dir, 'report.pdf'), line: -1 })).status).toBe(400);
     expect(execFile).not.toHaveBeenCalled();
+    expect((await (await editor({ path: '/etc/hosts' })).json()).action).toBe('revealed');
+    expect(execFile.mock.calls[0].slice(0, 2)).toEqual([
+      'open',
+      ['-R', fs.realpathSync('/etc/hosts')],
+    ]);
   });
 });
 

@@ -16,7 +16,12 @@ import * as fs from 'fs';
 import { createServer } from 'net';
 import { serverExecArgv, serverForkEnv, sendSecretWhenReady } from './serverFork.js';
 import dotenv from 'dotenv';
-import { isValidExternalUrl, validateDialogOptions, windowOpenRoute } from './validation.js';
+import {
+  isOpenGesture,
+  isValidExternalUrl,
+  validateDialogOptions,
+  windowOpenRoute,
+} from './validation.js';
 import { APP_NAME, LEGACY_USER_DATA_DIR } from './constants.js';
 import {
   wireBrowserViewNav,
@@ -182,9 +187,9 @@ function createWindow() {
 
   // Handle external links with URL validation
   // Links from the app and its frames (Web-IDE) open per the link setting in the renderer (#140)
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  mainWindow.webContents.setWindowOpenHandler(({ url, disposition }) => {
     if (windowOpenRoute(url) === 'renderer') {
-      mainWindow.webContents.send('open-link', url);
+      mainWindow.webContents.send('open-link', url, isOpenGesture(disposition));
     } else {
       console.warn('[Electron] Blocked attempt to open invalid URL:', url);
     }
@@ -604,11 +609,11 @@ function setupIpcHandlers() {
       return { success: false, error: 'Invalid URL provided' };
     }
 
-    if (!isValidExternalUrl(url, isDev)) {
+    if (!isValidExternalUrl(url)) {
       console.warn('[Electron] Blocked attempt to open invalid URL:', url);
       return {
         success: false,
-        error: 'URL validation failed: Only http:// and https:// URLs are allowed',
+        error: 'URL validation failed: only web, mail and VS Code links are allowed',
       };
     }
 

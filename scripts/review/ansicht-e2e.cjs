@@ -1,4 +1,4 @@
-/* global document, window, MutationObserver, requestAnimationFrame, performance */
+/* global document, window, MutationObserver, requestAnimationFrame, performance, MessageChannel, Event */
 // What rebuilds the rows of the UI view or makes it scroll (contract orkumo-ansicht, AC-3/4/5).
 // Real Orkumo (ansicht.sh: isolated instance, stub agents), real Chromium. For each trigger, once
 // at the end of the log and once scrolled up, it records

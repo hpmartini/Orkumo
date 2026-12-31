@@ -57,7 +57,8 @@ async function postLocal(path: string, body: unknown): Promise<Record<string, un
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error || res.statusText);
+  if (!res.ok)
+    throw Object.assign(new Error(data?.error || res.statusText), { status: res.status });
   return data;
 }
 
@@ -144,11 +145,12 @@ export const orkumoTransport: AgentsTransport = {
   files: {
     // VS Code via /files/open-in-editor, the default app or Finder via /files/open (#188)
     openFile: async (path: string, cwd: string, options: OpenFileOptions = {}) => {
-      const { editor = false, reveal = false, line, col } = options;
-      const body = await postLocal(
-        `/files/${editor ? 'open-in-editor' : 'open'}`,
-        editor ? { path, cwd, line, col } : reveal ? { path, cwd, reveal } : { path, cwd }
-      );
+      const { editor = false, reveal = false, line, col, candidates } = options;
+      const body = await postLocal(`/files/${editor ? 'open-in-editor' : 'open'}`, {
+        path,
+        cwd,
+        ...(reveal ? { reveal } : { line, col, candidates }),
+      });
       return { action: typeof body?.action === 'string' ? body.action : undefined };
     },
   },

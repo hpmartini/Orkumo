@@ -54,7 +54,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     if (typeof callback !== 'function') {
       throw new TypeError('Callback must be a function');
     }
-    const handler = (event, url) => callback(url);
+    const handler = (event, url, gesture) => callback(url, gesture === true);
     ipcRenderer.on('open-link', handler);
     return () => ipcRenderer.removeListener('open-link', handler);
   },

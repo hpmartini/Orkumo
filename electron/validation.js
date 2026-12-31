@@ -3,22 +3,16 @@
  * Extracted for testability
  */
 
+/** What a clicked link may hand to the system; targets come from agent text */
+const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'vscode:']);
+
 /**
- * Validate URL to prevent opening dangerous protocols or local files
- * Only allows http:// and https:// URLs
+ * Validate a URL before shell.openExternal: web pages (a local dev server included), mail and
+ * VS Code. Files never go this way: `POST /api/files/open` checks them and reveals what could launch.
  */
-export function isValidExternalUrl(urlString, isDev = false) {
+export function isValidExternalUrl(urlString) {
   try {
-    const url = new URL(urlString);
-    // Only allow http and https protocols
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      return false;
-    }
-    // Reject localhost URLs unless in dev mode
-    if (!isDev && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')) {
-      return false;
-    }
-    return true;
+    return EXTERNAL_PROTOCOLS.has(new URL(urlString).protocol);
   } catch (error) {
     // Invalid URL
     return false;
@@ -38,6 +32,12 @@ export function windowOpenRoute(urlString) {
     return 'blocked';
   }
 }
+
+/**
+ * Cmd/Ctrl-click and middle click inside a frame (the Web-IDE): Chromium reports exactly those as
+ * 'background-tab', and the renderer opens them where the link setting sends Cmd-click
+ */
+export const isOpenGesture = (disposition) => disposition === 'background-tab';
 
 /**
  * Validate and sanitize dialog options

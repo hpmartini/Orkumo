@@ -62,6 +62,7 @@ import { ConnectedIssuesPage } from './components/IssuesView';
 import { CodeView } from './components/CodeView';
 import { useLinkBrowserTabs } from './hooks/useLinkBrowserTabs';
 import {
+  getLinkKeys,
   installAnchorInterception,
   openLink,
   setLinkKeys,
@@ -140,7 +141,9 @@ function AppContent() {
   useEffect(() => setLinkKeys(linkKeys), [linkKeys]);
   useEffect(() => {
     const offAnchors = installAnchorInterception();
-    const offOpenLink = window.electronAPI?.onOpenLink?.((url) => openLink(url));
+    const offOpenLink = window.electronAPI?.onOpenLink?.((url, gesture) =>
+      openLink(url, undefined, gesture ? getLinkKeys().cmd : undefined)
+    );
     return () => {
       offAnchors();
       offOpenLink?.();
