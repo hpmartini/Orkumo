@@ -15,6 +15,7 @@ const API = `http://127.0.0.1:${process.env.ORK_TEST_PORT || 4392}/api`;
 fs.mkdirSync(OUT, { recursive: true });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const lines = [];
+let lastShot;
 let failed = 0;
 const check = (ok, what) => {
   if (!ok) failed++;
@@ -38,13 +39,39 @@ const given = () =>
     .filter(Boolean)
     .map(JSON.parse);
 const asked = (text) => given().some((r) => r.main && r.given.some((t) => t.includes(text)));
-/** Every list becomes [null], every text stays */
-const broken = (v) =>
-  Array.isArray(v)
-    ? [null]
-    : v && typeof v === 'object'
-      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, broken(x)]))
-      : v;
+/** In the window while `absturz` is set: every list in an answer becomes [null], every text stays */
+const breakAnswers = () => {
+  const broken = (v) =>
+    Array.isArray(v)
+      ? [null]
+      : v && typeof v === 'object'
+        ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, broken(x)]))
+        : v;
+  const real = window.fetch;
+  window.fetch = async (input, init) => {
+    const res = await real(input, init);
+    const url = String(input?.url ?? input);
+    const method = init?.method ?? input?.method ?? 'GET';
+    if (
+      !sessionStorage.getItem('absturz') ||
+      method !== 'GET' ||
+      !res.ok ||
+      !url.includes('/api/') ||
+      /agents|sessions|orchestrator|settings|chat|\.js|\.css|modules$/.test(url)
+    )
+      return res;
+    const data = await res
+      .clone()
+      .json()
+      .catch(() => undefined);
+    if (data === undefined) return res;
+    window.__kaputt = (window.__kaputt ?? 0) + 1;
+    return new Response(JSON.stringify(broken(data)), {
+      status: res.status,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+};
 
 (async () => {
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP}`);
@@ -54,12 +81,15 @@ const broken = (v) =>
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   page.setDefaultTimeout(15_000);
+  await page.addInitScript(breakAnswers);
   const button = (name) =>
     page.getByRole('group', { name: 'Mode' }).getByRole('button', { name, exact: true });
   const mode = async (name) => {
     if ((await button(name).getAttribute('aria-pressed')) !== 'true') await button(name).click();
   };
   const shot = (name) => page.screenshot({ path: path.join(OUT, `absturz-${name}.png`) });
+
+  lastShot = () => shot('abbruch');
 
   // an agent with an open chat and a draft in it
   const dialog = page.getByRole('dialog').filter({ has: page.getByLabel('Task description') });
@@ -86,8 +116,10 @@ const broken = (v) =>
   if (!(await pane.filter({ visible: true }).count()))
     await page.locator(`[role="option"][data-session-id="${agent.id}"]`).first().dblclick();
   const ui = pane.getByRole('button', { name: 'UI view', exact: true });
-  await pane.first().waitFor();
-  if (await ui.filter({ visible: true }).count()) await ui.filter({ visible: true }).click();
+  // Terminal and chat are two panes of one agent, one of them hidden
+  await until(async () => await pane.filter({ visible: true }).count(), 15_000);
+  if (await ui.filter({ visible: true }).count())
+    await ui.filter({ visible: true }).first().click();
   const box = page.locator(`[data-agent-pane="${id}"][data-chat-pane] textarea`).first();
   let turn = 0;
   /** The agent still takes a message in its open window and its process is the same */
@@ -95,7 +127,9 @@ const broken = (v) =>
     await mode('Agents');
     const text = `Lebenszeichen ${++turn}`;
     const draft = turn === 1 ? '' : 'Entwurf bleibt';
-    const kept = (await box.inputValue()) === draft;
+    let shown;
+    // after a reload the draft comes back from the browser's store, the pane is there first
+    const kept = await until(async () => (shown = await box.inputValue()) === draft, 3000);
     await box.fill(text);
     await pane.getByRole('button', { name: 'Send message' }).click();
     const arrived = await until(() => asked(text));
@@ -105,7 +139,11 @@ const broken = (v) =>
     await wait(600);
     check(
       kept && arrived && same,
-      `${after}: Agent arbeitet weiter, Entwurf und Prozess unverändert`
+      `${after}: Agent arbeitet weiter, Entwurf und Prozess unverändert${
+        kept && arrived && same
+          ? ''
+          : ` (Entwurf ${JSON.stringify(shown)}, Nachricht ${Boolean(arrived)}, Prozess ${same})`
+      }`
     );
   };
   await lives('vorher');
@@ -114,7 +152,7 @@ const broken = (v) =>
   await get('/modules/ticker/boom');
   await wait(1500);
   check((await get('/modules/ruhig/ping')).ok, 'Server-Absturz im Modul: Nachbarmodul antwortet');
-  const list = await get('/modules');
+  const list = await get('/modules/_status');
   const row = JSON.stringify(list).match(/ticker timer failed/);
   check(row, 'Server-Absturz im Modul: Modulliste nennt den Fehler beim Modul');
   await lives('Server-Absturz im Modul');
@@ -148,24 +186,7 @@ const broken = (v) =>
   let stopped = 0;
   for (const name of names.filter((n) => !['Agents', 'Ticker', 'Ruhig'].includes(n))) {
     await mode('Agents');
-    let hits = 0;
-    const handler = async (route) => {
-      const url = route.request().url();
-      if (
-        route.request().method() !== 'GET' ||
-        /agents|sessions|orchestrator|settings|chat|\.js|\.css|modules$/.test(url)
-      )
-        return route.fallback();
-      try {
-        const res = await route.fetch();
-        const data = await res.json();
-        hits++;
-        await route.fulfill({ response: res, json: broken(data) });
-      } catch {
-        await route.fallback().catch(() => {});
-      }
-    };
-    await page.route(/\/api\//, handler);
+    await page.evaluate(() => sessionStorage.setItem('absturz', '1'));
     await page.reload();
     await until(() => button('Agents').isVisible());
     await mode(name);
@@ -176,12 +197,15 @@ const broken = (v) =>
       : '';
     const text = (await page.locator('body').innerText()).trim();
     await shot(name.toLowerCase().replace(/\W+/g, '-'));
+    const hits = await page.evaluate(() => {
+      sessionStorage.removeItem('absturz');
+      return window.__kaputt ?? 0;
+    });
     if (dead) stopped++;
     check(
       text.length > 40 && (await button('Agents').isVisible()),
       `${name} mit kaputten Antworten (${hits}): ${dead ? `nur „${dead}“ angehalten, mit Meldung` : 'Ansicht hält'}`
     );
-    await page.unroute(/\/api\//, handler);
     if (dead) {
       await wait(500);
       await notice.first().getByRole('button', { name: 'Open again' }).click();
@@ -200,7 +224,8 @@ const broken = (v) =>
   fs.writeFileSync(path.join(OUT, 'absturz.txt'), `${lines.join('\n')}\n`);
   await browser.close();
   process.exit(failed ? 1 : 0);
-})().catch((error) => {
+})().catch(async (error) => {
+  await lastShot?.().catch(() => {});
   console.error(lines.join('\n'), error);
   process.exit(2);
 });

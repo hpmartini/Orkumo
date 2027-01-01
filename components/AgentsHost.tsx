@@ -46,6 +46,9 @@ function useAgentIssues(sessions: AgentSession[]): AgentIssues {
     const load = () =>
       fetchBoard()
         .then((data) => {
+          // Tried here, where a failure is ignored: a board that cannot be read would otherwise
+          // stop the whole agents view while it renders
+          deriveAgentLinks(data.items, []);
           board = data;
           boardListeners.forEach((l) => l());
         })

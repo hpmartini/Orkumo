@@ -1,0 +1,27 @@
+PASS  vorher: Agent arbeitet weiter, Entwurf und Prozess unverändert
+PASS  Server-Absturz im Modul: Nachbarmodul antwortet
+PASS  Server-Absturz im Modul: Modulliste nennt den Fehler beim Modul
+PASS  Server-Absturz im Modul: Agent arbeitet weiter, Entwurf und Prozess unverändert
+PASS  Modul-Ansicht abgestürzt: Meldung statt leerer Fläche
+PASS  Nachbarmodul wird gezeigt
+PASS  Modul-Ansicht: „Load again“ bringt sie zurück
+PASS  Modul-Ansicht abgestürzt: Agent arbeitet weiter, Entwurf und Prozess unverändert
+PASS  Cluster mit kaputten Antworten (8): Ansicht hält
+PASS  Cluster mit kaputten Antworten: Agent arbeitet weiter, Entwurf und Prozess unverändert
+PASS  Cockpit mit kaputten Antworten (8): Ansicht hält
+PASS  Cockpit mit kaputten Antworten: Agent arbeitet weiter, Entwurf und Prozess unverändert
+PASS  Workflows mit kaputten Antworten (8): Ansicht hält
+PASS  Workflows mit kaputten Antworten: Agent arbeitet weiter, Entwurf und Prozess unverändert
+PASS  Board mit kaputten Antworten (8): Ansicht hält
+PASS  Board mit kaputten Antworten: Agent arbeitet weiter, Entwurf und Prozess unverändert
+PASS  Issues mit kaputten Antworten (8): nur „Issues“ angehalten, mit Meldung
+PASS  Issues: danach wieder da
+PASS  Issues mit kaputten Antworten: Agent arbeitet weiter, Entwurf und Prozess unverändert
+PASS  Pull Requests mit kaputten Antworten (7): Ansicht hält
+PASS  Pull Requests mit kaputten Antworten: Agent arbeitet weiter, Entwurf und Prozess unverändert
+PASS  Code mit kaputten Antworten (7): Ansicht hält
+PASS  Code mit kaputten Antworten: Agent arbeitet weiter, Entwurf und Prozess unverändert
+PASS  Agent map mit kaputten Antworten (7): Ansicht hält
+PASS  Agent map mit kaputten Antworten: Agent arbeitet weiter, Entwurf und Prozess unverändert
+PASS  1 eingebaute Ansichten wurden wirklich zum Absturz gebracht
+SUMME 0 fehlgeschlagen
