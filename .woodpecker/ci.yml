@@ -1,4 +1,4 @@
-# Ersetzt GitHub Actions (Account-weite Budget-Sperre, hpmartini/DocBase#357): nur Lint + Typecheck, nur beim PR.
+# Ersetzt GitHub Actions (Account-weite Budget-Sperre, hpmartini/DocBase#357): Lint, Typecheck, Tests und Build, nur beim PR.
 when:
   - event: pull_request
     branch: main
@@ -28,3 +28,21 @@ steps:
     commands:
       - npm install -g bun@1.2.18
       - bunx tsc --noEmit
+
+  - name: test
+    image: node:20-bookworm
+    when:
+      - status: [success, failure]
+    commands:
+      - npm install -g bun@1.2.18
+      - bun run test:run
+      # Die Fälle aus #415 gezielt: bricht ab, wenn keiner läuft oder die kaputte Fixture nicht auffällt.
+      - bun run test:regression befehl
+
+  - name: build
+    image: node:20-bookworm
+    when:
+      - status: [success, failure]
+    commands:
+      - npm install -g bun@1.2.18
+      - bun run build

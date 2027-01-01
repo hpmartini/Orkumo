@@ -23,6 +23,7 @@
     "landing:serve": "bun landing/serve.ts",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:regression": "node scripts/review/regression.mjs",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",

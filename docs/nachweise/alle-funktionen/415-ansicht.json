@@ -1,0 +1,268 @@
+[
+  {
+    "lauf": 1,
+    "name": "Modus Board",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 1,
+    "name": "Modus Issues",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 1,
+    "name": "Modus Pull Requests",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 1,
+    "name": "Modus Code",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 1,
+    "name": "Modus Agent map",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 1,
+    "name": "Verlauf zurück/vor",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 1,
+    "name": "Terminal- und UI-Ansicht",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 2,
+    "name": "Modus Board",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 2,
+    "name": "Modus Issues",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 2,
+    "name": "Modus Pull Requests",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 2,
+    "name": "Modus Code",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 2,
+    "name": "Modus Agent map",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 2,
+    "name": "Verlauf zurück/vor",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  },
+  {
+    "lauf": 2,
+    "name": "Terminal- und UI-Ansicht",
+    "ok": true,
+    "before": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "after": {
+      "offen": true,
+      "entwurf": "Entwurf, der bleibt: Zeile eins",
+      "auswahl": "8-15",
+      "scroll": 58211
+    },
+    "lost": [],
+    "error": null
+  }
+]

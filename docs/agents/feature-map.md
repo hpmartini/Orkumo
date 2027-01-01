@@ -95,6 +95,24 @@ Further modes:
 - Code mode (`/code`): terminals, Web-IDE (VS Code), browser preview. Folder picker (`components/CodeView/FolderPicker.tsx`; model `codeTargets`/`codeRows` in `utils/codeTarget.ts`): contextApps + `/api/agents/repos` (home, agent dirs mark active worktrees); worktrees without an agent folder fold behind a toggle; `GET /api/apps` adds `missingWorktrees` (folders gone, still listed by git), which the picker leaves out; localStorage `devOrbitCodeRecent` (pick + successful open) and `devOrbitCodePickerFolds` (collapsed groups, `wt:<path>` expanded projects); Cmd/Ctrl+O opens it while Code mode is visible
 - /btw history (`server/services/btwStore.js`, `GET`/`POST /api/agents/btw/:sessionId`): answers are read from the pane screen by the UI and saved per session in `<data>/btw/`; `/clear` chains the new session id to the old (`paneResume` `pane-session-moved` → `link`, `<data>/btw/links.json` `{ new: old }`) and `GET` lists the whole chain; one entry per question (longer answer wins); questions whose answer was never captured come from `~/.claude/history.jsonl` (`/btw …` lines, cached by mtime+size) as `missing: true` entries, never stored.
 
+## Regressionsprüfung: Ansichtswechsel und Befehlsende (#415)
+
+Ein Einstieg für zwei Nutzerwege, nur mit künstlichen Daten: [`scripts/review/regression.mjs`](../../scripts/review/regression.mjs).
+
+```sh
+bun install
+PW=<Pfad zum Paket playwright mit Chromium> bun run test:regression   # beide Wege
+bun run test:regression befehl                                        # ohne Browser, läuft auch in der CI
+PW=… bun run test:regression ansicht                                  # baut die Oberfläche; WEB=<Build> spart das
+```
+
+| Weg       | Prüfung                                                                                                                                                     | Selektoren                                                                                     | Erwartet                                                                                                                                                 |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ansicht` | [`regression-ansicht.cjs`](../../scripts/review/regression-ansicht.cjs) über [`ansicht.sh`](../../scripts/review/ansicht.sh) (eigene Instanz, eigenes HOME) | `[data-agent-pane="long-1"][data-chat-pane]`, darin `textarea` und `[role=log]`; Gruppe `Mode` | Entwurf, Textauswahl, offener Agent und Platz im Verlauf (±4 px) bleiben über jeden Modus, den Verlauf des Browsers und Terminal-/UI-Ansicht; zwei Läufe |
+| `befehl`  | [`test/clearStatus.test.js`](../../test/clearStatus.test.js)                                                                                                | –                                                                                              | Nach `/clear` wartet der Agent, auch wenn seine Hintergrund-Shell läuft; Nachrichten gehen dann durch und werden in einem laufenden Zug gehalten         |
+
+Ausgabe: geprüfte Revision, dann je Schritt `BESTANDEN` oder `GESCHEITERT <Schritt>` (Ende 1). Fehlt etwas, steht dort `FEHLT` (Ende 2), nie `BESTANDEN`. Jeder Weg läuft auch mit kaputter Fixture (`REGRESSION_BREAK`), die auffallen muss.
+
 ## Environment Setup
 
 Optional `DEVORBIT_CODEX_HOMES=Label=path,Label=path` lists the Codex accounts for `/usage`. For live Claude limits, wrap the statusline: `statusLine.command` = `bash <repo>/scripts/claude-rate-limits-tap.sh <existing statusline command>`.
