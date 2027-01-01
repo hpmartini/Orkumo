@@ -70,6 +70,14 @@ const asked = (text) =>
   const hash = (part) => until(`Adresse ${part}`, () => page.url().includes(part));
   const dialog = page.getByRole('dialog').filter({ has: page.getByLabel('Task description') });
   const rowOf = (a) => page.locator(`[role="option"][data-session-id="${a.id}"]`).first();
+  // The list sorts by attention: while an agent works its row may change places
+  const settled = async (a) => {
+    await until(`${a.id} ruht`, async () => {
+      const now = (await agents()).find((x) => x.id === a.id);
+      return now && now.displayState !== 'working';
+    });
+    await wait(1500);
+  };
   const menu = async (a, item) => {
     await rowOf(a).click({ button: 'right' });
     await page.getByRole('menuitem', { name: item }).first().click();
@@ -97,9 +105,7 @@ const asked = (text) =>
       await page.getByRole('button', { name: 'Use path' }).click();
     }
     await dialog.getByLabel('Task description').fill(text);
-    await dialog
-      .getByRole('button', { name: /^(Start (chat|agent)|Dispatch and attach)/ })
-      .click();
+    await dialog.getByRole('button', { name: /^(Start (chat|agent)|Dispatch and attach)/ }).click();
     return until(
       `Agent „${text}“`,
       async () =>
@@ -126,10 +132,15 @@ const asked = (text) =>
     },
     'Agenten: kurz ansehen und antworten (Peek)': async () => {
       await menu(claude, /^Peek/);
-      await page.getByLabel('Reply to session').filter({ visible: true }).first().fill('Antwort aus der Vorschau');
+      await page
+        .getByLabel('Reply to session')
+        .filter({ visible: true })
+        .first()
+        .fill('Antwort aus der Vorschau');
       await page.getByLabel('Reply to session').filter({ visible: true }).first().press('Enter');
       await until('Antwort beim Agenten', () => asked('Antwort aus der Vorschau'), 40_000);
       await page.keyboard.press('Escape');
+      await settled(claude);
     },
     'Agenten: umbenennen': async () => {
       await menu(claude, /^Rename/);
@@ -151,7 +162,10 @@ const asked = (text) =>
       await shows('Pinned');
       await wait(1000); // the row moves into its group
       await rowOf(claude).click({ button: 'right' });
-      await page.getByRole('menuitem', { name: /^Unpin/ }).first().click();
+      await page
+        .getByRole('menuitem', { name: /^Unpin/ })
+        .first()
+        .click();
     },
     'Agenten: Session-ID kopieren': async () => {
       await menu(claude, /^Copy session id/);
@@ -169,7 +183,10 @@ const asked = (text) =>
     },
     'Agenten: nach Projekt gruppieren': async () => {
       const grouped = async (by) => {
-        await page.getByRole('button', { name: /^Group agents by/ }).first().click();
+        await page
+          .getByRole('button', { name: /^Group agents by/ })
+          .first()
+          .click();
         await page
           .getByRole('menuitemradio', { name: by })
           .or(page.getByRole('option', { name: by }))
@@ -183,14 +200,21 @@ const asked = (text) =>
     },
     'Agenten: Tastenkürzel-Übersicht': async () => {
       await button('More actions').click();
-      await page.getByRole('menuitem', { name: /shortcuts/i }).first().click();
+      await page
+        .getByRole('menuitem', { name: /shortcuts/i })
+        .first()
+        .click();
       await shows('Dispatch and attach immediately');
       await page.keyboard.press('Escape');
     },
     'Agenten: Einstellungen der Ansicht': async () => {
       await button('More actions').click();
-      await page.getByRole('menuitem', { name: /settings/i }).first().click();
+      await page
+        .getByRole('menuitem', { name: /settings/i })
+        .first()
+        .click();
       await shows('Agent view settings');
+      await wait(300);
       await page.keyboard.press('Escape');
     },
     'Agenten: falsche Cloud-Adresse wird erklärt': async () => {
@@ -199,18 +223,27 @@ const asked = (text) =>
       await button('Open').click();
       await shows('claude.ai/code');
       await box.fill('');
-      await until('Hinweis weg', async () =>
-        !(await page.getByText('Only https://claude.ai/code/').count())
+      await until(
+        'Hinweis weg',
+        async () => !(await page.getByText('Only https://claude.ai/code/').count())
       );
     },
     'Terminal: Ansicht wechseln und Tastatureingabe': async () => {
       await rowOf(claude).dblclick();
       const pane = page.locator('[data-agent-pane]').filter({ visible: true }).first();
       await pane.waitFor();
-      const ui = button('UI view', pane);
-      if (await ui.count()) await ui.click();
-      await button('Terminal view', pane).click();
-      await wait(1500);
+      await wait(1000);
+      // there and back, whichever the pane opened with
+      const names = ['UI view', 'Terminal view'];
+      if (await button('Terminal view', pane).count()) names.shift();
+      for (const name of names) {
+        await button(
+          name,
+          page.locator('[data-agent-pane]').filter({ visible: true }).first()
+        ).click();
+        await wait(800);
+      }
+      await wait(700);
       await page.keyboard.type('Eingabe am Terminal');
       await wait(300);
       await page.keyboard.press('Enter');
@@ -225,7 +258,12 @@ const asked = (text) =>
         .filter({ visible: true })
         .first()
         .click();
-      await until('Auswahl', () => page.getByText(/effort|medium|high/i).nth(1).isVisible());
+      await until('Auswahl', () =>
+        page
+          .getByText(/effort|medium|high/i)
+          .nth(1)
+          .isVisible()
+      );
       await page.keyboard.press('Escape');
     },
     'Chat: Nebenfrage (BTW) öffnet': async () => {
@@ -235,8 +273,14 @@ const asked = (text) =>
     },
     'Browser-Tab öffnen und Seite laden': async () => {
       await button('New browser tab').click();
-      const box = page.getByPlaceholder('Type an address and press Enter').filter({ visible: true });
-      const field = page.getByLabel('URL', { exact: true }).filter({ visible: true }).or(box).first();
+      const box = page
+        .getByPlaceholder('Type an address and press Enter')
+        .filter({ visible: true });
+      const field = page
+        .getByLabel('URL', { exact: true })
+        .filter({ visible: true })
+        .or(box)
+        .first();
       await field.fill(`http://127.0.0.1:${process.env.ORK_TEST_PORT || 4392}/api/health`);
       await field.press('Enter');
       await until('Seite im Browser-Tab', async () => {
@@ -245,8 +289,62 @@ const asked = (text) =>
         const view = shown.find((p) => p.url().endsWith('/api/health'));
         return view && (await view.evaluate(() => document.body.innerText)).includes('ok');
       });
+      const view = browser
+        .contexts()
+        .flatMap((c) => c.pages())
+        .find((p) => p.url().endsWith('/api/health'));
+      await button('Switch to Mobile viewport').click();
+      await until(
+        'Breite eines Telefons',
+        async () => (await view.evaluate(() => innerWidth)) < 480
+      );
+      await button('Switch to Desktop viewport').click();
       await button('Close browser').click();
-      await until('Tab zu', async () => !(await page.getByRole('tab', { name: /127\.0\.0\.1/ }).count()));
+      await until(
+        'Tab zu',
+        async () => !(await page.getByRole('tab', { name: /127\.0\.0\.1/ }).count())
+      );
+    },
+    'Meldung und Titelzähler, wenn ein Agent wartet': async () => {
+      await mode('Agents');
+      await rowOf(omp).dblclick();
+      await page.evaluate(() => {
+        window.__titles = new Set();
+        window.__toasts = '';
+        window.__watch = setInterval(() => {
+          window.__titles.add(document.title);
+          if (/is waiting for you/.test(document.body.innerText)) window.__toasts = 'ja';
+        }, 100);
+      });
+      await menu(claude, /^Peek/);
+      const reply = page.getByLabel('Reply to session').filter({ visible: true }).first();
+      await reply.fill('/model'); // opens a choice the agent waits with
+      await reply.press('Enter');
+      await page.keyboard.press('Escape');
+      await shows('waiting for you');
+      await wait(3000);
+      const seen = await page.evaluate(() => {
+        clearInterval(window.__watch);
+        return { titles: [...window.__titles], toast: window.__toasts };
+      });
+      expect(
+        seen.titles.some((t) => /1/.test(t)),
+        `Titel: ${seen.titles.join(' | ')}`
+      );
+      expect(seen.toast, 'keine Meldung in der App');
+      return seen.titles.at(-1);
+    },
+    'Agenten: neu starten (Respawn)': async () => {
+      const before = (await agents()).find((a) => a.id === claude.id).pid;
+      await menu(claude, /^Respawn/);
+      await until(
+        'neuer Prozess',
+        async () => {
+          const now = (await agents()).find((a) => a.id === claude.id);
+          return now?.pid && now.pid !== before;
+        },
+        40_000
+      );
     },
     'General Director: Dialog': async () => {
       await button('Open General Director').click();
@@ -264,7 +362,10 @@ const asked = (text) =>
     'Verbrauch: Zeitraum und Anbieter': async () => {
       await button('Open usage details').click();
       await hash('usage');
-      await button('Last 30 days').or(page.getByRole('radio', { name: 'Last 30 days' })).first().click();
+      await button('Last 30 days')
+        .or(page.getByRole('radio', { name: 'Last 30 days' }))
+        .first()
+        .click();
       await shows('Claude Code');
       await button('Back').click();
     },
@@ -272,8 +373,10 @@ const asked = (text) =>
     'Board: Karten filtern': async () => {
       await mode('Board');
       await page.getByLabel('Filter board').fill('README');
-      await until('nur eine Karte', async () =>
-        !(await page.getByText('Alte Skripte entfernen').filter({ visible: true }).count())
+      await until(
+        'nur eine Karte',
+        async () =>
+          !(await page.getByText('Alte Skripte entfernen').filter({ visible: true }).count())
       );
       await page.getByLabel('Filter board').fill('');
     },
@@ -306,16 +409,32 @@ const asked = (text) =>
       await button('New issue in Backlog').click();
       const form = page.getByRole('dialog').last();
       await form.getByLabel(/Title/).first().fill('Neues Issue per Klick');
-      await form.getByRole('button', { name: /Create/ }).first().click();
+      await form
+        .getByRole('button', { name: /Create/ })
+        .first()
+        .click();
       await until('Issue bei GitHub', () =>
         JSON.stringify(github()).includes('Neues Issue per Klick')
       );
       await shows('Neues Issue per Klick');
     },
+    'Board: Karte ziehen': async () => {
+      await page.keyboard.press('Escape');
+      const card = page.locator('[draggable="true"]').filter({ hasText: 'Neues Issue per Klick' });
+      await card
+        .first()
+        .dragTo(page.locator('[draggable="true"]').filter({ hasText: 'README ergänzen' }).first());
+      await until('neuer Status bei GitHub', () =>
+        github().issues.some((i) => i.number === 4 && i.status === 'st-1')
+      );
+    },
     'Issues: suchen und öffnen': async () => {
       await mode('Issues');
       await page.getByLabel('Search issues').fill('Skripte');
-      await page.getByRole('button', { name: /Alte Skripte entfernen/ }).first().click();
+      await page
+        .getByRole('button', { name: /Alte Skripte entfernen/ })
+        .first()
+        .click();
       await shows('Updated');
       await page.keyboard.press('Escape');
       await page.getByLabel('Search issues').fill('');
@@ -323,7 +442,10 @@ const asked = (text) =>
     // ---- weitere Ansichten
     'Code: Projektordner wählen': async () => {
       await mode('Code');
-      await page.getByRole('button', { name: /^Folder/ }).first().click();
+      await page
+        .getByRole('button', { name: /^Folder/ })
+        .first()
+        .click();
       await page.getByText('proj2', { exact: true }).filter({ visible: true }).last().click();
       await shows('proj2');
       await until(
@@ -331,6 +453,20 @@ const asked = (text) =>
         () => page.frames().some((f) => /folder=.*proj2/.test(f.url())),
         60_000
       );
+    },
+    'Code: der Editor im Hintergrund nimmt die Tastatur nicht': async () => {
+      await mode('Agents');
+      const box = page.getByPlaceholder('Cloud session ID or claude.ai/code URL');
+      await box.click();
+      // VS Code calls this when it finishes loading, whatever view is shown then
+      await page
+        .frames()
+        .find((f) => /folder=/.test(f.url()))
+        .evaluate(() => window.focus());
+      await wait(300);
+      await page.keyboard.type('bleibt hier');
+      expect((await box.inputValue()) === 'bleibt hier', `im Feld: „${await box.inputValue()}“`);
+      await box.fill('');
     },
     'Workflows: Ablauf ansehen': async () => {
       await mode('Workflows');
@@ -382,13 +518,19 @@ const asked = (text) =>
       await panel.getByPlaceholder('/Users/you/PROJECTS').fill('/gibt/es/nicht');
       await panel.getByRole('button', { name: 'Add', exact: true }).click();
       await until('Meldung', () =>
-        panel.getByText(/not exist|not found|invalid|no such/i).first().isVisible()
+        panel
+          .getByText(/not exist|not found|invalid|no such/i)
+          .first()
+          .isVisible()
       );
       await panel.getByPlaceholder('/Users/you/PROJECTS').fill('');
     },
     'Einstellungen: installierte Editoren': async () => {
       const panel = page.getByRole('dialog', { name: 'Admin Panel' });
-      await panel.getByText(/Visual Studio Code|VS Code|Cursor/).first().scrollIntoViewIfNeeded();
+      await panel
+        .getByText(/Visual Studio Code|VS Code|Cursor/)
+        .first()
+        .scrollIntoViewIfNeeded();
       await page.keyboard.press('Escape');
       await panel.waitFor({ state: 'detached' });
     },

@@ -394,12 +394,35 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
             .evaluateAll((l) => l.map((e) => e.dataset.agentPane))
         ).find((x) => !shells.has(x))
       );
+      // who takes the keyboard from the terminal, for the message of a failure
+      await page.evaluate(() => {
+        window.__focus = [];
+        const name = (el) =>
+          el?.tagName
+            ? `${el.tagName}.${String(el.className).slice(0, 40)}|${el.getAttribute('title') ?? el.getAttribute('aria-label') ?? ''}`
+            : String(el);
+        const started = Date.now();
+        for (const type of ['focusin', 'focusout', 'blur'])
+          window.addEventListener(
+            type,
+            (e) =>
+              window.__focus.push(
+                `${Date.now() - started} ${type} ${name(e.target)} > ${name(document.activeElement)}`
+              ),
+            true
+          );
+      });
       await paneOf(shell).first().click();
       await wait(1500);
       const proof = path.join(FX, `shell-${tag}`);
       await page.keyboard.type(`echo $((40+2)) > ${proof}`);
       await page.keyboard.press('Enter');
-      await until('Befehl ausgeführt', () => fs.readFileSync(proof, 'utf8').trim() === '42');
+      await until('Befehl ausgeführt', () => fs.readFileSync(proof, 'utf8').trim() === '42').catch(
+        async (error) => {
+          const seen = await page.evaluate(() => window.__focus);
+          throw new Error(`${error.message}; Fokus: ${JSON.stringify(seen)}`);
+        }
+      );
       await paneOf(shell)
         .getByRole('button', { name: /^Close/ })
         .first()
