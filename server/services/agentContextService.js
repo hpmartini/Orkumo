@@ -628,7 +628,12 @@ async function ghPulls(slug) {
 export function ghInfo(slug, quiet = false) {
   if (!githubPolling()) return Promise.resolve({ issues: null, pulls: null });
   const hit = ghCache.get(slug);
-  if (hit && Date.now() - hit.at < (quiet ? QUIET_MAX_AGE_MS : GH_TTL_MS)) return hit.promise;
+  const maxAge = quiet && !hit?.due ? QUIET_MAX_AGE_MS : GH_TTL_MS;
+  if (hit && Date.now() - hit.at < maxAge) {
+    // the change came too soon after the last read: the next call reads, even if all is quiet then
+    if (!quiet) hit.due = true;
+    return hit.promise;
+  }
   // Cache the in-flight promise so concurrent polls share one read
   const entry = { at: Date.now(), value: hit?.value ?? null, promise: null };
   entry.promise = Promise.all([ghIssues(slug), ghPulls(slug)]).then(

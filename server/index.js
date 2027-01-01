@@ -2416,7 +2416,9 @@ app.get('/api/agents/commands', async (req, res) => {
 
 app.get('/api/agents/repos', async (req, res) => {
   try {
-    const cwd = agentScopeCwd(req) || process.env.HOME;
+    const scope = agentScopeCwd(req);
+    const start = agentService.defaultStart();
+    const cwd = scope || os.homedir();
     const sessions = await agentService.listSessions({ all: true }).catch(() => []);
     const repos = await agentService.listRepos(cwd, sessions);
     // Configured scan directories and discovered apps are valid dispatch targets too
@@ -2427,7 +2429,13 @@ app.get('/api/agents/repos', async (req, res) => {
       }
     }
     // chats: where chats without a project run (#19), created on first use
-    res.json({ cwd, repos, home: os.homedir(), chats: ensureChatsDir() });
+    res.json({
+      cwd: scope || start.cwd,
+      repos,
+      home: os.homedir(),
+      homeAllowed: start.homeAllowed,
+      chats: ensureChatsDir(),
+    });
   } catch (error) {
     sendAgentError(res, error);
   }

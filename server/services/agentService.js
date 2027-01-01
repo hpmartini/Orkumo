@@ -40,7 +40,7 @@ import { paneIdOf } from '../../config/ptyEnv.js';
 import { withResumablePanes, forgetSession } from './paneResume.js';
 import { withFreshToken, pruneTokenSettings } from './sessionToken.js';
 import { orchestratorDir, isOrchestratorSession } from './orchestratorService.js';
-import { chatsDir } from './orkumoChats.js';
+import { chatsDir, ensureChatsDir } from './orkumoChats.js';
 import { agentWatchSources, createRefreshScheduler, watchSources } from './agentRefresh.js';
 
 /**
@@ -806,6 +806,19 @@ export function getAllowedDirectories() {
     return [...dirs, ...(dirs.length ? [orchestratorDir()] : []), chatsDir()];
   } catch {
     return [chatsDir()];
+  }
+}
+
+/**
+ * Where a start without a chosen folder goes: home when it is allowed, else the folder of chats
+ * without a project. `homeAllowed` tells the client not to offer a start the server would refuse.
+ */
+export function defaultStart(home = os.homedir()) {
+  try {
+    assertAllowedPath(home, getAllowedDirectories());
+    return { cwd: home, homeAllowed: true };
+  } catch {
+    return { cwd: ensureChatsDir(), homeAllowed: false };
   }
 }
 
