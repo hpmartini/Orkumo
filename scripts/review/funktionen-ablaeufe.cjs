@@ -261,6 +261,7 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
           ),
         `${API}/config`
       );
+      expect(sockets > 0, 'Abriss: keine offene Verbindung getroffen');
       expect(!answered, 'Abriss: das Fenster erreicht den Server noch');
       for (const id of working)
         await until(
@@ -270,10 +271,29 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
         );
       await during?.();
       await wait(Math.max(0, ms - (Date.now() - began)));
-      outage = `Abriss ${Math.round((Date.now() - began) / 1000)} s, ${sockets} Verbindungen getrennt${working.length ? ', Agent arbeitete' : ''}`;
+      outage = `Abriss ${Math.round((Date.now() - began) / 1000)} s, ${sockets} Verbindungen getrennt und wieder da${working.length ? ', Agent arbeitete' : ''}`;
     } finally {
       await offline(false);
     }
+    // the window finds its way back by itself
+    await until(
+      'Fenster wieder verbunden',
+      async () => {
+        const open = await Promise.all(
+          page
+            .frames()
+            .map((frame) =>
+              frame
+                .evaluate(
+                  () => [...(window.__sockets ?? [])].filter((s) => s.readyState === 1).length
+                )
+                .catch(() => 0)
+            )
+        );
+        return open.reduce((sum, n) => sum + n, 0) > 0;
+      },
+      60_000
+    );
   };
   // a command that keeps an agent in its turn long enough to be cut off in it
   const SLOW = "perl -e 'sleep 9'";
