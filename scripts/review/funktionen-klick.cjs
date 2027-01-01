@@ -653,6 +653,26 @@ const asked = (text) =>
         'Fehler weg',
         async () => !(await page.getByText('does not answer').filter({ visible: true }).count())
       );
+      // the board keeps its cards, names the reason and recovers with the same button
+      await mode('Board');
+      const reload = page.getByTitle(/Reload from GitHub$/).filter({ visible: true });
+      const failed = page.getByText('Refresh failed').filter({ visible: true });
+      const card = page.getByText('Antwort auf die große Frage prüfen').first();
+      await card.waitFor();
+      await offline(true);
+      try {
+        await reload.click();
+        await failed.waitFor();
+        const why = await failed.getAttribute('title');
+        expect(/the Orkumo server does not answer/.test(why), `Board nennt: ${why}`);
+        expect(await card.isVisible(), 'die Karten sind weg');
+        await picture('offline-board.png');
+      } finally {
+        await offline(false);
+      }
+      await reload.click();
+      await failed.waitFor({ state: 'detached' });
+      expect(await card.isVisible(), 'die Karten kamen nicht wieder');
     },
     // ---- übrige Bedienelemente
     'Cluster: Rechner, Agenten, zurück zu den Tabs': async () => {

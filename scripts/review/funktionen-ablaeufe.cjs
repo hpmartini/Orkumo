@@ -227,7 +227,13 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
       await until(`${id} gelöscht`, async () => !(await find(id)));
     }
   };
-  const cut = async (ms) => {
+  /**
+   * Cuts the window off the server: every open socket of it drops and requests fail, while the agents
+   * (own processes) run on. Waits for `during`, at least `ms`, and proves that it was cut: an outage
+   * that does not hit anything throws. `working`: agents that must be in a turn meanwhile.
+   */
+  let outage = '';
+  const cut = async (ms, { working = [], during } = {}) => {
     const offline = (value) =>
       cdp.send('Network.emulateNetworkConditions', {
         offline: value,
@@ -236,8 +242,50 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
         uploadThroughput: -1,
       });
     await offline(true);
-    await wait(ms);
-    await offline(false);
+    try {
+      const began = Date.now();
+      let sockets = 0;
+      for (const frame of page.frames())
+        sockets += await frame
+          .evaluate(() => {
+            const open = [...(window.__sockets ?? [])].filter((s) => s.readyState === 1);
+            open.forEach((s) => s.close());
+            return open.length;
+          })
+          .catch(() => 0);
+      const answered = await page.evaluate(
+        (url) =>
+          fetch(url).then(
+            () => true,
+            () => false
+          ),
+        `${API}/config`
+      );
+      expect(!answered, 'Abriss: das Fenster erreicht den Server noch');
+      for (const id of working)
+        await until(
+          `Abriss, während ${id} arbeitet`,
+          async () => (await find(id))?.displayState === 'working',
+          15_000
+        );
+      await during?.();
+      await wait(Math.max(0, ms - (Date.now() - began)));
+      outage = `Abriss ${Math.round((Date.now() - began) / 1000)} s, ${sockets} Verbindungen getrennt${working.length ? ', Agent arbeitete' : ''}`;
+    } finally {
+      await offline(false);
+    }
+  };
+  // a command that keeps an agent in its turn long enough to be cut off in it
+  const SLOW = "perl -e 'sleep 9'";
+  const rememberSockets = () => {
+    if (window.__sockets) return;
+    window.__sockets = new Set();
+    window.WebSocket = class extends window.WebSocket {
+      constructor(...args) {
+        super(...args);
+        window.__sockets.add(this);
+      }
+    };
   };
 
   const toggle = page.getByRole('switch', { name: 'Interactive sessions' });
@@ -262,8 +310,12 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
       await sees(id, 'Antwort');
       const branch = `pr-${tag}`;
       const pr = `gh pr create --title 'Zahl geprüft ${tag}' --body 'Closes #1' --head ${branch}`;
-      if (round === 2) setTimeout(() => cut(5000), 300);
-      await say(id, `${tag} bitte RUN<git checkout -q -b ${branch} && ${pr}>`);
+      const slow = round === 2 ? `${SLOW} && ` : '';
+      await say(id, `${tag} bitte RUN<${slow}git checkout -q -b ${branch} && ${pr}>`);
+      if (round === 2) {
+        await cut(5000, { working: [id] });
+        await sees(id, `${tag} bitte`);
+      }
       const pull = await until('Pull Request angelegt', () =>
         github().pulls?.find((p) => p.head === branch)
       );
@@ -345,9 +397,10 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
       await until('beide nebeneinander', both);
       await open(a);
       await open(b);
-      if (round === 2) setTimeout(() => cut(4000), 200);
-      await say(a, `${tag} nur links`);
-      await say(b, `${tag} nur rechts`);
+      const slow = round === 2 ? ` RUN<${SLOW}>` : '';
+      await say(a, `${tag} nur links${slow}`);
+      await say(b, `${tag} nur rechts${slow}`);
+      if (round === 2) await cut(4000, { working: [a, b] });
       await idle(a);
       await idle(b);
       await page.reload();
@@ -369,7 +422,6 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
       await until('Code', () => asked(`${tag} Code`));
       await idle(id);
       await mode('Code');
-      if (round === 2) await cut(3000);
       await page
         .getByRole('button', { name: /Folder|Open a project/ })
         .first()
@@ -381,6 +433,12 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
         60_000
       );
       await editor.getByText('index.ts').first().waitFor({ timeout: 60_000 });
+      if (round === 2) {
+        // the editor was loaded: it finds its server again and opens a file
+        await cut(4000);
+        await editor.getByText('index.ts').first().dblclick();
+        await editor.getByRole('tab', { name: /index\.ts/ }).waitFor({ timeout: 60_000 });
+      }
       await mode('Agents');
       const shells = new Set(
         await page
@@ -440,11 +498,16 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
       await menu(id, /^Mark as orchestrator/);
       await until('als Orchestrator markiert', async () => (await find(id))?.orchestrator);
       await idle(id);
-      if (round === 2) await cut(3000);
-      orkumo(['send', (await find(id)).id, `${tag} Nachricht von außen`]);
-      await until('Nachricht angekommen', () =>
-        given().some((r) => r.given.some((t) => t.includes(`${tag} Nachricht von außen`)))
-      );
+      const message = async () => {
+        orkumo(['send', (await find(id)).id, `${tag} Nachricht von außen`]);
+        await until('Nachricht angekommen', () => asked(`${tag} Nachricht von außen`));
+      };
+      if (round === 2) {
+        // it arrives while the window is cut off, and the window shows it afterwards
+        await open(id);
+        await cut(3000, { during: message });
+        await sees(id, `${tag} Nachricht von außen`);
+      } else await message();
       await idle(id);
       const calls = path.join(FX, 'mw.log'); // written by the first call
       const log = () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8') : '');
@@ -479,9 +542,22 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
 
   // ---- after the restart: what was open and typed before
   let failed = 0;
-  if (PHASE === 2 && fs.existsSync(KEEP)) {
-    const kept = JSON.parse(fs.readFileSync(KEEP, 'utf8'));
+  // without what part 1 left there is nothing to compare: that is a failure, no pass
+  if (PHASE === 2 && !process.env.ONLY) {
     try {
+      expect(fs.existsSync(KEEP), 'Teil 1 hat keinen Stand vor dem Neustart hinterlassen');
+      const kept = JSON.parse(fs.readFileSync(KEEP, 'utf8'));
+      // nothing clicked yet: the app itself brings the tab back, in front
+      await until(
+        'Tab nach Neustart ohne Klick vorn',
+        async () => (await paneOf(kept.id).filter({ visible: true }).count()) === 1,
+        60_000
+      );
+      const front = await page.locator('[role="tab"][aria-selected="true"]').allInnerTexts();
+      expect(
+        front.some((text) => text.trim() === kept.tab),
+        `vorn ist ${JSON.stringify(front)}, nicht „${kept.tab}“`
+      );
       await until('Agent nach Neustart', async () => (await find(kept.id))?.sessionId, 60_000);
       await open(kept.id);
       const value = await until('Entwurf nach Neustart', () =>
@@ -493,7 +569,9 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
       expect(await interactive(), 'Schalter „Interactive sessions“ zurückgefallen');
       await toggle.click();
       await page.screenshot({ path: path.join(OUT, 'nach-neustart.png') });
-      note(`PASS  Neustart: Fenster, Sitzung, Verlauf, Entwurf und Einstellung sind da`);
+      note(
+        `PASS  Neustart: Tab ohne Klick vorn, Sitzung, Verlauf, Entwurf und Einstellung sind da`
+      );
       await chatOf(kept.id).locator('textarea').first().fill('');
       await stop(kept.id);
     } catch (error) {
@@ -503,6 +581,10 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
     }
   }
 
+  // the sockets of the window, so an outage can drop them (from the next load on, also in frames)
+  await page.addInitScript(rememberSockets);
+  await page.reload();
+  await page.getByRole('group', { name: 'Mode' }).waitFor();
   const names = (process.env.ONLY || Object.keys(flows).join(',')).split(',');
   for (const round of ROUNDS) {
     if (round === 3) {
@@ -525,10 +607,12 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
       const started = Date.now();
       await startFilm();
       let line;
+      outage = '';
       try {
         const result = await flows[name](tag, round);
+        expect(round !== 2 || outage, 'Runde 2 ohne Abriss');
         expect(!errors.length, `Seitenfehler ${errors.join(' | ')}`);
-        line = `PASS  Teil ${PHASE}, Runde ${round}, ${name}: ${result}`;
+        line = `PASS  Teil ${PHASE}, Runde ${round}, ${name}: ${result}${outage && `; ${outage}`}`;
       } catch (error) {
         failed++;
         await page.screenshot({ path: path.join(OUT, `fehler-${PHASE}-${round}-${name}.png`) });
@@ -552,9 +636,12 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
     await chatOf(id).locator('textarea').first().fill(draft);
     if (!(await interactive())) await toggle.click();
     await wait(2500);
+    const tab = (
+      await page.locator('[role="tab"][aria-selected="true"]').first().innerText()
+    ).trim();
     fs.writeFileSync(
       KEEP,
-      JSON.stringify({ id, sessionId, draft, said: 'bleibt über den Neustart' })
+      JSON.stringify({ id, sessionId, draft, tab, said: 'bleibt über den Neustart' })
     );
   }
   note(`SUMME ${failed} fehlgeschlagen`);

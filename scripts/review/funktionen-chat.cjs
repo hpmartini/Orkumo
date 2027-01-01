@@ -92,13 +92,11 @@ const check = (id, ok, detail) => {
     .split('\n')
     .filter((l) => l.includes('Spawning shell') && l.includes('/omp')).length;
   await shot('omp-start-gescheitert');
-  check('omp-Start scheitert einmal und sagt es', starts === 1, {
-    starts,
-    meldung: await page
-      .getByText(/ended right after starting/)
-      .filter({ visible: true })
-      .count(),
-  });
+  const meldung = await page
+    .getByText(/ended right after starting/)
+    .filter({ visible: true })
+    .count();
+  check('omp-Start scheitert einmal und sagt es', starts === 1 && meldung > 0, { starts, meldung });
 
   // ---- #356: a sub-agent of a Claude session, its transcript written while the view is open
   const long = '5c7a1d2e-3f40-4b5c-9d6e-7f8091a2b3c4';
@@ -156,6 +154,7 @@ const check = (id, ok, detail) => {
   });
   fs.writeFileSync(path.join(OUT, 'chat.txt'), `${lines.join('\n')}\n`);
   await browser.close(); // only disconnects
+  process.exit(lines.some((line) => line.startsWith('FAIL')) ? 1 : 0);
 })().catch((e) => {
   console.error(e);
   process.exit(1);
