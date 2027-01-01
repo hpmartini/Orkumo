@@ -9,6 +9,7 @@
  * A module that fails to load is logged and skipped; load() never throws.
  */
 
+import { AsyncLocalStorage } from 'async_hooks';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -40,6 +41,9 @@ const RESERVED_IDS = new Set([
 export function getModulesDir() {
   return process.env.DEVHUB_PREMIUM_DIR || path.join(getDataPath(), 'modules');
 }
+
+/** The module whose code runs, also in the timers and events it started: `{ id, entry }` */
+const running = new AsyncLocalStorage();
 
 /** Validated `mode` of a module (only the documented fields), or undefined */
 function parseMode({ mode, ui }) {
@@ -205,7 +209,7 @@ export function createModuleHost({
 
   router.use((req, res, next) => modules(req, res, next));
 
-  async function loadOne(dir, entry) {
+  async function loadOne(dir, entry, scope) {
     const moduleDir = path.join(dir, entry);
     // A new URL per generation: Node caches ES modules per URL, so a reload re-evaluates index.js
     const url = `${pathToFileURL(path.join(moduleDir, 'index.js')).href}?v=${generation}`;
@@ -227,6 +231,7 @@ export function createModuleHost({
       validateProvider(mod.workflow);
     }
 
+    scope.id = mod.id;
     const moduleRouter = express.Router();
     let uiFile = null;
     if (mod.ui !== undefined) {
@@ -286,9 +291,13 @@ export function createModuleHost({
     }
 
     // Mount only after register succeeded: a failing module leaves no route or hook behind.
-    modules.use(`/${mod.id}`, moduleRouter);
-    if (onUpgrade) upgradeHandlers.set(mod.id, onUpgrade);
-    const removeAuthorizers = authorizers.map(addAuthorizer);
+    const within =
+      (fn) =>
+      (...args) =>
+        running.run(scope, fn, ...args);
+    modules.use(`/${mod.id}`, within(moduleRouter));
+    if (onUpgrade) upgradeHandlers.set(mod.id, within(onUpgrade));
+    const removeAuthorizers = authorizers.map((fn) => addAuthorizer(within(fn)));
     if (mod.workflow !== undefined) setProvider(mod.workflow);
     const dispose = async () => {
       removeAuthorizers.forEach((remove) => remove());
@@ -367,8 +376,9 @@ export function createModuleHost({
     for (const entry of entries) {
       if (!fs.existsSync(path.join(dir, entry, 'index.js'))) continue;
       const version = readVersion(path.join(dir, entry));
+      const scope = { id: null, entry };
       try {
-        await loadOne(dir, entry);
+        await running.run(scope, loadOne, dir, entry, scope);
         const { id, name, version: own, settings } = loaded[loaded.length - 1];
         results.push({
           entry,
@@ -388,7 +398,8 @@ export function createModuleHost({
 
   /**
    * An uncaught error: the module whose code threw it, or null (the host's own). The first frame
-   * outside Node and node_modules decides. Its row shows the error, the other modules keep running.
+   * outside Node and node_modules decides; without one (`throw 'text'`, a socket error nobody
+   * handled) the module whose code started the timer or event does. Its row shows the error, the other modules keep running.
    * @returns {string | null} module id
    */
   const noteCrash = (error) => {
@@ -396,12 +407,15 @@ export function createModuleHost({
       .split('\n')
       .slice(1)
       .find((line) => !/\(?node:/.test(line) && !/[\\/]node_modules[\\/]/.test(line));
-    const owner = frame && loaded.find((m) => m.urls.some((url) => frame.includes(url)));
+    const owner = frame
+      ? loaded.find((m) => m.urls.some((url) => frame.includes(url)))
+      : running.getStore();
     if (!owner) return null;
-    const row = results.find((r) => r.id === owner.id);
-    if (row) Object.assign(row, { status: 'error', error: String(error.message ?? error) });
-    logger.error(`Module "${owner.id}" threw outside a request:`, error);
-    return owner.id;
+    const id = owner.id ?? owner.entry;
+    const row = results.find((r) => (r.id ?? r.entry) === id);
+    if (row) Object.assign(row, { status: 'error', error: String(error?.message ?? error) });
+    logger.error(`Module "${id}" threw outside a request:`, error);
+    return id;
   };
 
   /** WebSocket upgrade handler of module `id` (ctx.onUpgrade), or undefined */

@@ -43,6 +43,20 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
+/** What the host says about the next uncaught error, asked in its handler like server/index.js */
+const crashOf = async (cause) => {
+  const noted = new Promise((resolve) => {
+    const before = process.listeners('uncaughtException');
+    process.removeAllListeners('uncaughtException');
+    process.once('uncaughtException', (error) => {
+      before.forEach((listener) => process.on('uncaughtException', listener));
+      resolve(host.noteCrash(error));
+    });
+  });
+  await cause();
+  return noted;
+};
+
 describe('moduleLoader', () => {
   it('without a modules directory: empty list, no routes', async () => {
     const { loaded, get } = await start(path.join(os.tmpdir(), 'orkumo-does-not-exist'));
@@ -53,16 +67,7 @@ describe('moduleLoader', () => {
 
   it('an error a module timer throws is pinned on that module; the others and the host run on', async () => {
     const { get } = await start(fixture('absturz'));
-    const thrown = new Promise((resolve) => {
-      const before = process.listeners('uncaughtException');
-      process.removeAllListeners('uncaughtException');
-      process.once('uncaughtException', (error) => {
-        before.forEach((listener) => process.on('uncaughtException', listener));
-        resolve(error);
-      });
-    });
-    await get('/ticker/boom');
-    expect(host.noteCrash(await thrown)).toBe('ticker');
+    expect(await crashOf(() => get('/ticker/boom'))).toBe('ticker');
     expect(await (await get('/ruhig/ping')).json()).toEqual({ ok: true });
     const rows = await (await get('/_status')).json();
     expect(rows.find((r) => r.id === 'ticker')).toMatchObject({
@@ -72,6 +77,20 @@ describe('moduleLoader', () => {
     expect(rows.find((r) => r.id === 'ruhig')).toMatchObject({ status: 'loaded' });
     expect(host.noteCrash(new Error('host error'))).toBeNull();
     expect(host.noteCrash('no error object')).toBeNull();
+  });
+
+  it.each([
+    ['boom-text', 'plain text'],
+    ['boom-socket', /ECONNREFUSED/],
+  ])('an error without a line of the module is pinned on it too (%s)', async (route, text) => {
+    const { get } = await start(fixture('absturz'));
+    expect(await crashOf(() => get(`/ticker/${route}`))).toBe('ticker');
+    const rows = await (await get('/_status')).json();
+    expect(rows.find((r) => r.id === 'ticker')).toMatchObject({
+      status: 'error',
+      error: expect.stringMatching(text),
+    });
+    expect(rows.find((r) => r.id === 'ruhig')).toMatchObject({ status: 'loaded' });
   });
 
   it('lists the placeholder and serves its route; broken modules are skipped', async () => {
