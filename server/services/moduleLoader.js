@@ -42,6 +42,15 @@ export function getModulesDir() {
   return process.env.DEVHUB_PREMIUM_DIR || path.join(getDataPath(), 'modules');
 }
 
+/** Text of a thrown value: also one that has no text (`Object.create(null)`, a throwing getter) */
+function thrownText(error) {
+  try {
+    return String(error?.message ?? error);
+  } catch {
+    return 'threw a value without a message';
+  }
+}
+
 /** The module whose code runs, also in the timers and events it started: `{ id, entry }` */
 const running = new AsyncLocalStorage();
 
@@ -298,7 +307,12 @@ export function createModuleHost({
     modules.use(`/${mod.id}`, within(moduleRouter));
     if (onUpgrade) upgradeHandlers.set(mod.id, within(onUpgrade));
     const removeAuthorizers = authorizers.map((fn) => addAuthorizer(within(fn)));
-    if (mod.workflow !== undefined) setProvider(mod.workflow);
+    if (mod.workflow !== undefined) {
+      const workflow = Object.create(mod.workflow);
+      for (const name of ['annotate', 'start', 'go'])
+        if (mod.workflow[name]) workflow[name] = within(mod.workflow[name].bind(mod.workflow));
+      setProvider(workflow);
+    }
     const dispose = async () => {
       removeAuthorizers.forEach((remove) => remove());
       if (mod.workflow !== undefined) setProvider(null);
@@ -403,7 +417,13 @@ export function createModuleHost({
    * @returns {string | null} module id
    */
   const noteCrash = (error) => {
-    const frame = String(error?.stack ?? '')
+    let stack = '';
+    try {
+      stack = String(error?.stack ?? '');
+    } catch {
+      // no readable stack: as without one
+    }
+    const frame = stack
       .split('\n')
       .slice(1)
       .find((line) => !/\(?node:/.test(line) && !/[\\/]node_modules[\\/]/.test(line));
@@ -413,8 +433,8 @@ export function createModuleHost({
     if (!owner) return null;
     const id = owner.id ?? owner.entry;
     const row = results.find((r) => (r.id ?? r.entry) === id);
-    if (row) Object.assign(row, { status: 'error', error: String(error?.message ?? error) });
-    logger.error(`Module "${id}" threw outside a request:`, error);
+    if (row) Object.assign(row, { status: 'error', error: thrownText(error) });
+    logger.error(`Module "${id}" threw outside a request:`, stack || thrownText(error));
     return id;
   };
 

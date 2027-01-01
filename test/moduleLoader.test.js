@@ -81,6 +81,7 @@ describe('moduleLoader', () => {
 
   it.each([
     ['boom-text', 'plain text'],
+    ['boom-bare', /without a message/],
     ['boom-socket', /ECONNREFUSED/],
   ])('an error without a line of the module is pinned on it too (%s)', async (route, text) => {
     const { get } = await start(fixture('absturz'));
@@ -91,6 +92,11 @@ describe('moduleLoader', () => {
       error: expect.stringMatching(text),
     });
     expect(rows.find((r) => r.id === 'ruhig')).toMatchObject({ status: 'loaded' });
+  });
+
+  it('an error from a timer of a workflow callback is pinned on its module', async () => {
+    await start(fixture('absturz-workflow'));
+    expect(await crashOf(() => getProvider().annotate({}, null))).toBe('flow');
   });
 
   it('lists the placeholder and serves its route; broken modules are skipped', async () => {

@@ -20,6 +20,12 @@ export default {
       }, 5);
       res.json({ ok: true });
     });
+    ctx.router.get('/boom-bare', (_req, res) => {
+      setTimeout(() => {
+        throw Object.create(null);
+      }, 5);
+      res.json({ ok: true });
+    });
     ctx.router.get('/boom-socket', (_req, res) => {
       net.connect(1, '127.0.0.1');
       res.json({ ok: true });
