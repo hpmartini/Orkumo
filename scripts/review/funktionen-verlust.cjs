@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global window, document, PerformanceObserver */
 // What gets lost or moves by itself (contract A-164, AC-6): the same steps against the packaged app before
 // and after the work. Every line is a measured value and whether it is a loss; the exit code counts losses.
 // Usage: PW=<playwright> node scripts/review/funktionen-verlust.cjs <cdpPort> <fixture> <out>

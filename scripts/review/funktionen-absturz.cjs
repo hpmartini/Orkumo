@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global window, sessionStorage, Response */
 // A crash stays where it happens, in the packaged app (contract A-164, AC-5), while an agent works:
 //   server    a timer of the module "ticker" throws: server, agents, other modules answer on
 //   module    the view of "ticker" dies: its area says so, "ruhig" next to it runs, "Load again" works

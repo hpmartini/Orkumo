@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global window, document */
 // Five whole workflows in a packaged app, clicked like a user does (contract A-164, AC-4), with the real
 // claude and omp against the local model stub (funktionen-lauf.sh, CLI=echt GITHUB=stub):
 //   issue     board issue -> start agent -> watch -> step in -> pull request -> clean up

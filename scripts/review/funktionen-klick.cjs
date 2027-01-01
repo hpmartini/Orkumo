@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global window, document, innerWidth */
 // Every single function of the packaged app by click or key, one proof each (contract A-164, AC-1/AC-2).
 // The five whole workflows are in funktionen-ablaeufe.cjs, crashes in funktionen-absturz.cjs; this one
 // covers what those do not touch. Fixture: real claude and omp with the model stub, GitHub stub.

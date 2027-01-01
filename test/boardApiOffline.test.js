@@ -1,3 +1,4 @@
+/* global DOMException */
 import { afterEach, expect, it, vi } from 'vitest';
 import { request } from '../services/boardApi';
 

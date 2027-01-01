@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/* global document, window, Event */
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { keepFocusFromHiddenFrames } from '../utils/hiddenFrameFocus';
 
