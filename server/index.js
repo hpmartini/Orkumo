@@ -89,6 +89,7 @@ import * as chatStatus from './services/chatStatus.js';
 import { ompSkillsArgs } from './services/ompSkills.js';
 import { getSelfDnsName, getServeUrl } from './services/tailscale.js';
 import { webApp } from './services/webApp.js';
+import { isAgentRead } from './services/agentLimits.js';
 import * as remoteAccess from './services/remoteAccess.js';
 import {
   codeServerArgs,
@@ -1528,6 +1529,10 @@ const agentLimiter = rateLimit({
   windowMs: RATE_LIMIT.windowMs,
   max: 60,
   message: { error: 'Too many agent operations, please slow down' },
+  // Counts what changes something. Reads stay under the general limit above: a window with 20
+  // agents reads more than 60 times a minute by itself (contexts, servers, one view per open pane),
+  // and then an open chat stayed empty or a stop was refused
+  skip: isAgentRead,
 });
 
 function sendAgentError(res, error) {
