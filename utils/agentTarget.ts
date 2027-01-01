@@ -40,16 +40,38 @@ export function useAgentTarget(): string {
   return useSyncExternalStore(subscribeAgentTarget, getAgentTarget);
 }
 
+/**
+ * A terminal's row id is its process id, so two machines can list the same one. A peer's gets its
+ * instance appended (`interactive-4711@/modules/mesh/peer/laptop`): one id, one session, also as a
+ * tab or a key in the page, and it names its instance after a reload. Job ids, transcript uuids and
+ * pane ids are random and stay as they are. API paths and bodies carry the peer's own id (`serverId`).
+ */
+const PID_ROW = /^interactive-\d{1,7}$/;
+export const rowIdOn = (id: string, target: string): string =>
+  target && PID_ROW.test(id) ? `${id}@${target}` : id;
+
+/** The id as the session's own instance knows it */
+export const serverId = (id: string): string => id.replace(/@\/modules\/.*$/, '');
+
 /** First target an id was seen on wins: a later list from another instance never moves a tab */
-// shortcut: keyed by id alone; claude job ids are random, so an id on two instances does not
-// happen in practice. Key by target+id once ids can collide (e.g. instance-local counters).
 export function pinTarget(id: string, target: string): void {
   if (id && !pinned.has(id)) pinned.set(id, target);
 }
 
+/** Target a session, pane or chat id was seen on; undefined when it was not */
+export function pinnedTarget(id: string): string | undefined {
+  const named = id.slice(serverId(id).length + 1);
+  return named && isAgentTarget(named) ? named : pinned.get(id);
+}
+
+/** Instances other than this machine whose sessions the page shows */
+export const peerTargets = (): string[] => [
+  ...new Set([...pinned.values(), current].filter(Boolean)),
+];
+
 /** Target of a session/chat id; ids never seen (new dispatch, `dispatch` path words) use the current one */
 export function targetOf(id: string): string {
-  return pinned.get(id) ?? current;
+  return pinnedTarget(id) ?? current;
 }
 
 // `/agents/<id>/...` and `/agents/chat/<id>/...`
@@ -60,7 +82,8 @@ const ID_IN_PATH = /^\/agents\/(?:chat\/(?=[^/?]+\/|[^/?]+$))?([^/?]+)/;
  * in the path, else the current target
  */
 export function agentApiUrl(path: string, id = ID_IN_PATH.exec(path)?.[1]): string {
-  return `${API_BASE_URL}${id ? targetOf(decodeURIComponent(id)) : current}${path}`;
+  const target = id ? targetOf(decodeURIComponent(id)) : current;
+  return `${API_BASE_URL}${target}${path.replace(/%40%2Fmodules%2F[^/?&]*/g, '')}`;
 }
 
 /** PTY WebSocket URL for a session's pane */

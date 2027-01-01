@@ -10,6 +10,7 @@ import {
   agentWsUrl,
   getAgentTarget,
   pinTarget,
+  serverId,
   targetOf,
   useAgentTarget,
 } from '../utils/agentTarget';
@@ -34,10 +35,10 @@ export function buildAttachUrl(
   cwd: string,
   cols: number,
   rows: number,
-  cliArgs: string[] = ['attach', sessionId],
+  cliArgs: string[] = ['attach', serverId(sessionId)],
   command: NonNullable<AgentSession['ptyCommand']> = 'claude'
 ): string {
-  const ptySession = `agent-${sessionId}-${Date.now()}`;
+  const ptySession = `agent-${serverId(sessionId)}-${Date.now()}`;
   const args = encodeURIComponent(JSON.stringify(cliArgs));
   return `${agentWsUrl(sessionId)}?sessionId=${ptySession}&cwd=${encodeURIComponent(cwd)}&cols=${cols}&rows=${rows}&command=${command}&args=${args}`;
 }

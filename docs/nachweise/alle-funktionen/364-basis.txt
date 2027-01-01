@@ -1,0 +1,7 @@
+PASS  dieser Mac: eigene Rolle am Eintrag  {}
+FAIL  Nachbar: Rolle des Nachbarn am Eintrag  {"eigeneRolleSichtbar":0}
+FAIL  Markierung entfernen ändert den Nachbarn  {"grund":"nicht als Orchestrator gezeigt"}
+PASS  Markieren landet beim Nachbarn  {"nachbar":{"orchestrators":["22222222-bbbb-4bbb-8bbb-222222222222"],"orchestratorRoles":{"22222222-bbbb-4bbb-8bbb-222222222222":"rolle-dort"}}}
+FAIL  dieser Mac bleibt unverändert  {"vorher":{"orchestrators":["11111111-aaaa-4aaa-8aaa-111111111111"],"orchestratorRoles":{"11111111-aaaa-4aaa-8aaa-111111111111":"rolle-hier"}},"nachher":{"orchestrators":["11111111-aaaa-4aaa-8aaa-111111111111","22222222-bbbb-4bbb-8bbb-222222222222"],"orchestratorRoles":{"11111111-aaaa-4aaa-8aaa-111111111111":"rolle-hier"}}}
+FAIL  Rolle landet beim Nachbarn  {"nachbar":{"22222222-bbbb-4bbb-8bbb-222222222222":"rolle-dort"}}
+PASS  zurück: eigene Rolle, kein Eintrag des Nachbarn  {}
