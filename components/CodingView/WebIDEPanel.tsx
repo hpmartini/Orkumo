@@ -323,62 +323,65 @@ export const WebIDEPanel = ({
   }, []);
 
   // Validate that a path is safe and within allowed directories
-  const validatePath = useCallback((path: string): boolean => {
-    const normalizedPath = path.replace(/\\/g, '/');
+  const validatePath = useCallback(
+    (path: string): boolean => {
+      const normalizedPath = path.replace(/\\/g, '/');
 
-    // Check for path traversal attempts
-    if (normalizedPath.includes('..')) {
-      console.error(`[WebIDEPanel] Path traversal attempt blocked: ${path}`);
-      return false;
-    }
+      // Check for path traversal attempts
+      if (normalizedPath.includes('..')) {
+        console.error(`[WebIDEPanel] Path traversal attempt blocked: ${path}`);
+        return false;
+      }
 
-    // Deny access to sensitive directories (security-critical)
-    // These patterns protect SSH keys, cloud credentials, and other secrets
-    const deniedPatterns = [
-      '/.ssh/',
-      '/.aws/',
-      '/.config/gcloud/',
-      '/.kube/',
-      '/.docker/',
-      '/.gnupg/',
-      '/.password-store/',
-      '/credentials',
-      '/secrets',
-      '/.npmrc',
-      '/.pypirc',
-      '/.gitconfig',
-    ];
+      // Deny access to sensitive directories (security-critical)
+      // These patterns protect SSH keys, cloud credentials, and other secrets
+      const deniedPatterns = [
+        '/.ssh/',
+        '/.aws/',
+        '/.config/gcloud/',
+        '/.kube/',
+        '/.docker/',
+        '/.gnupg/',
+        '/.password-store/',
+        '/credentials',
+        '/secrets',
+        '/.npmrc',
+        '/.pypirc',
+        '/.gitconfig',
+      ];
 
-    const isDenied = deniedPatterns.some((pattern) => normalizedPath.includes(pattern));
-    if (isDenied) {
-      console.error(`[WebIDEPanel] Access to sensitive directory blocked: ${path}`);
-      return false;
-    }
+      const isDenied = deniedPatterns.some((pattern) => normalizedPath.includes(pattern));
+      if (isDenied) {
+        console.error(`[WebIDEPanel] Access to sensitive directory blocked: ${path}`);
+        return false;
+      }
 
-    // Through the proxy the folder is on the connected instance (or this server in socket mode), a
-    // Linux box whose projects live anywhere (/opt, /srv, /home/<user>): any absolute path there
-    if (viaProxy) return normalizedPath.startsWith('/');
+      // Through the proxy the folder is on the connected instance (or this server in socket mode), a
+      // Linux box whose projects live anywhere (/opt, /srv, /home/<user>): any absolute path there
+      if (viaProxy) return normalizedPath.startsWith('/');
 
-    // Ensure path starts with allowed prefixes
-    // Restricted to specific project directories to prevent access to system files
-    const allowedPrefixes = [
-      '/home/coder/Projects/',
-      '/home/coder/PROJECTS/',
-      '/Users/', // macOS - consider tightening to specific user directories in production
-    ];
+      // Ensure path starts with allowed prefixes
+      // Restricted to specific project directories to prevent access to system files
+      const allowedPrefixes = [
+        '/home/coder/Projects/',
+        '/home/coder/PROJECTS/',
+        '/Users/', // macOS - consider tightening to specific user directories in production
+      ];
 
-    const isAllowed = allowedPrefixes.some((prefix) => {
-      const normalizedPrefix = prefix.replace(/\\/g, '/');
-      return normalizedPath.startsWith(normalizedPrefix);
-    });
+      const isAllowed = allowedPrefixes.some((prefix) => {
+        const normalizedPrefix = prefix.replace(/\\/g, '/');
+        return normalizedPath.startsWith(normalizedPrefix);
+      });
 
-    if (!isAllowed) {
-      console.error(`[WebIDEPanel] Path not in allowed directories: ${path}`);
-      return false;
-    }
+      if (!isAllowed) {
+        console.error(`[WebIDEPanel] Path not in allowed directories: ${path}`);
+        return false;
+      }
 
-    return true;
-  }, [viaProxy]);
+      return true;
+    },
+    [viaProxy]
+  );
 
   // Get the path for code-server
   // When running locally (not in Docker), use the path as-is
@@ -387,7 +390,9 @@ export const WebIDEPanel = ({
     (hostPath: string) => {
       // Validate path first to prevent path traversal attacks
       if (!validatePath(hostPath)) {
-        throw new Error(`Invalid or unsafe path: ${hostPath}`);
+        throw new Error(
+          `The editor only opens project folders below /Users, without keys or credentials. Not opened: ${hostPath}`
+        );
       }
 
       const normalizedPath = hostPath.replace(/\\/g, '/');
