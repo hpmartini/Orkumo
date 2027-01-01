@@ -111,6 +111,15 @@ fs.appendFileSync(${JSON.stringify(transcript)}, JSON.stringify({ type: 'user', 
       agentView: { orchestrators: [ORCH, SID], orchestratorRoles: { [ORCH]: 'release' } },
     })
   );
+  // started by Orkumo: the job names its copy of the orchestrator profile, which carries its token
+  const settings = path.join(data, 'orchestrator-sessions', 'job.json');
+  const job = path.join(home, '.claude/jobs', ORCH);
+  for (const dir of [path.dirname(settings), job]) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(settings, JSON.stringify({ env: { ORKUMO_SESSION_TOKEN: 'geheim' } }));
+  fs.writeFileSync(
+    path.join(job, 'state.json'),
+    JSON.stringify({ sessionId: SID, cwd: tmp, respawnFlags: ['--settings', settings] })
+  );
   const port = await freePort();
   server = spawn(process.execPath, ['server/index.js'], {
     cwd: ROOT,
@@ -130,7 +139,13 @@ fs.appendFileSync(${JSON.stringify(transcript)}, JSON.stringify({ type: 'user', 
   const stored = spawnSync(process.execPath, [CLI, 'report', '-'], {
     input: JSON.stringify(report),
     encoding: 'utf8',
-    env: { PATH: process.env.PATH, HOME: home, ORKUMO_API_URL: api, ORKUMO_AGENT_ID: ORCH },
+    env: {
+      PATH: process.env.PATH,
+      HOME: home,
+      ORKUMO_API_URL: api,
+      ORKUMO_AGENT_ID: ORCH,
+      ORKUMO_SESSION_TOKEN: 'geheim',
+    },
   });
   if (stored.status !== 0) throw new Error(`report: ${stored.stderr}`);
 }, 90_000);
