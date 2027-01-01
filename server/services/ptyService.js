@@ -300,6 +300,8 @@ async function startHeldSession(sessionId, cwd, cols, rows, options, kind = 'age
       env: spec.env,
     });
     addHeldSession(held);
+    const paneId = paneIdOf(sessionId);
+    if (paneId) ptyEvents.emit('pane-started', paneId);
     return {
       success: true,
       reattached: false,

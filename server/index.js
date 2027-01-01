@@ -5086,6 +5086,14 @@ wss.on('connection', (ws, req) => {
   }
 
   const startPty = () => {
+    // The pane lost its socket and comes back by itself: a stop it did not hear of holds, only the
+    // user's Reattach starts the agent again
+    const paneId = url.searchParams.get('reconnect') === '1' && paneIdOf(sessionId);
+    if (paneId && isPaneEnded(paneId)) {
+      ws.send(JSON.stringify({ type: 'exit', exitCode: null, signal: null, stopped: true }));
+      ws.close();
+      return;
+    }
     // Agent panes (`agent-<pane>-<ts>`) outlive their socket, except `claude attach`: detaching
     // that one is ending it, the background job keeps running on its own
     const detachOnClose =

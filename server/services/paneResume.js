@@ -41,9 +41,13 @@ function save() {
  */
 const ended = new Set();
 
+/** Panes ended on purpose until an agent starts in them again, also long after their PTY exited */
+const stopped = new Set();
+
 /** The pane's agent ended for good: nothing to resume */
 export function forgetPane(paneId) {
   ended.add(paneId);
+  stopped.add(paneId);
   panePids.delete(paneId);
   if (!load()[paneId]) return;
   delete panes[paneId];
@@ -59,11 +63,15 @@ export function forgetSession(id) {
     .filter(([, entry]) => entry.id === id)
     .map(([paneId]) => paneId);
   gone.forEach(forgetPane);
-  return () => gone.forEach((paneId) => ended.delete(paneId));
+  return () =>
+    gone.forEach((paneId) => {
+      ended.delete(paneId);
+      stopped.delete(paneId);
+    });
 }
 
 /** The pane's agent ended on purpose (stop, its own exit): an open view must not start it again */
-export const isPaneEnded = (paneId) => ended.has(paneId);
+export const isPaneEnded = (paneId) => stopped.has(paneId);
 
 // An agent that exits on its own ends its pane; a holder that died (reboot) reports no exit code
 ptyEvents.on('exit', ({ sessionId, exitCode, signal, kind }) => {
@@ -73,6 +81,7 @@ ptyEvents.on('exit', ({ sessionId, exitCode, signal, kind }) => {
 });
 // a pane's agent was ended on purpose (Stop, quick agent or orchestrator pane replaced)
 ptyEvents.on('pane-ended', forgetPane);
+ptyEvents.on('pane-started', (paneId) => stopped.delete(paneId));
 
 /** The row a pane stands in with when its agent is gone: opening the pane resumes the session */
 function resumeRow(paneId, { id, harness, sessionId, cwd, name }) {

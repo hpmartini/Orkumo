@@ -115,6 +115,15 @@ describe('pane resume after a reboot', () => {
     ptyEvents.emit('pane-ended', 'p8');
   });
 
+  it('a stopped pane is still known as stopped after a listing, until an agent starts in it', () => {
+    ptyEvents.emit('pane-ended', 'p9');
+    withResumablePanes([], new Set());
+    withResumablePanes([], new Set());
+    expect(isPaneEnded('p9')).toBe(true);
+    ptyEvents.emit('pane-started', 'p9');
+    expect(isPaneEnded('p9')).toBe(false);
+  });
+
   it('reports a session change of a Claude pane once (/clear), not omp or a first record', () => {
     const moved = [];
     const on = (e) => moved.push(e);
