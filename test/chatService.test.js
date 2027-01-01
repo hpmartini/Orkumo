@@ -213,6 +213,52 @@ describe('viewSession - Claude transcript', () => {
   });
 });
 
+describe('viewSession - Claude sub-agents (#356)', () => {
+  const call = {
+    type: 'assistant',
+    message: {
+      id: 'm1',
+      role: 'assistant',
+      content: [{ type: 'tool_use', id: 'toolu_sub', name: 'Agent', input: { prompt: 'look' } }],
+    },
+  };
+  const step = (text) => ({
+    type: 'assistant',
+    isSidechain: true,
+    message: { id: `s-${text}`, role: 'assistant', content: [{ type: 'text', text }] },
+  });
+  const fold = (events) => events.reduce(reduceChat, initialChatState);
+  const texts = (state) => (state.sub.toolu_sub ?? []).map((b) => b.text);
+
+  it('shows the steps of a sub-agent in its tool call: live, and again in a later replay', async () => {
+    const { dir, file } = claudeProjects([claudeUser('go'), call]);
+    const view = viewSession(
+      { harness: 'claude', sessionId: CLAUDE_ID, cwd: project },
+      { ...ctx, transcriptDir: dir }
+    );
+    const live = collect(view.id);
+    await vi.waitFor(() => expect(live.seen.length).toBeGreaterThan(1));
+    const folder = path.join(file.replace('.jsonl', ''), 'subagents');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(
+      path.join(folder, 'agent-a1.meta.json'),
+      JSON.stringify({ toolUseId: 'toolu_sub', agentType: 'Explore' })
+    );
+    const sub = path.join(folder, 'agent-a1.jsonl');
+    const second = jsonl([step('zweiter Schritt: ä')]);
+    fs.writeFileSync(sub, jsonl([claudeUser('look'), step('first step')]) + second.slice(0, 40));
+    await vi.waitFor(() => expect(texts(fold(live.seen))).toEqual(['first step']));
+    fs.appendFileSync(sub, second.slice(40));
+    await vi.waitFor(() =>
+      expect(texts(fold(live.seen))).toEqual(['first step', 'zweiter Schritt: ä'])
+    );
+    // the conversation itself stays free of them
+    expect(JSON.stringify(fold(live.seen).messages)).not.toContain('first step');
+    const later = collect(view.id);
+    expect(texts(fold(later.seen))).toEqual(['first step', 'zweiter Schritt: ä']);
+  });
+});
+
 describe('viewSession - omp / pi session file', () => {
   const records = [
     { type: 'session', version: 3, id: OMP_ID, cwd: '/w/app' },

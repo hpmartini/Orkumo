@@ -198,6 +198,46 @@ function claudeHistoryEvents(lines, cap = MAX_HISTORY_EVENTS) {
   return events.slice(-cap);
 }
 
+/**
+ * Lines of a sub-agent transcript (`<session>/subagents/agent-<id>.jsonl`) as messages of the tool call
+ * that started it: the view keeps them in that call's detail. Its prompt is the call's input already.
+ */
+export function claudeSubagentEvents(lines, toolUseId) {
+  const events = [];
+  for (const line of lines) {
+    const rec = parseLine(line);
+    const content = rec?.message?.content;
+    if (!Array.isArray(content)) continue;
+    if (
+      rec.type === 'assistant' ||
+      (rec.type === 'user' && content.some((b) => b?.type === 'tool_result'))
+    )
+      events.push({ type: rec.type, message: rec.message, parent_tool_use_id: toolUseId });
+  }
+  return events;
+}
+
+/** Sub-agent transcripts next to a session's transcript: `[{ file, toolUseId }]` */
+export function claudeSubagentFiles(transcript) {
+  const dir = path.join(transcript.replace(/\.jsonl$/, ''), 'subagents');
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return []; // none started yet
+  }
+  return names.flatMap((name) => {
+    if (!/^agent-.+\.meta\.json$/.test(name)) return [];
+    try {
+      const { toolUseId } = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+      const file = path.join(dir, name.replace(/\.meta\.json$/, '.jsonl'));
+      return typeof toolUseId === 'string' && toolUseId ? [{ file, toolUseId }] : [];
+    } catch {
+      return []; // half written: the next look finds it
+    }
+  });
+}
+
 /** Transcript of a Claude session: the cwd's project folder, else any (worktree sessions) */
 function findClaudeTranscript(sessionId, cwd, projectsDir = agentPaths.PROJECTS_DIR) {
   const name = `${sessionId}.jsonl`;
@@ -487,6 +527,8 @@ export const TRANSCRIPT_READERS = Object.freeze({
     idRe: SESSION_ID_RE,
     findTranscript: async (sessionId, cwd, dir) => findClaudeTranscript(sessionId, cwd, dir),
     historyEvents: claudeHistoryEvents,
+    subagentFiles: claudeSubagentFiles,
+    subagentEvents: claudeSubagentEvents,
     locate: (sessionId, context) => locateClaudeProcess(sessionId, context.claudeSessionsDir),
   },
   omp: {

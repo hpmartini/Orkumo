@@ -139,6 +139,22 @@ function record(s, event) {
   chatEvents.emit(`event:${s.id}`, event);
 }
 
+/** Newest messages kept per sub-agent: its detail card, not a second transcript */
+const MAX_SUB_EVENTS = 200;
+
+/**
+ * A sub-agent's message: kept beside the buffer, per tool call, so a busy sub-agent neither pushes the
+ * conversation out of it nor shifts the positions of the history pages
+ */
+function recordSub(s, event) {
+  const slim = slimImages(s, event);
+  const list = s.subEvents.get(slim.parent_tool_use_id) ?? [];
+  list.push(slim);
+  if (list.length > MAX_SUB_EVENTS) list.splice(0, list.length - MAX_SUB_EVENTS);
+  s.subEvents.set(slim.parent_tool_use_id, list);
+  chatEvents.emit(`event:${s.id}`, slim);
+}
+
 /** Turns a view replays on open; older ones come page by page (`chatHistoryPage`) */
 export const PAGE_TURNS = 20;
 /** Events that only carry state (queue, ended tasks, model): replayed even before the first page */
@@ -266,6 +282,8 @@ export function viewSession(opts, context = {}) {
     events: [],
     /** Events cut off the front of `events` (MAX_EVENTS): buffer position = dropped + index */
     dropped: 0,
+    /** Messages of sub-agents by the tool call that started them (recordSub) */
+    subEvents: new Map(),
     images: new Map(),
     /** The `/` and `@` picker entries */
     commands: null,
@@ -356,6 +374,45 @@ export function viewSession(opts, context = {}) {
       fs.closeSync(fd);
     }
   };
+  /** Sub-agent transcripts of the current session: file -> { offset, rest } */
+  const subs = new Map();
+  const readSubagents = async (files) => {
+    for (const { file: sub, toolUseId } of files) {
+      if (!s.running) return;
+      let size;
+      try {
+        size = fs.statSync(sub).size;
+      } catch {
+        continue; // its metadata is written first
+      }
+      let at = subs.get(sub);
+      if (!at || size < at.offset) subs.set(sub, (at = { offset: 0, rest: Buffer.alloc(0) }));
+      if (size === at.offset) continue;
+      const fd = fs.openSync(sub, 'r');
+      try {
+        const buffer = Buffer.alloc(Math.min(size - at.offset, READ_CHUNK_BYTES));
+        while (at.offset < size && s.running) {
+          const n = fs.readSync(
+            fd,
+            buffer,
+            0,
+            Math.min(buffer.length, size - at.offset),
+            at.offset
+          );
+          if (n <= 0) break;
+          at.offset += n;
+          const chunk = Buffer.concat([at.rest, buffer.subarray(0, n)]);
+          const end = chunk.lastIndexOf(10) + 1;
+          at.rest = Buffer.from(chunk.subarray(end));
+          const lines = chunk.subarray(0, end).toString('utf8').split('\n');
+          for (const event of reader.subagentEvents(lines, toolUseId)) recordSub(s, event);
+          if (at.offset < size) await nextTurn();
+        }
+      } finally {
+        fs.closeSync(fd);
+      }
+    }
+  };
   const tick = async () => {
     if (ticking || !s.running) return;
     ticking = true;
@@ -367,6 +424,8 @@ export function viewSession(opts, context = {}) {
         s.transcript = file;
         await read();
       }
+      const subagents = file && s.running ? (reader.subagentFiles?.(file) ?? []) : [];
+      if (subagents.length) await readSubagents(subagents);
     } catch {
       // unreadable now; the next tick retries
     } finally {
@@ -469,6 +528,7 @@ function replay(s, onEvent, turns) {
     replay: true,
   });
   for (let i = start; i < s.events.length; i++) onEvent(s.events[i]);
+  for (const list of s.subEvents.values()) for (const event of list) onEvent(event);
   onEvent({ type: 'devorbit_replayed' });
 }
 
