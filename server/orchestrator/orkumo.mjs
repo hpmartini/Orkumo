@@ -64,7 +64,13 @@ export const HELP = `orkumo: hand out and watch work of the agents running in Or
   orkumo thread close <id>                close a thread
   orkumo thread undo                      take back the last rename/merge/move/bind/close
                                           (thread ids: the full id or a unique prefix)
-  orkumo stop <id>                        stop an agent
+  orkumo stop <id>                        stop an agent: its process ends, its transcript stays.
+                                          Nothing in Orkumo starts it again, but the session can
+                                          be resumed (omp -r, claude --resume) under a new
+                                          process. To empty a session, use clear
+  orkumo clear <id> [--json]              reset a session in its pane, like /clear typed there
+                                          (omp: /new): empty context, same pane and role; a
+                                          pending handoff is taken. Waits until it is done
   orkumo handoff-reset [--pane <id>] [--auto] [--session <id>] [--json]
                                           start Handoff + Reset in a pane (the agent writes a
                                           handoff file, the pane is reset and continues);
@@ -103,6 +109,7 @@ const COMMANDS = {
     json: true,
   },
   stop: {},
+  clear: { json: true },
   'handoff-reset': { pane: false, auto: true, json: true, session: false },
   projects: { json: true },
   pty: { close: true, json: true },
@@ -449,6 +456,9 @@ export function stopRoute(agent) {
   if (agent.paneId) return `/agents/panes/${enc(agent.paneId)}/stop`;
   return null;
 }
+
+/** The pane (or job) id that `orkumo clear` resets; null for an agent outside Orkumo */
+export const clearPane = (agent) => (agent.kind === 'background' ? agent.id : agent.paneId) || null;
 
 const looksLikePath = (ref) => /^(\/|~(\/|$)|\.\.?(\/|$))/.test(ref);
 
@@ -1198,6 +1208,29 @@ export async function run(argv, deps = {}) {
         }
         await api('POST', route);
         out(`Stopped ${agent.id} (${agent.name || agent.harness}).`);
+        return 0;
+      }
+      case 'clear': {
+        const agent = await agentByRef(api, args[0]);
+        const pane = clearPane(agent);
+        if (!pane) {
+          throw new CliError(
+            `${agent.id} runs outside Orkumo; clear it where it runs (PID ${agent.pid ?? 'unknown'}).`
+          );
+        }
+        let job = (await api('POST', `/agents/panes/${enc(pane)}/clear`)).job;
+        const pause = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+        while (job?.active) {
+          await pause(1000);
+          job = (await api('GET', `/agents/panes/${enc(pane)}/handoff-reset`)).job;
+        }
+        if (job?.phase !== 'done') {
+          throw new CliError(`Not cleared: ${job?.error || 'the server lost the reset'}.`);
+        }
+        if (flags.json) return json(job);
+        out(
+          `Cleared ${agent.name || agent.harness} in ${pane}: new session ${job.newSessionId ?? 'started'}, same pane and role.`
+        );
         return 0;
       }
       case 'handoff-reset': {

@@ -23,7 +23,15 @@ done
 rm -rf "$FX"
 APP="$APP" bash scripts/review/funktionen-app.sh "$FX" "$PORT" "$CDP" >"/tmp/claude/ork-lauf-$LABEL.start" 2>&1 &
 RUN=$!
-trap 'kill -TERM "$RUN" 2>/dev/null; wait "$RUN" 2>/dev/null || true' EXIT INT TERM
+# agents outlive the app in their PTY holders: those of this test build (and only those) end with the run
+BUILT=$(cd "$APP" && pwd -P)
+cleanup() {
+  kill -TERM "$RUN" 2>/dev/null
+  wait "$RUN" 2>/dev/null
+  case "$BUILT" in /private/tmp/claude/?*) pkill -TERM -f "^$BUILT/Contents/" ;; esac
+  true
+}
+trap cleanup EXIT INT TERM
 for _ in $(seq 90); do
   curl -sf "http://127.0.0.1:$CDP/json/version" >/dev/null && curl -sf "http://127.0.0.1:$PORT/api/agents" >/dev/null && break
   sleep 1

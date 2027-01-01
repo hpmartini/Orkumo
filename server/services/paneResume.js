@@ -50,10 +50,20 @@ export function forgetPane(paneId) {
   save();
 }
 
-/** Session row `id` was stopped or removed: the pane that ran it has nothing to resume */
+/**
+ * Session row `id` is being stopped or was removed: the pane that ran it has nothing to resume.
+ * Returns an undo for a stop that failed: the next listing records the running pane again.
+ */
 export function forgetSession(id) {
-  for (const [paneId, entry] of Object.entries(load())) if (entry.id === id) forgetPane(paneId);
+  const gone = Object.entries(load())
+    .filter(([, entry]) => entry.id === id)
+    .map(([paneId]) => paneId);
+  gone.forEach(forgetPane);
+  return () => gone.forEach((paneId) => ended.delete(paneId));
 }
+
+/** The pane's agent ended on purpose (stop, its own exit): an open view must not start it again */
+export const isPaneEnded = (paneId) => ended.has(paneId);
 
 // An agent that exits on its own ends its pane; a holder that died (reboot) reports no exit code
 ptyEvents.on('exit', ({ sessionId, exitCode, signal, kind }) => {

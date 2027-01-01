@@ -1367,8 +1367,12 @@ export async function readTranscriptTail(file, limit, { maxChars = 4000 } = {}) 
 export async function stopSession(id) {
   jobDir(id);
   if (id.startsWith('omp-') && OMP_SESSION_ID_RE.test(id.slice(4))) {
-    const { stopped } = await stopOmpSession(id.slice(4));
-    forgetSession(id);
+    // before the process ends: an open pane asks on its exit whether the agent was stopped
+    const undo = forgetSession(id);
+    const { stopped } = await stopOmpSession(id.slice(4)).catch((error) => {
+      undo();
+      throw error;
+    });
     triggerRefresh();
     return { output: stopped ? `omp (PID ${stopped}) stopped` : 'Not running' };
   }

@@ -3,6 +3,7 @@
 # claude stub and module copies; no GitHub polling, no updates. Never touches the installed app, its data
 # or any real session. The window is driven over the DevTools port (funktionen-tour.cjs).
 # Usage: APP=<Orkumo.app> MODULES=<built modules dir> bash scripts/review/funktionen-app.sh <dir> <serverPort> <cdpPort>
+#   CLI=echt MODELL_PORT=<port> HANDOFF=<skill folder handoff-reset>: the real claude and omp against modell-stub.mjs.
 #   Runs in the foreground; TERM or Ctrl+C ends the app and its server. <dir> is kept (restart checks);
 #   an existing <dir> is used again with its data.
 set -euo pipefail
@@ -70,8 +71,18 @@ elif args[:1] == ["attach"]:
 EOF
   chmod +x "$FX/bin/claude"
   [ -z "${MODULES:-}" ] || cp -R "$MODULES"/. "$FX/modules/"
+  if [ "${CLI:-}" = echt ]; then
+    # the installed claude and omp, answered by modell-stub.mjs: no account, no cost, own config folders
+    printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v claude)" >"$FX/bin/claude"
+    HANDOFF=${HANDOFF:?skill folder handoff-reset} node scripts/review/echte-cli.mjs "$FX" "$MODELL_PORT"
+  fi
 fi
 FX=$(cd "$FX" && pwd -P)
+if [ "${CLI:-}" = echt ]; then
+  node scripts/review/modell-stub.mjs "$MODELL_PORT" "$FX/modell.jsonl" &
+  STUB=$!
+  export ANTHROPIC_BASE_URL="http://127.0.0.1:$MODELL_PORT" ANTHROPIC_API_KEY=stub
+fi
 
 for v in ELECTRON_RUN_AS_NODE ORKUMO_PANE_ID ORKUMO_AGENT_ID ORKUMO_CLI DEVORBIT_DATA_PATH DEVORBIT_REMOTE ORKUMO_REMOTE \
   NODE_ENV NODE_OPTIONS CLAUDE_JOB_DIR CLAUDECODE CLAUDE_CODE_SESSION_ID POSTFACH_ICH POSTFACH_AUFTRAGGEBER GH_TOKEN GITHUB_TOKEN; do
@@ -85,6 +96,6 @@ export ORKUMO_DISABLE_UPDATES=1 ORKUMO_GITHUB_POLL=0
 "$APP/Contents/MacOS/Orkumo" --remote-debugging-port="$CDP" >"$FX/app.log" 2>&1 &
 PID=$!
 echo "$PID" >"$FX/app.pid"
-trap 'kill -TERM "$PID" 2>/dev/null; wait "$PID" 2>/dev/null' EXIT INT TERM
+trap 'kill -TERM "$PID" ${STUB:-} 2>/dev/null; wait "$PID" 2>/dev/null' EXIT INT TERM
 echo "app pid $PID, server :$PORT, devtools :$CDP, data $FX"
 wait "$PID"

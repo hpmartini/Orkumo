@@ -437,7 +437,16 @@ export function resizePty(sessionId, cols, rows) {
 export function killPanePtys(paneId) {
   let killed = 0;
   for (const id of [...ptySessions.keys()]) {
-    if (paneIdOf(id) === paneId && killPtySession(id)) killed += 1;
+    if (paneIdOf(id) !== paneId || !killPtySession(id)) continue;
+    killed += 1;
+    // the killed PTY is forgotten, so its own exit is not reported: an open pane must learn of it
+    ptyEvents.emit('exit', {
+      sessionId: id,
+      exitCode: null,
+      signal: null,
+      kind: 'agent',
+      stopped: true,
+    });
   }
   ptyEvents.emit('pane-ended', paneId);
   return killed;

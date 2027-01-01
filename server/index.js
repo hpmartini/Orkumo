@@ -65,6 +65,7 @@ import {
   createPaneTyper,
 } from './services/handoffReset.js';
 import { paneIdOf } from '../config/ptyEnv.js';
+import { isPaneEnded } from './services/paneResume.js';
 import * as orchestrator from './services/orchestratorService.js';
 import * as orchestratorReports from './services/orchestratorReports.js';
 import { parseReport } from './services/orchestratorReport.js';
@@ -2609,6 +2610,11 @@ app.post(
   '/api/agents/panes/:paneId/handoff-reset',
   ...handoffResetRoute(handoffReset.start, 202, [handoffResetLimiter], handoffResetTriggerSchema)
 );
+// `orkumo clear`: the same job without the handoff steps, `/clear` (omp `/new`) in the same pane
+app.post(
+  '/api/agents/panes/:paneId/clear',
+  ...handoffResetRoute((paneId) => handoffReset.start(paneId, { clear: true }), 202)
+);
 // the UI polls this every 2 s while a job runs: not on the budget of the CLI's agent calls
 app.get('/api/agents/panes/:paneId/handoff-reset', ...handoffResetRoute(handoffReset.get, 200, []));
 // the UI cancels with it
@@ -5086,11 +5092,19 @@ ptyEvents.on('data', ({ sessionId, data }) => {
 });
 
 // Handle PTY exit events (local mode only)
-ptyEvents.on('exit', ({ sessionId, exitCode, signal }) => {
+ptyEvents.on('exit', ({ sessionId, exitCode, signal, stopped = false }) => {
   console.log(`[PTY] Session ${sessionId} exited with code=${exitCode}, signal=${signal}`);
   for (const [ws, wsSessionId] of wsSessionMap) {
     if (wsSessionId === sessionId && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'exit', exitCode, signal }));
+      // `stopped`: ended on purpose, the pane offers Reattach instead of starting the agent again
+      ws.send(
+        JSON.stringify({
+          type: 'exit',
+          exitCode,
+          signal,
+          stopped: stopped || isPaneEnded(paneIdOf(sessionId)),
+        })
+      );
     }
   }
 });

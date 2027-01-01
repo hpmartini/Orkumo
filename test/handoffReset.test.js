@@ -148,10 +148,36 @@ describe('Handoff + Reset job', () => {
     await world.svc.start(PANE);
     await finished(world);
     expect(world.svc.get(PANE)).toMatchObject({
-      phase: 'done', newSessionId: NEW, handoffFile: null, markerKey: null,
+      phase: 'done',
+      newSessionId: NEW,
+      handoffFile: null,
+      markerKey: null,
     });
     expect(world.typed).toEqual(['/clear']);
     expect(fs.readFileSync(world.marker, 'utf8')).toContain('old');
+  });
+
+  for (const harness of ['claude', 'omp']) {
+    it(`clear: resets a ${harness} worker directly, without a handoff, markers stay for its hook`, async () => {
+      const world = makeWorld({ harness });
+      world.writeMarker(world.marker, 'earlier');
+      await world.svc.start(PANE, { clear: true });
+      await finished(world);
+      const job = world.svc.get(PANE);
+      expect(world.typed).toEqual([HARNESS_STEPS[harness].reset]);
+      expect(job).toMatchObject({ phase: 'done', oldSessionId: OLD, newSessionId: NEW });
+      expect(fs.existsSync(world.marker)).toBe(true);
+    });
+  }
+
+  it('clear: refuses a session that works on a turn and types nothing', async () => {
+    const world = makeWorld();
+    world.working = true;
+    await expect(world.svc.start(PANE, { clear: true })).rejects.toMatchObject({
+      status: 400,
+      message: 'Wait for the agent to finish its turn before resetting',
+    });
+    expect(world.typed).toEqual([]);
   });
 
   it('lets the harness compact an orchestrator automatically', async () => {

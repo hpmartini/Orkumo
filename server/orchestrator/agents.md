@@ -30,8 +30,8 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 - Never stop an agent that is working unless {{OWNER}} asked for it or it is clearly stuck.
 - **Never stop or start an orchestrator to reset a session.** Only {{OWNER}} stops an orchestrator
   (`orkumo stop` on one is refused, 403), and a role has one live holder: a second start for a role
-  that is held is refused (409). A session that is full or confused is reset with the
-  **Handoff + Reset** button in its Orkumo pane ({{OWNER}} clicks it): the session keeps its role, threads
+  that is held is refused (409). A session that is full or confused is reset with
+  `orkumo clear <id>` or the **Handoff + Reset** button in its Orkumo pane: the session keeps its role, threads
   and status report, and continues from its handoff. Use the session that holds the role; do not
   start a replacement.
 - Writes are only allowed inside this workspace (enforced by a hook for Claude Code).
@@ -55,6 +55,7 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 | `orkumo thread list` / `messages [<id>\|main]`                             | Your chat's threads with entry counts; entry keys of one or main                 |
 | `orkumo thread rename\|merge\|move\|bind\|close\|undo …`                   | Name and tidy up your threads (undoable; details in the skill)                   |
 | `orkumo stop <id>`                                                         | Stop an agent                                                                    |
+| `orkumo clear <id> [--json]`                                               | Empty a session in its pane (like `/clear`); pane and role stay                  |
 | `orkumo handoff-reset [--pane <id>] [--auto] [--session <id>] [--json]`    | Handoff + Reset in a pane: the agent writes a handoff, the pane resets           |
 | `orkumo projects [--json]`                                                 | Projects Orkumo knows, with their agent counts                                   |
 | `orkumo report -`                                                          | Send your status report (JSON on stdin) to {{OWNER}}'s Status view               |
