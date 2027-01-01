@@ -98,7 +98,7 @@ export const FEATURES: Feature[] = [
       'Needs input, finished or failed: in-app and browser notifications',
       'Warnings when a prompt cache is about to expire or a session needs compaction',
       'Token usage per day, model and provider, plus your 5-hour and weekly plan limits',
-      'System health: memory, CPU and the heaviest processes',
+      'The latest, largest and longest sessions of the week at a glance',
     ],
     media: 'monitor',
     alt: 'Illustration of the overview: sessions sorted into needs input, working and done.',
@@ -107,9 +107,9 @@ export const FEATURES: Feature[] = [
     id: 'review',
     verb: 'Review',
     title: 'Review the pull request next to the agent that wrote it.',
-    body: 'Every open pull request of your projects in one list, linked to the session that wrote it. Open one in a split pane, read the diff, then send feedback back to the agent.',
+    body: 'Every open pull request of the repositories your agents work in, in one list, linked to the session that wrote it. Open one in a split pane, read the diff, then send feedback back to the agent.',
     points: [
-      'Open pull requests across all repositories, filterable by project',
+      'Open pull requests across the repositories of your agents, filterable by project',
       'Checks, merge state, branch and linked issue at a glance',
       'Each PR shows the agent session that wrote it — one click selects it',
       'In the desktop app the PR opens in a pane beside the list',
@@ -167,7 +167,7 @@ export const WORKFLOW = {
 
 export const SCALE = {
   title: 'Dozens of projects. Every machine you own.',
-  lead: 'Point Orkumo at your project folders and every repository shows up — with its board, its agents and its pull requests. Machines in your Tailscale tailnet join the same list.',
+  lead: 'Point Orkumo at your project folders and every repository shows up — with its issues and its agents, and their pull requests. Machines in your Tailscale tailnet join the same list.',
   points: [
     'All configured project folders in one registry, each opens in Code mode',
     'Sessions on other machines appear in the same agent list, tagged with their host',
