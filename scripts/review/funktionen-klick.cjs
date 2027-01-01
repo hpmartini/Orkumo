@@ -674,6 +674,18 @@ const asked = (text) =>
       await failed.waitFor({ state: 'detached' });
       expect(await card.isVisible(), 'die Karten kamen nicht wieder');
     },
+    'Start: das Fenster kommt auch, wenn der Schriftserver nicht antwortet': async () => {
+      const hang = (route) => void route; // never answered, like a dead connection
+      await page.route('https://fonts.googleapis.com/**', hang);
+      try {
+        await page.reload({ waitUntil: 'commit' });
+        await page.getByRole('group', { name: 'Mode' }).waitFor({ timeout: 10_000 });
+      } finally {
+        await page.unroute('https://fonts.googleapis.com/**', hang);
+        await page.reload();
+        await page.getByRole('group', { name: 'Mode' }).waitFor();
+      }
+    },
     // ---- übrige Bedienelemente
     'Cluster: Rechner, Agenten, zurück zu den Tabs': async () => {
       await mode('Cluster');

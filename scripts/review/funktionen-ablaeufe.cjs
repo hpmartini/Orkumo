@@ -85,7 +85,12 @@ const github = () => JSON.parse(fs.readFileSync(path.join(FX, 'github.json'), 'u
   // "Delete this session?" is a system question
   page.on('dialog', (question) => question.accept().catch(() => {}));
   const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => {
+    // frames report here too: an error inside VS Code's own webview page is none of Orkumo
+    const foreign = /\/contrib\/webview\/browser\/pre\//.test(e.stack ?? '');
+    if (foreign) note(`      Fehler in einem VS-Code-Webview, nicht Orkumo: ${e.message}`);
+    else errors.push(`${e.message} ${(e.stack ?? '').split('\n')[1]?.trim() ?? ''}`);
+  });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Network.enable');
 
