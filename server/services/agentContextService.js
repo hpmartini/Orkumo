@@ -21,7 +21,9 @@ import {
 import { settingsService } from './settingsService.js';
 import { githubPolling, restGet } from './githubApi.js';
 
-const GH_TTL_MS = 60_000;
+// Repos whose sessions just changed: short, so a pull request an agent opened shows at the end of its
+// turn (unchanged lists answer 304 and cost no rate limit)
+const GH_TTL_MS = 10_000;
 const CONCURRENCY = 4;
 // Repos of sessions without a change since the last compute: git and gh are re-read this rarely
 // (PR merges, CI and edits outside an agent leave no session event)

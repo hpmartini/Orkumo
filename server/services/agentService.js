@@ -34,7 +34,7 @@ import {
   readProseQuestion,
 } from './ompSessions.js';
 import { QUESTION_MAX_CHARS } from './proseQuestion.js';
-import { getAllPtySessions, ptyEvents, PTY_ACTIVE_MS } from './ptyService.js';
+import { getAllPtySessions, killPanePtys, ptyEvents, PTY_ACTIVE_MS } from './ptyService.js';
 import { settingsService } from './settingsService.js';
 import { paneIdOf } from '../../config/ptyEnv.js';
 import { withResumablePanes, forgetSession } from './paneResume.js';
@@ -1377,6 +1377,8 @@ export async function stopSession(id) {
     triggerRefresh();
     return { output: stopped ? `omp (PID ${stopped}) stopped` : 'Not running' };
   }
+  // an open view (`claude attach`) ends first, told that it was on purpose: attaching again starts the job
+  killPanePtys(id);
   const result = await runClaude(['stop', id], { timeout: 20000 });
   if (result.code !== 0)
     throw new Error(result.stderr.trim() || result.stdout.trim() || 'Stop failed');
