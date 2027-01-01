@@ -126,7 +126,8 @@ function readVersion(moduleDir) {
  *   routes (owner only) and is the local half of ctx.isOwner; onReload runs after every reload
  *   (host caches built from module output); hostRoot has the host's sources or `dist/` (_ui.css)
  * @returns {{ router: import('express').Router, load: (dir: string) => Promise<object[]>,
- *   reload: () => Promise<object[]>, upgradeHandler: (id: string) => Function | undefined }}
+ *   reload: () => Promise<object[]>, upgradeHandler: (id: string) => Function | undefined,
+ *   noteCrash: (error: unknown) => string | null }}
  *   router is mounted once, synchronously; it dispatches to the routers of the current module
  *   generation, which reload() replaces.
  */
@@ -295,7 +296,22 @@ export function createModuleHost({
       await runDisposers();
     };
     const version = typeof mod.version === 'string' ? mod.version : undefined;
-    loaded.push({ id: mod.id, name: mod.name, version, ui: uiFile, mode, slot, settings, dispose });
+    // stack frames name a file by the URL it was imported from or by its path
+    const urls = [moduleDir, fs.realpathSync(moduleDir)].flatMap((d) => [
+      pathToFileURL(d + path.sep).href,
+      d + path.sep,
+    ]);
+    loaded.push({
+      id: mod.id,
+      name: mod.name,
+      version,
+      ui: uiFile,
+      mode,
+      slot,
+      settings,
+      dispose,
+      urls,
+    });
   }
 
   /** Ends the current generation: hooks off, routes gone, dispose callbacks run (last loaded first) */
@@ -370,8 +386,26 @@ export function createModuleHost({
     }
   }
 
+  /**
+   * An uncaught error: the module whose code threw it, or null (the host's own). The first frame
+   * outside Node and node_modules decides. Its row shows the error, the other modules keep running.
+   * @returns {string | null} module id
+   */
+  const noteCrash = (error) => {
+    const frame = String(error?.stack ?? '')
+      .split('\n')
+      .slice(1)
+      .find((line) => !/\(?node:/.test(line) && !/[\\/]node_modules[\\/]/.test(line));
+    const owner = frame && loaded.find((m) => m.urls.some((url) => frame.includes(url)));
+    if (!owner) return null;
+    const row = results.find((r) => r.id === owner.id);
+    if (row) Object.assign(row, { status: 'error', error: String(error.message ?? error) });
+    logger.error(`Module "${owner.id}" threw outside a request:`, error);
+    return owner.id;
+  };
+
   /** WebSocket upgrade handler of module `id` (ctx.onUpgrade), or undefined */
   const upgradeHandler = (id) => upgradeHandlers.get(id);
 
-  return { router, load, reload, upgradeHandler };
+  return { router, load, reload, upgradeHandler, noteCrash };
 }

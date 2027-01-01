@@ -135,15 +135,21 @@ export function ghGraphql(query, stringVars = {}, typedVars = {}) {
           );
         }
         if (error || !payload) {
-          return reject(
-            httpError(`gh failed: ${String(stderr || error?.message || 'no output').trim()}`, 502)
-          );
+          return reject(httpError(ghFailure(stderr || error?.message), 502));
         }
         noteSuccess('graphql');
         resolve(payload.data);
       }
     );
   });
+}
+
+/** What `gh` printed, as a sentence the board can show */
+export function ghFailure(output) {
+  const text = String(output || 'no output').trim();
+  if (/gh auth login|GH_TOKEN|not logged in/i.test(text))
+    return 'GitHub is not signed in on the computer that runs Orkumo. Run `gh auth login` in a terminal there, then retry.';
+  return `GitHub did not answer: ${text.split('\n')[0]}`;
 }
 
 /** statusCheckRollup.state -> BoardCheckState */

@@ -346,7 +346,9 @@ export const BoardView: React.FC<BoardViewProps> = ({ active }) => {
             <RefreshCw size={12} className={loading ? 'motion-safe:animate-spin' : ''} />
             {data
               ? `${data.title} · ${new Date(data.fetchedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`
-              : 'Loading…'}
+              : loading
+                ? 'Loading…'
+                : 'Reload'}
           </button>
         </header>
 

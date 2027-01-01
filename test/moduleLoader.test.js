@@ -51,6 +51,29 @@ describe('moduleLoader', () => {
     expect((await get('/premium-placeholder')).status).toBe(404);
   });
 
+  it('an error a module timer throws is pinned on that module; the others and the host run on', async () => {
+    const { get } = await start(fixture('absturz'));
+    const thrown = new Promise((resolve) => {
+      const before = process.listeners('uncaughtException');
+      process.removeAllListeners('uncaughtException');
+      process.once('uncaughtException', (error) => {
+        before.forEach((listener) => process.on('uncaughtException', listener));
+        resolve(error);
+      });
+    });
+    await get('/ticker/boom');
+    expect(host.noteCrash(await thrown)).toBe('ticker');
+    expect(await (await get('/ruhig/ping')).json()).toEqual({ ok: true });
+    const rows = await (await get('/_status')).json();
+    expect(rows.find((r) => r.id === 'ticker')).toMatchObject({
+      status: 'error',
+      error: 'ticker timer failed',
+    });
+    expect(rows.find((r) => r.id === 'ruhig')).toMatchObject({ status: 'loaded' });
+    expect(host.noteCrash(new Error('host error'))).toBeNull();
+    expect(host.noteCrash('no error object')).toBeNull();
+  });
+
   it('lists the placeholder and serves its route; broken modules are skipped', async () => {
     const { loaded, get } = await start(fixture('premium'));
     expect(loaded).toEqual([

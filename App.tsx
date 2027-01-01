@@ -23,6 +23,7 @@ import { Bot, Rocket } from 'lucide-react';
 import { PassThroughToaster } from './components/PassThroughToaster';
 import { UpdateBanner } from './components/UpdatesSection';
 import { ErrorBoundary, AdminPanel, TitleBar, LoadingSkeleton } from './components';
+import { ViewBoundary } from './components/ViewBoundary';
 import { ModuleSlot, AgentsRailSlot } from './components/ModuleSlot';
 import { ModeSwitcher } from './components/ModeSwitcher';
 import { moduleIcon } from './components/moduleIcon';
@@ -401,143 +402,175 @@ function AppContent() {
           >
             {/* Always mounted so attached terminals survive navigation */}
             <div className="absolute inset-0 flex flex-col min-h-0">
-              <AgentsProvider transport={agentsTransport} host={viewHost}>
-                <AgentsView
-                  tabsOutlet={tabsOutlet}
-                  active={activeTab === 'agents' || (railModeActive && modeWorkspace)}
-                  apps={apps}
-                  onExit={handleSelectDashboard}
-                  onOpenView={openAgentsView}
-                  // `rail` modes list their items in the rail column
-                  railOutlet={railModeActive}
-                  nav={{
-                    onOpenDashboard: handleSelectDashboard,
-                    modes: railModes,
-                    onOpenSettings: () => setAdminPanelOpen(true),
-                    onOpenProject: handleSelectApp,
-                  }}
-                  selectedId={attachId}
-                  onSelectedIdChange={clearAttach}
-                  prefill={prefill}
-                  onPrefillConsumed={consumePrefill}
-                >
-                  {/* Dashboard behind the rocket */}
-                  <div
-                    className={
-                      activeTab === 'dashboard' ? 'absolute inset-0 overflow-auto' : 'hidden'
-                    }
+              <ViewBoundary name="Agents">
+                <AgentsProvider transport={agentsTransport} host={viewHost}>
+                  <AgentsView
+                    tabsOutlet={tabsOutlet}
+                    active={activeTab === 'agents' || (railModeActive && modeWorkspace)}
+                    apps={apps}
+                    onExit={handleSelectDashboard}
+                    onOpenView={openAgentsView}
+                    // `rail` modes list their items in the rail column
+                    railOutlet={railModeActive}
+                    nav={{
+                      onOpenDashboard: handleSelectDashboard,
+                      modes: railModes,
+                      onOpenSettings: () => setAdminPanelOpen(true),
+                      onOpenProject: handleSelectApp,
+                    }}
+                    selectedId={attachId}
+                    onSelectedIdChange={clearAttach}
+                    prefill={prefill}
+                    onPrefillConsumed={consumePrefill}
                   >
-                    <DashboardView active={activeTab === 'dashboard'} apps={apps} />
-                  </div>
-
-                  {/* Usage per provider - polls only while active */}
-                  <div
-                    className={
-                      activeTab === 'usage' ? 'absolute inset-0 z-10 overflow-auto' : 'hidden'
-                    }
-                    aria-hidden={activeTab !== 'usage'}
-                  >
-                    <UsageView active={activeTab === 'usage'} onBack={handleBackFromUsage} />
-                  </div>
-
-                  {/* Agent map: coordinator → domains → workers → sub-agents, polls only while active */}
-                  <div
-                    className={
-                      activeTab === 'map' ? 'absolute inset-0 z-10 flex flex-col min-h-0' : 'hidden'
-                    }
-                    aria-hidden={activeTab !== 'map'}
-                  >
-                    <AgentMapView active={activeTab === 'map'} />
-                  </div>
-
-                  {/* Agent task board - kept mounted like the agents view, polls only while active */}
-                  <div
-                    className={
-                      activeTab === 'board'
-                        ? 'absolute inset-0 z-10 flex flex-col min-h-0'
-                        : 'hidden'
-                    }
-                    aria-hidden={activeTab !== 'board'}
-                  >
-                    <BoardView active={activeTab === 'board'} />
-                  </div>
-
-                  {/* Code mode - kept mounted so the Web-IDE iframe survives navigation */}
-                  <div
-                    className={
-                      activeTab === 'code'
-                        ? 'absolute inset-0 z-10 flex flex-col min-h-0'
-                        : 'hidden'
-                    }
-                    aria-hidden={activeTab !== 'code'}
-                  >
-                    <CodeView active={activeTab === 'code'} apps={apps} />
-                  </div>
-
-                  {/* Module modes - kept mounted, told whether they are visible */}
-                  {modes.map((m) => (
+                    {/* Dashboard behind the rocket */}
                     <div
-                      key={m.id}
                       className={
-                        activeTab === m.id
+                        activeTab === 'dashboard' ? 'absolute inset-0 overflow-auto' : 'hidden'
+                      }
+                    >
+                      <ViewBoundary name="Dashboard">
+                        <DashboardView active={activeTab === 'dashboard'} apps={apps} />
+                      </ViewBoundary>
+                    </div>
+
+                    {/* Usage per provider - polls only while active */}
+                    <div
+                      className={
+                        activeTab === 'usage' ? 'absolute inset-0 z-10 overflow-auto' : 'hidden'
+                      }
+                      aria-hidden={activeTab !== 'usage'}
+                    >
+                      <ViewBoundary name="Usage">
+                        <UsageView active={activeTab === 'usage'} onBack={handleBackFromUsage} />
+                      </ViewBoundary>
+                    </div>
+
+                    {/* Agent map: coordinator → domains → workers → sub-agents, polls only while active */}
+                    <div
+                      className={
+                        activeTab === 'map'
                           ? 'absolute inset-0 z-10 flex flex-col min-h-0'
                           : 'hidden'
                       }
-                      aria-hidden={activeTab !== m.id}
+                      aria-hidden={activeTab !== 'map'}
                     >
-                      <ModuleMode
-                        id={m.id}
-                        active={activeTab === m.id}
-                        shell={m.rail ? modeShell : undefined}
-                      />
+                      <ViewBoundary name="Agent map">
+                        <AgentMapView active={activeTab === 'map'} />
+                      </ViewBoundary>
                     </div>
-                  ))}
 
-                  {/* Issues of the projects' repos, also off the board - kept mounted, polls only while active */}
-                  <div
-                    className={
-                      activeTab === 'issues'
-                        ? 'absolute inset-0 z-10 flex flex-col min-h-0'
-                        : 'hidden'
-                    }
-                    aria-hidden={activeTab !== 'issues'}
-                  >
-                    <ConnectedIssuesPage active={activeTab === 'issues'} />
-                  </div>
-
-                  {/* Open pull requests (#157); the PR data comes from AgentsView via context */}
-                  {activeTab === 'pulls' && (
-                    <div className="absolute inset-0 z-10 flex flex-col min-h-0">
-                      <ConnectedPullRequestsPage
-                        searchParams={pullsQuery}
-                        setSearchParams={setPullsQuery}
-                      />
+                    {/* Agent task board - kept mounted like the agents view, polls only while active */}
+                    <div
+                      className={
+                        activeTab === 'board'
+                          ? 'absolute inset-0 z-10 flex flex-col min-h-0'
+                          : 'hidden'
+                      }
+                      aria-hidden={activeTab !== 'board'}
+                    >
+                      <ViewBoundary name="Board">
+                        <BoardView active={activeTab === 'board'} />
+                      </ViewBoundary>
                     </div>
-                  )}
-                </AgentsView>
-                <InstructDialog />
-              </AgentsProvider>
+
+                    {/* Code mode - kept mounted so the Web-IDE iframe survives navigation */}
+                    <div
+                      className={
+                        activeTab === 'code'
+                          ? 'absolute inset-0 z-10 flex flex-col min-h-0'
+                          : 'hidden'
+                      }
+                      aria-hidden={activeTab !== 'code'}
+                    >
+                      <ViewBoundary name="Code">
+                        <CodeView active={activeTab === 'code'} apps={apps} />
+                      </ViewBoundary>
+                    </div>
+
+                    {/* Module modes - kept mounted, told whether they are visible */}
+                    {modes.map((m) => (
+                      <div
+                        key={m.id}
+                        className={
+                          activeTab === m.id
+                            ? 'absolute inset-0 z-10 flex flex-col min-h-0'
+                            : 'hidden'
+                        }
+                        aria-hidden={activeTab !== m.id}
+                      >
+                        <ViewBoundary name={m.label}>
+                          <ModuleMode
+                            id={m.id}
+                            active={activeTab === m.id}
+                            shell={m.rail ? modeShell : undefined}
+                          />
+                        </ViewBoundary>
+                      </div>
+                    ))}
+
+                    {/* Issues of the projects' repos, also off the board - kept mounted, polls only while active */}
+                    <div
+                      className={
+                        activeTab === 'issues'
+                          ? 'absolute inset-0 z-10 flex flex-col min-h-0'
+                          : 'hidden'
+                      }
+                      aria-hidden={activeTab !== 'issues'}
+                    >
+                      <ViewBoundary name="Issues">
+                        <ConnectedIssuesPage active={activeTab === 'issues'} />
+                      </ViewBoundary>
+                    </div>
+
+                    {/* Open pull requests (#157); the PR data comes from AgentsView via context */}
+                    {activeTab === 'pulls' && (
+                      <div className="absolute inset-0 z-10 flex flex-col min-h-0">
+                        <ViewBoundary name="Pull requests">
+                          <ConnectedPullRequestsPage
+                            searchParams={pullsQuery}
+                            setSearchParams={setPullsQuery}
+                          />
+                        </ViewBoundary>
+                      </div>
+                    )}
+                  </AgentsView>
+                  <ViewBoundary name="Instruct" silent>
+                    <InstructDialog />
+                  </ViewBoundary>
+                </AgentsProvider>
+              </ViewBoundary>
             </div>
           </div>
-          {cockpitAvailable && <CockpitPanel open={cockpitOpen} onClose={toggleCockpit} />}
+          {cockpitAvailable && (
+            <ViewBoundary name="Cockpit">
+              <CockpitPanel open={cockpitOpen} onClose={toggleCockpit} />
+            </ViewBoundary>
+          )}
         </div>
       </main>
 
       {/* Admin Panel Modal */}
-      <AdminPanel
-        isOpen={adminPanelOpen}
-        focusProjectId={adminProjectId}
-        onClose={() => {
-          setAdminPanelOpen(false);
-          setAdminProjectId(null);
-        }}
-        onConfigChange={refreshApps}
-      />
+      <ViewBoundary name="Settings">
+        <AdminPanel
+          isOpen={adminPanelOpen}
+          focusProjectId={adminProjectId}
+          onClose={() => {
+            setAdminPanelOpen(false);
+            setAdminProjectId(null);
+          }}
+          onConfigChange={refreshApps}
+        />
+      </ViewBoundary>
 
       {/* Desktop app: update progress and "Restart to update" (electron/updater.js) */}
-      <UpdateBanner />
+      <ViewBoundary name="Update" silent>
+        <UpdateBanner />
+      </ViewBoundary>
 
-      <ModuleSlot modules={modules} />
+      <ViewBoundary name="Modules" silent>
+        <ModuleSlot modules={modules} />
+      </ViewBoundary>
     </div>
   );
 }

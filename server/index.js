@@ -5233,6 +5233,8 @@ process.on('exit', chatService.stopAllChats);
 
 // Handle uncaught exceptions and rejections
 process.on('uncaughtException', (error) => {
+  // a module's own timer or event threw: the agents and the other modules keep running
+  if (moduleHost.noteCrash(error)) return;
   console.error('[Server] Uncaught exception:', error);
   cleanup();
 });

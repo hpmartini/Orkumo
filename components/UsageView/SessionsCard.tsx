@@ -12,7 +12,7 @@ import {
 
 const DAYS = 7;
 const TABS: { id: SessionSort; label: string }[] = [
-  { id: 'recent', label: 'Neueste' },
+  { id: 'recent', label: 'Newest' },
   { id: 'tokens', label: 'Largest (tokens)' },
   { id: 'duration', label: 'Longest (duration)' },
 ];
