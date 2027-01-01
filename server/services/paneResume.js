@@ -28,12 +28,14 @@ function load() {
   return panes;
 }
 
-function save() {
-  // a crash mid-write must not lose every pane: write aside, then rename
-  const tmp = `${file()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(panes), { mode: 0o600 });
-  fs.renameSync(tmp, file());
+/** A crash mid-write must not lose every pane: write aside, then rename */
+function write(target, data) {
+  const tmp = `${target}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 });
+  fs.renameSync(tmp, target);
 }
+
+const save = () => write(file(), panes);
 
 /**
  * Panes ended on purpose whose PTY may still run: a listing taken before it exited must not
@@ -41,13 +43,44 @@ function save() {
  */
 const ended = new Set();
 
-/** Panes ended on purpose until an agent starts in them again, also long after their PTY exited */
-const stopped = new Set();
+/**
+ * Panes ended on purpose until an agent starts in them again, also long after their PTY exited and
+ * across a server restart: a window that was offline meanwhile reconnects after either
+ */
+let stopped = null;
+const stoppedFile = () => path.join(getDataPath(), 'stopped-panes.json');
+/** Far more than any window keeps open; the oldest go first */
+const MAX_STOPPED = 500;
+
+function stoppedPanes() {
+  if (!stopped) {
+    try {
+      stopped = new Set(JSON.parse(fs.readFileSync(stoppedFile(), 'utf8')));
+    } catch {
+      stopped = new Set();
+    }
+  }
+  return stopped;
+}
+
+function markStopped(paneId, isStopped) {
+  const known = stoppedPanes();
+  if (known.has(paneId) === isStopped) return;
+  if (isStopped) known.add(paneId);
+  else known.delete(paneId);
+  while (known.size > MAX_STOPPED) known.delete(known.values().next().value);
+  try {
+    write(stoppedFile(), [...known]);
+  } catch (error) {
+    // a full disk must not turn a stop into an error; it still holds until the server restarts
+    console.warn('[Panes] Stopped panes not saved:', error.message);
+  }
+}
 
 /** The pane's agent ended for good: nothing to resume */
 export function forgetPane(paneId) {
   ended.add(paneId);
-  stopped.add(paneId);
+  markStopped(paneId, true);
   panePids.delete(paneId);
   if (!load()[paneId]) return;
   delete panes[paneId];
@@ -66,12 +99,12 @@ export function forgetSession(id) {
   return () =>
     gone.forEach((paneId) => {
       ended.delete(paneId);
-      stopped.delete(paneId);
+      markStopped(paneId, false);
     });
 }
 
 /** The pane's agent ended on purpose (stop, its own exit): an open view must not start it again */
-export const isPaneEnded = (paneId) => stopped.has(paneId);
+export const isPaneEnded = (paneId) => stoppedPanes().has(paneId);
 
 // An agent that exits on its own ends its pane; a holder that died (reboot) reports no exit code
 ptyEvents.on('exit', ({ sessionId, exitCode, signal, kind }) => {
@@ -81,7 +114,7 @@ ptyEvents.on('exit', ({ sessionId, exitCode, signal, kind }) => {
 });
 // a pane's agent was ended on purpose (Stop, quick agent or orchestrator pane replaced)
 ptyEvents.on('pane-ended', forgetPane);
-ptyEvents.on('pane-started', (paneId) => stopped.delete(paneId));
+ptyEvents.on('pane-started', (paneId) => markStopped(paneId, false));
 
 /** The row a pane stands in with when its agent is gone: opening the pane resumes the session */
 function resumeRow(paneId, { id, harness, sessionId, cwd, name }) {

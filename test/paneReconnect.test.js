@@ -46,6 +46,35 @@ function pane(extra = '') {
   return { first, close };
 }
 
+async function startServer() {
+  server = spawn(process.execPath, ['server/index.js'], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      HOME: tmp,
+      PATH: `${tmp}:${process.env.PATH}`,
+      CLAUDE_CONFIG_DIR: path.join(tmp, '.claude'),
+      SERVER_PORT: String(port),
+      DEVORBIT_DATA_PATH: path.join(tmp, 'data'),
+      CLAUDE_CLI_PATH: path.join(tmp, 'claude'),
+      DEVHUB_PREMIUM_DIR: '/nonexistent-orkumo-modules',
+    },
+    stdio: 'ignore',
+  });
+  for (let i = 0; i < 120; i++) {
+    const up = await fetch(`http://127.0.0.1:${port}/api/orchestrator/reports`).catch(() => null);
+    if (up && up.status < 500) return;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('server did not come up');
+}
+
+const stopServer = () =>
+  new Promise((resolve) => {
+    server.once('exit', resolve);
+    server.kill();
+  });
+
 beforeAll(async () => {
   port = await new Promise((resolve) => {
     const s = net.createServer().listen(0, () => {
@@ -59,26 +88,7 @@ beforeAll(async () => {
     `#!/bin/sh\ncase "$1" in agents) echo '[]'; exit;; --session-id) echo x >> '${starts}'; exec sleep 300;; esac\n`,
     { mode: 0o755 }
   );
-  server = spawn(process.execPath, ['server/index.js'], {
-    cwd: ROOT,
-    env: {
-      ...process.env,
-      HOME: tmp,
-      PATH: `${tmp}:${process.env.PATH}`,
-      CLAUDE_CONFIG_DIR: path.join(tmp, '.claude'),
-      SERVER_PORT: String(port),
-      DEVORBIT_DATA_PATH: path.join(tmp, 'data'),
-      CLAUDE_CLI_PATH: claude,
-      DEVHUB_PREMIUM_DIR: '/nonexistent-orkumo-modules',
-    },
-    stdio: 'ignore',
-  });
-  for (let i = 0; i < 120; i++) {
-    const up = await fetch(`http://127.0.0.1:${port}/api/orchestrator/reports`).catch(() => null);
-    if (up && up.status < 500) return;
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error('server did not come up');
+  await startServer();
 }, 90_000);
 
 const stop = () =>
@@ -88,8 +98,7 @@ const stop = () =>
 
 afterAll(async () => {
   await stop().catch(() => {});
-  server.kill();
-  await new Promise((resolve) => server.once('exit', resolve));
+  await stopServer();
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -110,6 +119,16 @@ describe('pane that reconnects by itself', () => {
     expect(await late.first('connected', 'exit')).toMatchObject({ type: 'exit', stopped: true });
     expect(count()).toBe(1);
 
+    // and it holds when the server restarts before the pane is back
+    await stopServer();
+    await startServer();
+    const afterRestart = pane('&reconnect=1');
+    expect(await afterRestart.first('connected', 'exit')).toMatchObject({
+      type: 'exit',
+      stopped: true,
+    });
+    expect(count()).toBe(1);
+
     const byHand = pane();
     expect(await byHand.first('connected', 'exit')).toMatchObject({ reattached: false });
     await expect.poll(count).toBe(2);
@@ -118,5 +137,5 @@ describe('pane that reconnects by itself', () => {
     const again = pane('&reconnect=1');
     expect(await again.first('connected', 'exit')).toMatchObject({ reattached: true });
     await again.close();
-  }, 30_000);
+  }, 90_000);
 });
