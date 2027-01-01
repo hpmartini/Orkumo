@@ -33,6 +33,42 @@ if [ ! -f "$FX/agents.json" ]; then
 EOF
   printf '#!/bin/sh\necho "$@" >>"%s/mw.log"\ncat "%s/cockpit.json"\n' "$FX" "$FX" >"$FX/bin/mw"
   chmod +x "$FX/bin/mw"
+  # `--bg` starts a job like the CLI; the list names it LIST_DELAY seconds later (default 5), which is
+  # the race of #354. Every call is logged.
+  cat >"$FX/bin/claude" <<EOF
+#!/usr/bin/env python3
+import json, os, subprocess, sys, time
+fx, args = "$FX", sys.argv[1:]
+with open(fx + "/claude.log", "a") as f:
+    f.write(json.dumps(args) + "\\n")
+if args[:1] == ["--version"]:
+    print("2.1.358 (Claude Code)")
+elif args[:1] == ["agents"]:
+    print(open(fx + "/agents.json").read())
+elif "--bg" in args:
+    sid = args[args.index("--resume") + 1] if "--resume" in args else None
+    job = sid[:8] if sid else "%08x" % (time.time_ns() // 1000000 % 2**32)
+    row = dict(kind="background", id=job, sessionId=sid, cwd=os.getcwd(), name="Job " + job, state="blocked",
+               status="idle", startedAt=int(time.time() * 1000))
+    code = '''
+import json, sys, time
+time.sleep(float(sys.argv[3]))
+path, row = sys.argv[1] + "/agents.json", json.loads(sys.argv[2])
+rows = [r for r in json.load(open(path)) if r["id"] != row["id"]] + [row]
+json.dump(rows, open(path, "w"))
+open(sys.argv[1] + "/claude/jobs/pins.json.tmp", "w").write(str(time.time())) # a store change the server watches
+'''
+    # the list is asked again at once, without the job
+    open(fx + "/claude/jobs/pins.json.tmp", "w").write(str(time.time()))
+    subprocess.Popen([sys.executable, "-c", code, fx, json.dumps(row), os.environ.get("LIST_DELAY", "5")],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print("backgrounded · " + job + " (idle — send a prompt to start)")
+elif args[:1] == ["attach"]:
+    print("attached " + args[1])
+    while os.path.isdir(fx):
+        time.sleep(1)
+EOF
+  chmod +x "$FX/bin/claude"
   [ -z "${MODULES:-}" ] || cp -R "$MODULES"/. "$FX/modules/"
 fi
 FX=$(cd "$FX" && pwd -P)

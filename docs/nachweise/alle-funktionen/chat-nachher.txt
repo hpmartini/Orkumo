@@ -1,0 +1,5 @@
+PASS #355 Tippen ersetzt den alten Text: {"markiert":"alter Text","danach":"neu"}
+PASS #354 genau ein Attach: {"attach":1}
+PASS #354 Tab bleibt offen: {"jeHalbeSekunde":"22222222222222222222"}
+PASS omp-Start scheitert einmal und sagt es: {"starts":1,"meldung":1}
+PASS #356 Detail zeigt die Schritte: {"chips":1,"leerhinweis":false}
