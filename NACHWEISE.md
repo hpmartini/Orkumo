@@ -4,17 +4,21 @@ Vertrag: `~/MAGOS/system/runs/handoff/auftraege-3112/orkumo-alle-funktionen.vert
 Basis: Orkumo `f74c26b4`, agents-ui `d611988`. Branch in beiden Repos: `feat/alle-funktionen`.
 Belege: `docs/nachweise/alle-funktionen/` (kurz `N/`). Befehle unter „Nachstellen“.
 
+AC-1 blockiert: wartet auf Hape (GO in den Workflows, Tailscale-Einrichtung; für Cloud-Sitzungen: Zugang oder Schlüssel fehlt)
+
+AC-2 blockiert: wartet auf Hape (#363, Frage E-492)
+
 AC-3 blockiert: wartet auf Hape (#363, Frage E-492; #359: vom Auto-Modus oder einer Berechtigung abgelehnt, Frage E-491)
 
-| ID   | Befehl oder Artefakt                                                                                                                                                 | Ergebnis                                                                                                                                                                                                                    |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC-1 | [Funktionsliste](docs/nachweise/alle-funktionen/FUNKTIONEN.md), `N/bilder/` (1440 px und 900 px)                                                                     | erfüllt: jede sichtbare und versprochene Funktion mit Stand vorher und jetzt; was nicht benutzt werden konnte, steht dort unter „Nicht geprüft“                                                                             |
-| AC-2 | `funktionen-klick.cjs`, [Klickprotokoll](docs/nachweise/alle-funktionen/klickprotokoll.txt)                                                                          | erfüllt bis auf eine Funktion: 53 von 53 Prüfungen in der gebauten App bestanden, zwei falsche Versprechen entfernt. Der Status anderer Rechner (#363) ist blockiert: wartet auf Hape (E-492)                               |
-| AC-3 | Tabelle „Issues“                                                                                                                                                     | 11 von 13 gelöst, 2 blockiert (siehe oben)                                                                                                                                                                                  |
-| AC-4 | `funktionen-ablaeufe.cjs`, [Ablaufprotokoll](docs/nachweise/alle-funktionen/ablaeufe.txt), `N/videos/`                                                               | erfüllt: fünf Abläufe dreimal hintereinander und nach einem Neustart erneut dreimal, Runde 2 mit Verbindungsabriss (getrennt, während der Agent arbeitet, und selbst wieder verbunden), Runde 3 mit 20 Sitzungen: 30 von 30 |
-| AC-5 | `funktionen-absturz.cjs`, [Absturzprotokoll](docs/nachweise/alle-funktionen/absturz.txt); Tests `viewIsolation`, `moduleLoader` (Orkumo), `PartBoundary` (agents-ui) | erfüllt: Absturz im Server eines Moduls, in einer Modul-Ansicht und in einer eingebauten Ansicht; der Agent arbeitet jedes Mal weiter, Entwurf und Prozess bleiben                                                          |
-| AC-6 | `funktionen-verlust.cjs`, [vorher](docs/nachweise/alle-funktionen/verlust-vorher.txt), [nachher](docs/nachweise/alle-funktionen/verlust-nachher.txt)                 | erfüllt: vorher 4 von 11 Messpunkten verloren, nachher 0; 30 s Leerlauf ohne Verschiebung und Neuaufbau                                                                                                                     |
-| AC-7 | „Prüfung“, „PR-Blöcke“, [Vorschläge](docs/nachweise/alle-funktionen/VORSCHLAEGE.md)                                                                                  | Tests, Typen, Lint und Builds lokal grün (dieselben Befehle wie `.woodpecker/ci.yml`); nicht gepusht, kein PR: Übergabe an den Orchestrator                                                                                 |
+| ID   | Befehl oder Artefakt                                                                                                                                                 | Ergebnis                                                                                                                                                                                                                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-1 | [Funktionsliste](docs/nachweise/alle-funktionen/FUNKTIONEN.md), `N/bilder/` (1440 px und 900 px)                                                                     | erfüllt für alles, was sich hier benutzen lässt: jede sichtbare und versprochene Funktion mit Stand vorher und jetzt. Drei Funktionen sind nicht bis zum Ende benutzt: Cloud-Sitzungen (blockiert: Zugang oder Schlüssel fehlt), GO in den Workflows und Tailscale-Einrichtung (blockiert: wartet auf Hape) |
+| AC-2 | `funktionen-klick.cjs`, [Klickprotokoll](docs/nachweise/alle-funktionen/klickprotokoll.txt)                                                                          | erfüllt bis auf eine Funktion: 54 von 54 Prüfungen in der gebauten App bestanden, zwei falsche Versprechen entfernt. Der Status anderer Rechner (#363) ist blockiert: wartet auf Hape (E-492)                                                                                                               |
+| AC-3 | Tabelle „Issues“                                                                                                                                                     | 11 von 13 gelöst, 2 blockiert (siehe oben)                                                                                                                                                                                                                                                                  |
+| AC-4 | `funktionen-ablaeufe.cjs`, [Ablaufprotokoll](docs/nachweise/alle-funktionen/ablaeufe.txt), `N/videos/`                                                               | erfüllt: fünf Abläufe dreimal hintereinander und nach einem Neustart erneut dreimal, Runde 2 mit Verbindungsabriss (getrennt, während der Agent arbeitet, und selbst wieder verbunden), Runde 3 mit 20 Sitzungen: 30 von 30                                                                                 |
+| AC-5 | `funktionen-absturz.cjs`, [Absturzprotokoll](docs/nachweise/alle-funktionen/absturz.txt); Tests `viewIsolation`, `moduleLoader` (Orkumo), `PartBoundary` (agents-ui) | erfüllt: Absturz im Server eines Moduls, in einer Modul-Ansicht und in einer eingebauten Ansicht; der Agent arbeitet jedes Mal weiter, Entwurf und Prozess bleiben                                                                                                                                          |
+| AC-6 | `funktionen-verlust.cjs`, [vorher](docs/nachweise/alle-funktionen/verlust-vorher.txt), [nachher](docs/nachweise/alle-funktionen/verlust-nachher.txt)                 | erfüllt: vorher 4 von 11 Messpunkten verloren, nachher 0; 30 s Leerlauf ohne Verschiebung und Neuaufbau                                                                                                                                                                                                     |
+| AC-7 | „Prüfung“, „PR-Blöcke“, [Vorschläge](docs/nachweise/alle-funktionen/VORSCHLAEGE.md)                                                                                  | Tests, Typen, Lint und Builds lokal grün (dieselben Befehle wie `.woodpecker/ci.yml`); nicht gepusht, kein PR: Übergabe an den Orchestrator                                                                                                                                                                 |
 
 ## Review
 
@@ -25,6 +29,12 @@ Zwei Runden durch Codex, Bericht mit Stand je Befund: [REVIEW.md](docs/nachweise
 - REVIEW-3 behoben ohne Review (Runde-2-Grenze): Fehler aus Workflow-Callbacks bleiben beim Modul, `test/moduleLoader.test.js`
 - REVIEW-4 behoben ohne Review (Runde-2-Grenze): geworfener Wert ohne Text beendet den Server nicht, `test/moduleLoader.test.js`
 - REVIEW-5 behoben ohne Review (Runde-2-Grenze): Abriss ohne getrennte Verbindung ist ein FAIL, `funktionen-ablaeufe.cjs`
+
+Auch diese Änderungen nach Runde 2 hat niemand unabhängig geprüft: Schriftserver (`1db42521`), Menüpunkt „Show Workflows“
+(agents-ui `9487877`) und die angepassten Prüfskripte.
+
+Ein Urteil per `mw urteil` liegt nicht vor: Codex lief nur lesend und konnte es nicht ablegen, eine dritte Runde ist ausgeschlossen.
+Das klärt der Orchestrator.
 
 ## Issues
 
@@ -45,7 +55,7 @@ Zwei Runden durch Codex, Bericht mit Stand je Befund: [REVIEW.md](docs/nachweise
 
 | Prüfung | Orkumo                                             | agents-ui                                  |
 | ------- | -------------------------------------------------- | ------------------------------------------ |
-| Tests   | `bun run test:run`: 2380 bestanden, 1 übersprungen | `bun run test`: 1444 bestanden             |
+| Tests   | `bun run test:run`: 2380 bestanden, 1 übersprungen | `bun run test`: 1445 bestanden             |
 | Typen   | `npx tsc --noEmit`: 0 Fehler                       | `bun run typecheck`: 0 Fehler              |
 | Lint    | `bun run lint`: 0 Fehler                           | `bun run lint`: 0 Fehler                   |
 | Build   | `bun run build`: grün; App für macOS arm64 gepackt | `bun run build`: grün, `dist/` eingecheckt |
@@ -53,12 +63,22 @@ Zwei Runden durch Codex, Bericht mit Stand je Befund: [REVIEW.md](docs/nachweise
 Orkumo ist mit dem gepinnten agents-ui (`d611988`) und mit dem neuen Stand grün. Im Lauf mit dem gepinnten Stand scheiterte
 einmal `agentContextService` (echtes git-Worktree) unter hoher Last des Macs; einzeln und im Lauf davor bestand der Test. Die Klickbelege gelten für den neuen Stand.
 
+### Verlauf der letzten Läufe
+
+- Der erste Schlusslauf der Abläufe scheiterte dreimal. Zweimal blieb das Fenster nach dem Neuladen leer: Orkumo wartete beim Start
+  auf Google Fonts. Der Fehler ist nachgestellt und behoben (Klickprüfung 48, `test/startOffline.test.js`).
+- Einmal meldete das Fenster „Found unexpected null“. Der Text steht im Webview von VS Code (code-server), nicht in Orkumo. Das
+  Skript schreibt solche Fehler seitdem ins Protokoll, statt den Ablauf scheitern zu lassen. Im grünen Lauf trat er nicht mehr auf.
+- Danach liefen alle Prüfungen durch: 30 von 30 Abläufen, Absturz, Verlust, Token und Chat, mit agents-ui `932a5e7`. Die eine spätere
+  Änderung an der App (`9487877`, Menüpunkt „Show Workflows“) prüfen die ganze Klickliste und die Tests von agents-ui.
+- Zwei Klickläufe scheiterten bei einer Systemlast von fast 200 an Wartezeiten, bei ruhigerem Mac bestanden alle 54.
+
 ## Nachstellen
 
 Im Orkumo-Worktree, agents-ui liegt als `../agents-ui-alle-funktionen` daneben:
 
 ```sh
-export PW=<Ordner von playwright> MODULES=<gebaute Module> GITHUB=stub CLI=echt MODELL_PORT=4397 \
+export PW=<Ordner von playwright> MODULES=<gebaute Module samt mw-workflow> GITHUB=stub CLI=echt MODELL_PORT=4397 \
   HANDOFF=<Skill-Ordner handoff-reset>
 APP=/tmp/claude/ork/mac-arm64/Orkumo.app
 # packt die App aus beiden Worktrees und klickt jede Funktion einmal
@@ -83,4 +103,4 @@ Reihenfolge: zuerst 1. Danach in Orkumo den Pin auf diesen Merge heben (`package
 
 Nach dem Update einmal nötig: Orchestratoren, die vor dieser Version gestartet wurden oder außerhalb von Orkumo laufen,
 haben kein Sitzungs-Token. Ihre Statusberichte werden mit 403 und einem Hinweis abgelehnt, bis Orkumo sie neu startet oder
-wieder aufnimmt (#336).
+wieder aufnimmt (#336). Ob das so bleibt, entscheidet Hape (E-497).

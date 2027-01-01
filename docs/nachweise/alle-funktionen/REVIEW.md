@@ -34,16 +34,16 @@ Beide Branches geprüft. **Geänderte Dateien: keine.**
 
 ### Was daraus wurde
 
-| Befund                                           | Stand                | Beleg                                                                                                                                |
-| ------------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `server/index.js:2964` Bericht ohne Token        | behoben              | `test/orchestratorReportCli.test.js`, am alten Code rot                                                                              |
-| `server/index.js:5125` Stop während der Trennung | behoben              | `test/paneReconnect.test.js` (echter Server und PTY), `agentTerminal.test.tsx`, am alten Code rot                                    |
-| `peekReplies.ts:22` volle Speicherquote          | behoben              | `peekReplies.test.ts`, am alten Code rot                                                                                             |
-| `moduleLoader.js:394` Fehler ohne Stack          | behoben              | `test/moduleLoader.test.js`, am alten Code rot                                                                                       |
-| `funktionen-klick.cjs:19` `until`                | falsch, nachgemessen | eine dauerhaft werfende Bedingung endet mit „nicht eingetreten“, nicht mit Erfolg                                                    |
-| `funktionen-klick.cjs` K46 ohne Board            | behoben              | die Prüfung trennt jetzt auch das Board vom Server und stellt es wieder her                                                          |
-| `funktionen-ablaeufe.cjs:480` Neustart, Abriss   | behoben              | Neustart-Datei ist Pflicht, Tab wird vor jedem Klick geprüft, jeder Abriss belegt getrennte Verbindungen und den arbeitenden Agenten |
-| `funktionen-chat.cjs:12` Exitcode                | behoben              | FAIL ergibt Exitcode 1, die sichtbare Meldung ist Bedingung                                                                          |
+| Befund                                                      | Stand                | Beleg                                                                                                                                |
+| ----------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `server/index.js:2964` Bericht ohne Token                   | behoben              | `test/orchestratorReportCli.test.js`, am alten Code rot                                                                              |
+| `server/index.js:5125` Stop während der Trennung            | behoben              | `test/paneReconnect.test.js` (echter Server und PTY), `agentTerminal.test.tsx`, am alten Code rot                                    |
+| `peekReplies.ts:22` volle Speicherquote                     | behoben              | `peekReplies.test.ts`, am alten Code rot                                                                                             |
+| `moduleLoader.js:394` Fehler ohne Stack                     | behoben              | `test/moduleLoader.test.js`, am alten Code rot                                                                                       |
+| `funktionen-klick.cjs:19` `until`                           | falsch, nachgemessen | eine dauerhaft werfende Bedingung endet mit „nicht eingetreten“, nicht mit Erfolg                                                    |
+| `funktionen-klick.cjs` „Server nicht erreichbar“ ohne Board | behoben              | die Prüfung trennt jetzt auch das Board vom Server und stellt es wieder her                                                          |
+| `funktionen-ablaeufe.cjs:480` Neustart, Abriss              | behoben              | Neustart-Datei ist Pflicht, Tab wird vor jedem Klick geprüft, jeder Abriss belegt getrennte Verbindungen und den arbeitenden Agenten |
+| `funktionen-chat.cjs:12` Exitcode                           | behoben              | FAIL ergibt Exitcode 1, die sichtbare Meldung ist Bedingung                                                                          |
 
 ## Review-Runde 2
 
