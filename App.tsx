@@ -36,6 +36,7 @@ import { ModuleMode, type ModeShell } from './components/ModuleMount';
 import { CockpitPanel } from './components/CockpitPanel';
 import { useStoredToggle } from '@hpmartini/agents-ui/hooks/useStoredToggle';
 import { isAgentTarget, setAgentTarget } from './utils/agentTarget';
+import { keepFocusFromHiddenFrames } from './utils/hiddenFrameFocus';
 import {
   modeCommands,
   reloadModulesWithToast,
@@ -80,6 +81,8 @@ function AppContent() {
   const { modules, ready: modulesReady } = useModulesState();
   const cockpitAvailable = modules.some(({ id, ui }) => id === 'cockpit' && ui);
   const [cockpitOpen, toggleCockpit] = useStoredToggle('orkumo.cockpit.open');
+  useEffect(() => keepFocusFromHiddenFrames(), []);
+
   useEffect(() => {
     if (!cockpitAvailable) return;
     const shortcut = (event: KeyboardEvent) => {
