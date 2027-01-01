@@ -1179,7 +1179,14 @@ export async function run(argv, deps = {}) {
         // The server checks the sender: always the session this runs in, never what the file says
         const sender = senderId(deps.env ?? process.env);
         report.orchestrator = { ...report.orchestrator, agentId: sender || undefined };
-        const { change } = await api('POST', '/orchestrator/reports', report);
+        // proves that it is this session; it never leaves this machine
+        const proof = (deps.env ?? process.env).ORKUMO_SESSION_TOKEN;
+        const { change } = await api(
+          'POST',
+          '/orchestrator/reports',
+          report,
+          proof && isLoopbackUrl(config.apiUrl) ? { 'X-Orkumo-Session-Token': proof } : {}
+        );
         const counts = [
           `${change.opened.length} new`,
           `${change.closed.length} closed`,

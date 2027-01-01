@@ -20,20 +20,30 @@ fi
 for p in "$PORT" "$CDP"; do
   ! nc -z 127.0.0.1 "$p" 2>/dev/null || { echo "port $p is taken" >&2; exit 2; }
 done
-rm -rf "$FX"
-APP="$APP" bash scripts/review/funktionen-app.sh "$FX" "$PORT" "$CDP" >"/tmp/claude/ork-lauf-$LABEL.start" 2>&1 &
-RUN=$!
+rm -rf "$FX" 2>/dev/null || { sleep 2; rm -rf "$FX"; } # a process of the last run may still write its last file
 # agents outlive the app in their PTY holders: those of this test build (and only those) end with the run
 BUILT=$(cd "$APP" && pwd -P)
 cleanup() {
-  kill -TERM "$RUN" 2>/dev/null
-  wait "$RUN" 2>/dev/null
+  set +e
+  kill -TERM "${RUN:-}" 2>/dev/null
+  wait "${RUN:-}" 2>/dev/null
+  # and the daemon of background jobs, which names a folder of this run
+  pkill -TERM -f "/private/tmp/claude/ork-lauf-$LABEL/"
   case "$BUILT" in /private/tmp/claude/?*) pkill -TERM -f "^$BUILT/Contents/" ;; esac
   true
 }
 trap cleanup EXIT INT TERM
-for _ in $(seq 90); do
-  curl -sf "http://127.0.0.1:$CDP/json/version" >/dev/null && curl -sf "http://127.0.0.1:$PORT/api/agents" >/dev/null && break
-  sleep 1
+# PHASES="1 2": the app is ended and started again on the same data between the parts of a check
+for PHASE in ${PHASES:-1}; do
+  if [ "$PHASE" != 1 ]; then
+    kill -TERM "$RUN"
+    wait "$RUN" 2>/dev/null || true
+  fi
+  APP="$APP" bash scripts/review/funktionen-app.sh "$FX" "$PORT" "$CDP" >>"/tmp/claude/ork-lauf-$LABEL.start" 2>&1 &
+  RUN=$!
+  for _ in $(seq 90); do
+    curl -sf "http://127.0.0.1:$CDP/json/version" >/dev/null && curl -sf "http://127.0.0.1:$PORT/api/agents" >/dev/null && break
+    sleep 1
+  done
+  PHASE=$PHASE node "$CHECK" "$CDP" "$FX" "$OUT"
 done
-node "$CHECK" "$CDP" "$FX" "$OUT"

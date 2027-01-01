@@ -34,6 +34,7 @@ import {
   resizePty,
   killPtySession,
   killPanePtys,
+  paneTokenHash,
   typeIntoPanePty,
   paneHasAgentPty,
   ptyEvents,
@@ -66,6 +67,7 @@ import {
 } from './services/handoffReset.js';
 import { paneIdOf } from '../config/ptyEnv.js';
 import { isPaneEnded } from './services/paneResume.js';
+import { TOKEN_HEADER, jobTokenHash, tokenMatches } from './services/sessionToken.js';
 import * as orchestrator from './services/orchestratorService.js';
 import * as orchestratorReports from './services/orchestratorReports.js';
 import { parseReport } from './services/orchestratorReport.js';
@@ -2938,7 +2940,14 @@ app.post('/api/orchestrator/reports', agentLimiter, sameSiteOnly, async (req, re
       report.orchestrator.id,
       report.orchestrator.agentId,
       sessions,
-      settingsService.getAgentViewSettings()
+      settingsService.getAgentViewSettings(),
+      (session) => {
+        const hash =
+          session.kind === 'background'
+            ? jobTokenHash(session.respawnFlags)
+            : session.paneId && paneTokenHash(session.paneId);
+        return !hash || tokenMatches(req.get(TOKEN_HEADER), hash);
+      }
     );
     if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
     const { change } = reportStore.submit(report, {

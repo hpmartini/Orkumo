@@ -26,7 +26,12 @@ fs.writeFileSync(
 const hook = `python3 -I "${skill}/scripts/handoff.py" claude-hook`;
 fs.writeFileSync(
   path.join(root, 'claude/settings.json'),
-  JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: hook }] }] } })
+  JSON.stringify({
+    // `claude respawn` takes the gateway from here only
+    env: { ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}` },
+    permissions: { defaultMode: 'default', allow: ['Bash'] },
+    hooks: { SessionStart: [{ hooks: [{ type: 'command', command: hook }] }] },
+  })
 );
 const omp = path.join(root, 'home/.omp/agent');
 fs.mkdirSync(path.join(omp, 'extensions'), { recursive: true });

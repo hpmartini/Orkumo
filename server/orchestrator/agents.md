@@ -74,6 +74,9 @@ Workspace: `{{WORKSPACE}}` (this directory). Your notes across sessions: `NOTES.
 
 ## Status report (required)
 
+Run `orkumo report` in your own shell: Orkumo gave this session a token at its start and refuses (403) a
+report that names your session without it. You need not do anything for it.
+
 {{Owner}} reads the state of all orchestrators in Orkumo's **Status** view, not in your chat. Send
 `orkumo report -` with the full current state as JSON on stdin **at the end of every turn in which
 your state changed**, right before your final answer: a task started, finished or got blocked, a PR opened, turned green or merged,

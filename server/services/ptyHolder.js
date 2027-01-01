@@ -7,11 +7,13 @@
  *
  * Spec: env ORKUMO_PTY_HOLDER, JSON { socketPath, logPath, id, kind, file, args, cwd, cols, rows, env }.
  * Protocol, one JSON object per line:
- *   holder → client  { t: 'hello', v, id, kind, pid, file, args, cwd, cols, rows, createdAt, backlog, envPaneId }
+ *   holder → client  { t: 'hello', v, id, kind, pid, file, args, cwd, cols, rows, createdAt, backlog, envPaneId,
+ *                      tokenHash }
  *                    { t: 'out', d }   { t: 'exit', exitCode, signal }
  *   client → holder  { t: 'in', d }    { t: 'resize', cols, rows }   { t: 'kill' }
  */
 import fs from 'fs';
+import { createHash } from 'crypto';
 import net from 'net';
 import * as pty from 'node-pty';
 
@@ -74,6 +76,10 @@ const server = net.createServer((socket) => {
     backlog,
     // ORKUMO_PANE_ID the agent was started with (null: none): the server's record that it set it
     envPaneId: spec.env?.ORKUMO_PANE_ID ?? null,
+    // what the session proves itself with (sessionToken.js), as a hash
+    tokenHash: spec.env?.ORKUMO_SESSION_TOKEN
+      ? createHash('sha256').update(spec.env.ORKUMO_SESSION_TOKEN).digest('hex')
+      : null,
   });
   let buffer = '';
   socket.on('data', (chunk) => {

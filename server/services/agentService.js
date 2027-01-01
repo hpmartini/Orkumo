@@ -38,6 +38,7 @@ import { getAllPtySessions, ptyEvents, PTY_ACTIVE_MS } from './ptyService.js';
 import { settingsService } from './settingsService.js';
 import { paneIdOf } from '../../config/ptyEnv.js';
 import { withResumablePanes, forgetSession } from './paneResume.js';
+import { withFreshToken, pruneTokenSettings } from './sessionToken.js';
 import { orchestratorDir, isOrchestratorSession } from './orchestratorService.js';
 import { chatsDir } from './orkumoChats.js';
 import { agentWatchSources, createRefreshScheduler, watchSources } from './agentRefresh.js';
@@ -1249,7 +1250,7 @@ export async function dispatch(opts = {}, context = {}) {
     isOrchestratorSession({ sessionId: safe.resume }, orchestrators)
       ? 'orchestrator'
       : undefined);
-  const args = buildDispatchArgs({ ...safe, profile, prompt, exec });
+  const args = await withSessionToken(buildDispatchArgs({ ...safe, profile, prompt, exec }));
   const result = await runClaude(args, { cwd, timeout: 90000 });
   const parsed = parseDispatchOutput(`${result.stdout}\n${result.stderr}`);
   if (result.code !== 0 && !parsed.id) {
@@ -1384,13 +1385,36 @@ export async function stopSession(id) {
   return { output: result.stdout.trim() };
 }
 
-/** Writes the orchestrator profile into a job's respawnFlags: `claude respawn` starts the job with them (tried on a real job) */
+/**
+ * Writes the orchestrator profile into a job's respawnFlags: `claude respawn` starts the job with them (tried on a real job).
+ * Returns an undo for a respawn that failed: the job runs on with the token it was started with.
+ */
 async function migrateRespawnFlags(id) {
   const file = path.join(jobDir(id), 'state.json');
   const state = await readJson(file, null);
-  const flags =
-    state && orchestratorRespawnFlags({ id, sessionId: state.sessionId }, state.respawnFlags);
-  if (flags) await writeJsonAtomic(file, { ...state, respawnFlags: flags });
+  if (!state) return;
+  const before = state.respawnFlags ?? [];
+  const flags = await withSessionToken(
+    orchestratorRespawnFlags({ id, sessionId: state.sessionId }, before) ?? before
+  );
+  if (flags === before) return;
+  await writeJsonAtomic(file, { ...state, respawnFlags: flags });
+  return async () => {
+    const now = await readJson(file, null);
+    if (now) await writeJsonAtomic(file, { ...now, respawnFlags: before });
+  };
+}
+
+/** `args` of a start: an orchestrator gets a new session token (sessionToken.js) */
+async function withSessionToken(args) {
+  const next = withFreshToken(args, ORCHESTRATOR_SETTINGS);
+  if (next !== args) {
+    const states = (await jobIds()).map((id) =>
+      readJson(path.join(jobDir(id), 'state.json'), null)
+    );
+    pruneTokenSettings((await Promise.all(states)).map((s) => s?.respawnFlags ?? []));
+  }
+  return next;
 }
 
 async function jobIds() {
@@ -1404,11 +1428,15 @@ async function jobIds() {
 }
 
 export async function respawnSession(id) {
-  for (const job of id === '--all' ? await jobIds() : [id]) await migrateRespawnFlags(job);
+  const undo = [];
+  for (const job of id === '--all' ? await jobIds() : [id])
+    undo.push(await migrateRespawnFlags(job));
   const args = id === '--all' ? ['respawn', '--all'] : ['respawn', id];
   const result = await runClaude(args, { timeout: 30000 });
-  if (result.code !== 0)
+  if (result.code !== 0) {
+    for (const restore of undo) await restore?.();
     throw new Error(result.stderr.trim() || result.stdout.trim() || 'Respawn failed');
+  }
   triggerRefresh();
   return { output: result.stdout.trim() };
 }
@@ -1538,7 +1566,7 @@ export async function replySession(id, text, options = {}) {
     '--',
     message,
   ];
-  const result = await runClaude(resumeArgs, {
+  const result = await runClaude(await withSessionToken(resumeArgs), {
     cwd: session.cwd,
     timeout: 90000,
   });

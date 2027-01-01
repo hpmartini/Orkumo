@@ -71,7 +71,7 @@ const stopServer = () =>
   });
 
 /** Runs the CLI as orchestrators do: `orkumo report -` with the report on stdin */
-const report = (body, agentId) =>
+const report = (body, agentId, token) =>
   spawnSync(process.execPath, [CLI, 'report', '-'], {
     input: typeof body === 'string' ? body : JSON.stringify(body),
     encoding: 'utf8',
@@ -80,6 +80,7 @@ const report = (body, agentId) =>
       HOME: home,
       ORKUMO_API_URL: api,
       ...(agentId ? { ORKUMO_AGENT_ID: agentId } : {}),
+      ...(token ? { ORKUMO_SESSION_TOKEN: token } : {}),
     },
   });
 
@@ -91,14 +92,34 @@ beforeAll(async () => {
   const sessions = [
     { kind: 'interactive', sessionId: 'sess-orch', cwd: tmp, pid: 4242, status: 'idle' },
     { kind: 'interactive', sessionId: 'sess-worker', cwd: tmp, pid: 4343, status: 'idle' },
+    {
+      kind: 'background',
+      id: 'aaaa1111',
+      sessionId: 'sess-job',
+      cwd: tmp,
+      pid: 4444,
+      status: 'idle',
+    },
   ];
+  // the job was started with its own copy of the orchestrator profile, which carries its token
+  const settings = path.join(data, 'orchestrator-sessions', 'job.json');
+  const job = path.join(home, '.claude/jobs/aaaa1111');
+  for (const dir of [path.dirname(settings), job]) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(settings, JSON.stringify({ env: { ORKUMO_SESSION_TOKEN: 'geheim-1' } }));
+  fs.writeFileSync(
+    path.join(job, 'state.json'),
+    JSON.stringify({ sessionId: 'sess-job', cwd: tmp, respawnFlags: ['--settings', settings] })
+  );
   fs.writeFileSync(path.join(home, 'claude'), `#!/bin/sh\necho '${JSON.stringify(sessions)}'\n`, {
     mode: 0o755,
   });
   fs.writeFileSync(
     path.join(data, 'settings.json'),
     JSON.stringify({
-      agentView: { orchestrators: ['sess-orch'], orchestratorRoles: { 'sess-orch': 'release' } },
+      agentView: {
+        orchestrators: ['sess-orch', 'aaaa1111'],
+        orchestratorRoles: { 'sess-orch': 'release', aaaa1111: 'lotse' },
+      },
     })
   );
   await startServer();
@@ -262,5 +283,18 @@ describe('instruct (AC-15)', () => {
       409,
       'The orchestrator cannot be reached',
     ]);
+  });
+
+  it('a valid agent id without the token of that session is refused (#336)', async () => {
+    const body = { ...example, orchestrator: { id: 'lotse' } };
+    for (const token of [undefined, 'geraten']) {
+      const run = report(body, 'aaaa1111', token);
+      expect(run.status).not.toBe(0);
+      expect(run.stderr).toMatch(/403.*session token does not match/);
+    }
+    const ids = async () => (await stored()).reports.map((r) => r.report.orchestrator.id);
+    expect(await ids()).not.toContain('lotse');
+    expect(report(body, 'aaaa1111', 'geheim-1').stdout).toMatch(/Report stored for lotse/);
+    expect(await ids()).toContain('lotse');
   });
 });

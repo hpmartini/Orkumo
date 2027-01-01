@@ -4,6 +4,7 @@
 # or any real session. The window is driven over the DevTools port (funktionen-tour.cjs).
 # Usage: APP=<Orkumo.app> MODULES=<built modules dir> bash scripts/review/funktionen-app.sh <dir> <serverPort> <cdpPort>
 #   CLI=echt MODELL_PORT=<port> HANDOFF=<skill folder handoff-reset>: the real claude and omp against modell-stub.mjs.
+#   PEER=<port>: a second Orkumo server with its own data as the only other device of the mesh module.
 #   Runs in the foreground; TERM or Ctrl+C ends the app and its server. <dir> is kept (restart checks);
 #   an existing <dir> is used again with its data.
 set -euo pipefail
@@ -33,7 +34,9 @@ if [ ! -f "$FX/agents.json" ]; then
 "pruefung":null,"erstellt":"2026-12-10T10:00:00Z","geaendert":"2026-12-11T10:00:00Z","markdown":"Bitte ansehen."}]}
 EOF
   printf '#!/bin/sh\necho "$@" >>"%s/mw.log"\ncat "%s/cockpit.json"\n' "$FX" "$FX" >"$FX/bin/mw"
-  chmod +x "$FX/bin/mw"
+  # the mesh module asks it for the owner's other machines: none, whatever this Mac is connected to
+  printf '#!/bin/sh\necho "{}"\n' >"$FX/bin/tailscale"
+  chmod +x "$FX/bin/mw" "$FX/bin/tailscale"
   # `--bg` starts a job like the CLI; the list names it LIST_DELAY seconds later (default 5), which is
   # the race of #354. Every call is logged.
   cat >"$FX/bin/claude" <<EOF
@@ -93,9 +96,21 @@ export CLAUDE_CONFIG_DIR="$FX/claude" CLAUDE_CLI_PATH="$FX/bin/claude" MW_BIN="$
 export POSTFACH_DB="$FX/postfach.db" COCKPIT_MD="$FX/cockpit.md" COCKPIT_WECKEN=0
 export DEVHUB_PREMIUM_DIR="$FX/modules" SERVER_PORT="$PORT" ORKUMO_USER_DATA_DIR="$FX/userdata"
 export ORKUMO_DISABLE_UPDATES=1 ORKUMO_GITHUB_POLL=0
+if [ -n "${PEER:-}" ]; then
+  B="$FX/b"
+  mkdir -p "$B"/{home,data,claude,bin,proj}
+  [ -f "$B/agents.json" ] || echo '[]' >"$B/agents.json"
+  printf '#!/bin/sh\n[ "$1" != agents ] || cat "%s/agents.json"\n' "$B" >"$B/bin/claude"
+  chmod +x "$B/bin/claude"
+  env -u ORKUMO_USER_DATA_DIR HOME="$B/home" CLAUDE_CONFIG_DIR="$B/claude" CLAUDE_CLI_PATH="$B/bin/claude" \
+    DEVORBIT_DATA_PATH="$B/data" SERVER_PORT="$PEER" DEVHUB_PREMIUM_DIR=/nonexistent \
+    node server/index.js >"$B/server.log" 2>&1 &
+  PEER_PID=$!
+  export DEVORBIT_MESH_PEERS="Nachbar=http://127.0.0.1:$PEER"
+fi
 "$APP/Contents/MacOS/Orkumo" --remote-debugging-port="$CDP" >"$FX/app.log" 2>&1 &
 PID=$!
 echo "$PID" >"$FX/app.pid"
-trap 'kill -TERM "$PID" ${STUB:-} 2>/dev/null; wait "$PID" 2>/dev/null' EXIT INT TERM
+trap 'kill -TERM "$PID" ${STUB:-} ${PEER_PID:-} 2>/dev/null; wait "$PID" 2>/dev/null' EXIT INT TERM
 echo "app pid $PID, server :$PORT, devtools :$CDP, data $FX"
 wait "$PID"

@@ -12,6 +12,7 @@ import { EventEmitter } from 'events';
 import { exec } from 'child_process';
 import { paneEnv, paneIdOf, ptyBaseEnv } from '../../config/ptyEnv.js';
 import { connectHeldPty, heldPtySockets, removeStaleSocket, spawnHeldPty } from './heldPty.js';
+import { TOKEN_VAR, newToken } from './sessionToken.js';
 
 // Store active PTY sessions
 const ptySessions = new Map();
@@ -170,6 +171,8 @@ function spawnSpec(cwd, options = {}, sessionId = '') {
     ...ptyBaseEnv(),
     ...options.env,
     ...paneEnv(sessionId),
+    // an agent proves with it that a report is its own; new on every start (sessionToken.js)
+    ...(paneIdOf(sessionId) && { [TOKEN_VAR]: newToken() }),
     // options.pathPrefix: dirs searched first (orchestrator panes find the `orkumo` CLI)
     PATH: [...(options.pathPrefix || []), enhancedPath].join(':'),
     TERM: 'xterm-256color',
@@ -275,6 +278,7 @@ function addHeldSession(held) {
     createdAt: hello.createdAt,
     // the holder reports the pane id it started the agent with; an older holder says nothing
     paneEnvSet: hello.envPaneId === undefined ? undefined : hello.envPaneId === paneIdOf(hello.id),
+    tokenHash: hello.tokenHash ?? null,
     backlog: hello.backlog,
     cols: hello.cols,
     rows: hello.rows,
@@ -319,6 +323,12 @@ function runningPanePty(paneId) {
     if (!found || session.createdAt > found.createdAt) found = session;
   }
   return found && sessionInfo(found);
+}
+
+/** Hash of the session token the agent in pane `paneId` was started with; null: none (or no agent) */
+export function paneTokenHash(paneId) {
+  const running = runningPanePty(paneId);
+  return (running && ptySessions.get(running.sessionId)?.tokenHash) || null;
 }
 
 /** What a (re)attaching socket learns about a running PTY */

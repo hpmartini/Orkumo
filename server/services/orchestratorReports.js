@@ -33,13 +33,26 @@ export function newDecisionIds(prev, next) {
 /**
  * Only an orchestrator session may report, and only under its own key: its role id, else its row
  * id (AC-3). `senderRef` is the session the CLI runs in (row id, transcript uuid or pane id).
+ * `provesIt(session)`: false when the caller lacks the token that session was started with (#336).
  */
-export function authorizeReporter(orchestratorId, senderRef, sessions, settings) {
+export function authorizeReporter(
+  orchestratorId,
+  senderRef,
+  sessions,
+  settings,
+  provesIt = () => true
+) {
   if (!senderRef)
     return { ok: false, status: 400, error: 'Unknown sender: run `orkumo report` inside an agent' };
   const session = findSessionByRef(sessions, senderRef);
   if (!session || !isOrchestratorSession(session, settings.orchestrators))
     return { ok: false, status: 403, error: 'Only an orchestrator session may report' };
+  if (!provesIt(session))
+    return {
+      ok: false,
+      status: 403,
+      error: `The session token does not match ${session.name || session.id}: run \`orkumo report\` inside that session`,
+    };
   const own = sessionRole(session, settings.orchestratorRoles) ?? session.id;
   if (orchestratorId !== own)
     return {

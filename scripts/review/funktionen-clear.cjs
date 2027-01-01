@@ -23,7 +23,7 @@ const check = (name, ok, detail) => {
 const api = async (method, route, body) => {
   const res = await fetch(API + route, {
     method,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', connection: 'close' },
     body: body && JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
