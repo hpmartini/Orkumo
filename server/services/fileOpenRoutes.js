@@ -8,9 +8,10 @@ import { z } from 'zod';
 import { isLoopbackOrigin } from './remoteAccess.js';
 
 /**
- * POST /api/files/open - open a file path clicked in the terminal (#188) with its default macOS app.
- * Runs on the host, so: only existing paths under home or temp, and anything that could launch
- * code is revealed in Finder (`open -R`) instead of opened; `reveal: true` always reveals.
+ * POST /api/files/open - open a clicked file path (#188) with its default macOS app.
+ * Runs on the host, so: only existing paths, and anything that could launch code or lies outside
+ * home and temp is revealed in Finder (`open -R`) instead of opened; `reveal: true` always reveals.
+ * `candidates`: other readings of the clicked text (a path with spaces); the first that exists wins.
  * POST /api/files/open-in-editor - the same path in VS Code, in the window of the session's project.
  */
 const router = express.Router();
@@ -22,13 +23,14 @@ const openLimiter = rateLimit({
 });
 
 // Allowlist: only plain documents open in their default app; everything else (unknown types,
-// scripts, bundles, macro-enabled Office files, .py via Python Launcher, .html/.svg in the browser)
+// scripts, bundles, macro-enabled Office files, .py via Python Launcher)
 // is revealed in Finder, so a Cmd-click never launches code.
 const DOCUMENT_EXT = new Set(
   (
     'pdf png jpg jpeg gif webp heic heif tiff tif bmp ico ' +
     'txt md markdown log csv tsv json jsonl yaml yml toml ini xml ' +
     'ts tsx js jsx mjs cjs css scss go rs java kt swift c h cpp hpp ' +
+    'sql diff patch vue svelte astro ' +
     'doc docx xls xlsx ppt pptx pages numbers key rtf odt ods odp ' +
     'mp3 m4a wav aac flac mp4 m4v mov'
   )
@@ -92,9 +94,7 @@ export function resolveOpenTarget(input, cwd, roots = defaultRoots()) {
   } catch {
     throw httpError(404, `File not found: ${input}`);
   }
-  if (!roots.some((root) => real === root || real.startsWith(root + path.sep))) {
-    throw httpError(403, 'Only files under the home or temp directory can be opened');
-  }
+  const inside = roots.some((root) => real === root || real.startsWith(root + path.sep));
   const stat = fs.statSync(real);
   const ext = path.extname(real).toLowerCase();
   // symlinks are resolved, so a link named report.pdf pointing at an .app is judged by the .app;
@@ -106,17 +106,31 @@ export function resolveOpenTarget(input, cwd, roots = defaultRoots()) {
       (stat.mode & 0o111) === 0 &&
       !hasResourceFork(real) &&
       !isAliasFile(real);
-  return { path: real, reveal: !safe };
+  return { path: real, reveal: !safe || !inside, inside };
 }
 
-const openSchema = z.object({
-  path: z.string().min(1).max(4096),
-  cwd: z.string().max(4096).optional(),
-});
+/** The first reading that exists, with its position; none: the error of the plain reading */
+export function resolveFirst({ path: input, line, col, candidates = [] }, cwd, roots) {
+  for (const c of candidates) {
+    try {
+      return { ...resolveOpenTarget(c.path, cwd, roots), line: c.line, col: c.col };
+    } catch {
+      // the next reading
+    }
+  }
+  return { ...resolveOpenTarget(input, cwd, roots), line, col };
+}
 
-const editorSchema = openSchema.extend({
-  line: z.number().int().positive().max(10_000_000).optional(),
-  col: z.number().int().positive().max(100_000).optional(),
+const reading = {
+  path: z.string().min(1).max(4096),
+  // `:0` and numbers no file has are no position: the file opens at its start
+  line: z.number().int().nonnegative().optional(),
+  col: z.number().int().nonnegative().optional(),
+};
+const openSchema = z.object({
+  ...reading,
+  cwd: z.string().max(4096).optional(),
+  candidates: z.array(z.object(reading)).max(24).optional(),
 });
 
 /** `reveal: true` shows the file in Finder instead of opening it ("Reveal in Finder") */
@@ -140,18 +154,73 @@ function parseRequest(req, res, schema) {
   return body.data;
 }
 
-function resolveOrReply(res, input, cwd) {
+function resolveOrReply(res, body) {
   try {
-    return resolveOpenTarget(input, cwd);
+    return resolveFirst(body, body.cwd);
   } catch (error) {
     res.status(error.status || 500).json({ error: error.message });
     return null;
   }
 }
 
-function openWithDefaultApp(res, target) {
+// The default program of a file, asked from Launch Services; the path is an argument, never code
+const DEFAULT_APP_JXA = `ObjC.import('AppKit');
+function run(argv) {
+  const app = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.fileURLWithPath(argv[0]));
+  return app.isNil() ? '' : ObjC.unwrap(app.path);
+}`;
+const defaultApp = (file) =>
+  new Promise((resolve) => {
+    execFile(
+      'osascript',
+      ['-l', 'JavaScript', '-e', DEFAULT_APP_JXA, file],
+      { timeout: 3000 },
+      (error, stdout) => resolve(error ? '' : String(stdout).trim())
+    );
+  });
+const isVsCode = (app) =>
+  !!app && (app === process.env.VSCODE_PATH || path.basename(app) === 'Visual Studio Code.app');
+
+// programs that play a video: what macOS picks for `.ts` where nobody chose an editor for it
+const isPlayer = (app) =>
+  /^(?:vlc|iina|quicktime player|mpv|movist|infuse|elmedia|mplayer|5kplayer|kodi|plex|tv|music|photos|handbrake)/i.test(
+    path.basename(app)
+  );
+
+/** `.ts` is a video (MPEG transport stream) to macOS, which plays TypeScript in VLC or QuickTime */
+const isTypeScript = (file) => {
+  if (path.extname(file).toLowerCase() !== '.ts') return false;
+  const head = Buffer.alloc(1024);
+  const fd = fs.openSync(file, 'r');
+  try {
+    return !head.subarray(0, fs.readSync(fd, head, 0, head.length, 0)).includes(0);
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
+/**
+ * The default program, with two cases `open` gets wrong: it cannot pass a line, so where that
+ * program is VS Code its CLI does, and TypeScript that a video player would get goes to the editor.
+ */
+async function openInSystem(res, target, cwd) {
+  if (target.reveal || !fs.statSync(target.path).isFile()) return openWithDefaultApp(res, target);
+  const typeScript = isTypeScript(target.path);
+  if (!typeScript && !target.line) return openWithDefaultApp(res, target);
+  const app = await defaultApp(target.path);
+  // the path may have been swapped while the question was open: what opens now is checked now
+  const now = resolveOpenTarget(target.path);
+  if (now.reveal || now.path !== target.path)
+    return openWithDefaultApp(res, { ...now, reveal: true });
+  const misread = typeScript && (!app || isPlayer(app));
+  if (isVsCode(app) || (misread && vscodeCli() !== 'code')) openInEditor(res, target, cwd);
+  else openWithDefaultApp(res, target, misread ? ['-t'] : []);
+}
+
+/** `flags`: `-t` picks the default text editor */
+function openWithDefaultApp(res, target, flags = []) {
   // the resolved path is absolute, so it can never be read as an option
-  const args = target.reveal ? ['-R', target.path] : [target.path];
+  const args = target.reveal ? ['-R', target.path] : [...flags, target.path];
   execFile('open', args, (error) => {
     if (error) return res.status(500).json({ error: `open failed: ${error.message}` });
     res.json({ success: true, action: target.reveal ? 'revealed' : 'opened', path: target.path });
@@ -187,6 +256,17 @@ function vscodeCli() {
   return fs.existsSync(bundled) ? bundled : 'code';
 }
 
+function openInEditor(res, target, cwd) {
+  const args = editorArgs(target.path, projectFolder(cwd), target.line, target.col);
+  // Started from a VS Code terminal, the CLI would hand the file to that window instead
+  const env = { ...process.env };
+  delete env.VSCODE_IPC_HOOK_CLI;
+  execFile(vscodeCli(), args, { env }, (error) => {
+    if (error) return res.status(500).json({ error: `VS Code failed: ${error.message}` });
+    res.json({ success: true, action: 'editor', path: target.path });
+  });
+}
+
 /** `code` arguments: the project folder focuses (or opens) its window, `-g` jumps to line:col */
 export function editorArgs(file, folder, line, col) {
   const goto = line ? ['-g', `${file}:${line}${col ? `:${col}` : ''}`] : [file];
@@ -196,26 +276,26 @@ export function editorArgs(file, folder, line, col) {
 router.post('/open', openLimiter, (req, res) => {
   const body = parseRequest(req, res, revealSchema);
   if (!body) return;
-  const target = resolveOrReply(res, body.path, body.cwd);
+  const target = resolveOrReply(res, body);
+  if (!target) return;
   // `reveal` only ever downgrades opening to showing the file in Finder
-  if (target) openWithDefaultApp(res, body.reveal ? { ...target, reveal: true } : target);
+  if (body.reveal) openWithDefaultApp(res, { ...target, reveal: true });
+  else
+    openInSystem(res, target, body.cwd).catch((error) =>
+      res.status(500).json({ error: `open failed: ${error.message}` })
+    );
 });
 
 router.post('/open-in-editor', openLimiter, (req, res) => {
-  const body = parseRequest(req, res, editorSchema);
+  const body = parseRequest(req, res, openSchema);
   if (!body) return;
-  const target = resolveOrReply(res, body.path, body.cwd);
+  const target = resolveOrReply(res, body);
   if (!target) return;
-  // A folder would replace the project in its window: folders keep opening in Finder
-  if (fs.statSync(target.path).isDirectory()) return openWithDefaultApp(res, target);
-  const args = editorArgs(target.path, projectFolder(body.cwd), body.line, body.col);
-  // Started from a VS Code terminal, the CLI would hand the file to that window instead
-  const env = { ...process.env };
-  delete env.VSCODE_IPC_HOOK_CLI;
-  execFile(vscodeCli(), args, { env }, (error) => {
-    if (error) return res.status(500).json({ error: `VS Code failed: ${error.message}` });
-    res.json({ success: true, action: 'editor', path: target.path });
-  });
+  // A folder would replace the project in its window: folders keep opening in Finder, and so does
+  // everything outside home and temp
+  if (!target.inside || fs.statSync(target.path).isDirectory())
+    return openWithDefaultApp(res, target);
+  openInEditor(res, target, body.cwd);
 });
 
 export default router;

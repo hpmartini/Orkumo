@@ -60,7 +60,9 @@ function claudeProjects(records) {
 // the page marker of the replay is covered in 'history pages'
 const collect = (id) => {
   const seen = [];
-  const off = watchChat(id, (e) => e.type !== 'devorbit_page' && seen.push(e));
+  // without the two events that frame the replay
+  const frame = ['devorbit_page', 'devorbit_replayed'];
+  const off = watchChat(id, (e) => !frame.includes(e.type) && seen.push(e));
   return { seen, off };
 };
 
@@ -514,7 +516,10 @@ describe('history pages', () => {
       type: 'devorbit_page',
       before: 0,
       more: false,
+      replay: true,
     });
+    // the page event announces it: the end of the replay, before anything live
+    expect(seen.at(-1)).toEqual({ type: 'devorbit_replayed' });
     expect(prompts(seen)).toEqual(['p1', 'p2', 'p3']);
   });
 
