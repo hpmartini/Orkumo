@@ -34,7 +34,9 @@ fs.writeFileSync(
   })
 );
 const omp = path.join(root, 'home/.omp/agent');
-fs.mkdirSync(path.join(omp, 'extensions'), { recursive: true });
+// as on a machine where omp ran before: the app watches these from its start
+for (const folder of ['extensions', 'sessions', 'terminal-sessions'])
+  fs.mkdirSync(path.join(omp, folder), { recursive: true });
 fs.symlinkSync(
   path.join(skill, 'omp/handoff-reset.ts'),
   path.join(omp, 'extensions/handoff-reset.ts')
