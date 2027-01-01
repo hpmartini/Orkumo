@@ -5,6 +5,7 @@
 # Usage: APP=<Orkumo.app> MODULES=<built modules dir> bash scripts/review/funktionen-app.sh <dir> <serverPort> <cdpPort>
 #   CLI=echt MODELL_PORT=<port> HANDOFF=<skill folder handoff-reset>: the real claude and omp against modell-stub.mjs.
 #   PEER=<port>: a second Orkumo server with its own data as the only other device of the mesh module.
+#   GITHUB=stub: one repository with issues, board and pull requests from gh-stub.mjs, polling on.
 #   Runs in the foreground; TERM or Ctrl+C ends the app and its server. <dir> is kept (restart checks);
 #   an existing <dir> is used again with its data.
 set -euo pipefail
@@ -13,7 +14,12 @@ FX=${1:?dir} PORT=${2:?server port} CDP=${3:?cdp port}
 : "${APP:?packaged app}"
 [ "$PORT" != 3099 ] || { echo "3099 is the live app" >&2; exit 2; }
 case "$APP" in /Applications/*) echo "not the installed app" >&2; exit 2 ;; esac
-case "$FX" in /tmp/claude/* | /private/tmp/claude/*) ;; *) echo "<dir> must be below /tmp/claude" >&2; exit 2 ;; esac
+# the code editor opens folders below /Users only
+case "$FX" in /tmp/claude/* | /private/tmp/claude/* | /Users/Shared/ork-a164/*) ;; *)
+  echo "<dir> must be below /tmp/claude or /Users/Shared/ork-a164" >&2
+  exit 2
+  ;;
+esac
 
 if [ ! -f "$FX/agents.json" ]; then
   mkdir -p "$FX"/{home,data,bin,claude,proj/src,proj2,modules,userdata}
@@ -33,10 +39,28 @@ if [ ! -f "$FX/agents.json" ]; then
 "zustand":"warten","antwort":"","an":null,"von":null,"optionen":[],"empfehlung":null,"felder":[],"ja_nein":true,
 "pruefung":null,"erstellt":"2026-12-10T10:00:00Z","geaendert":"2026-12-11T10:00:00Z","markdown":"Bitte ansehen."}]}
 EOF
-  printf '#!/bin/sh\necho "$@" >>"%s/mw.log"\ncat "%s/cockpit.json"\n' "$FX" "$FX" >"$FX/bin/mw"
+  cat >"$FX/bin/mw" <<EOF
+#!/bin/sh
+echo "\$@" >>"$FX/mw.log"
+case "\$*" in
+  *"cockpit answer"*) cat >>"$FX/mw.log"; echo '{"eingetragen":["E-01"],"meldungen":[]}' ;;
+  *) cat "$FX/cockpit.json" ;;
+esac
+EOF
   # the mesh module asks it for the owner's other machines: none, whatever this Mac is connected to
   printf '#!/bin/sh\necho "{}"\n' >"$FX/bin/tailscale"
   chmod +x "$FX/bin/mw" "$FX/bin/tailscale"
+  if [ "${GITHUB:-}" = stub ]; then
+    printf '#!/bin/sh\nGH_STUB_DIR="%s" exec "%s" "%s" "$@"\n' "$FX" "$(command -v node)" "$PWD/scripts/review/gh-stub.mjs" >"$FX/bin/gh"
+    chmod +x "$FX/bin/gh"
+    git -C "$FX/proj" remote add origin https://github.com/beispiel/proj.git
+  fi
+  # the packaged app builds its own PATH; the nvm folder of its HOME comes first there
+  NVM_BIN="$FX/home/.nvm/versions/node/v22.0.0/bin"
+  mkdir -p "$NVM_BIN"
+  ln -s "$(command -v node)" "$NVM_BIN/node"
+  ln -s "$FX/bin/tailscale" "$NVM_BIN/tailscale"
+  [ ! -f "$FX/bin/gh" ] || ln -s "$FX/bin/gh" "$NVM_BIN/gh"
   # `--bg` starts a job like the CLI; the list names it LIST_DELAY seconds later (default 5), which is
   # the race of #354. Every call is logged.
   cat >"$FX/bin/claude" <<EOF
@@ -94,8 +118,9 @@ done
 export HOME="$FX/home" ZDOTDIR="$FX/home" CFFIXED_USER_HOME="$FX/home" PATH="$FX/bin:$PATH"
 export CLAUDE_CONFIG_DIR="$FX/claude" CLAUDE_CLI_PATH="$FX/bin/claude" MW_BIN="$FX/bin/mw"
 export POSTFACH_DB="$FX/postfach.db" COCKPIT_MD="$FX/cockpit.md" COCKPIT_WECKEN=0
-export DEVHUB_PREMIUM_DIR="$FX/modules" SERVER_PORT="$PORT" ORKUMO_USER_DATA_DIR="$FX/userdata"
+export DEVHUB_PREMIUM_DIR="$FX/modules" SERVER_PORT="$PORT" ORKUMO_CODE_SERVER_PORT=$((PORT + 7)) ORKUMO_USER_DATA_DIR="$FX/userdata"
 export ORKUMO_DISABLE_UPDATES=1 ORKUMO_GITHUB_POLL=0
+[ "${GITHUB:-}" != stub ] || unset ORKUMO_GITHUB_POLL
 if [ -n "${PEER:-}" ]; then
   B="$FX/b"
   mkdir -p "$B"/{home,data,claude,bin,proj}

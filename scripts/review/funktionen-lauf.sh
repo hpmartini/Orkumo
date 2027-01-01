@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 APP=$1 CHECK=$2 LABEL=$3 PORT=${ORK_TEST_PORT:-4392} CDP=${ORK_TEST_CDP:-9392}
-FX=/tmp/claude/ork-lauf-$LABEL OUT=${OUT:-/tmp/claude/ork-bilder-$LABEL}
+BASE=/Users/Shared/ork-a164/$LABEL OUT=${OUT:-/tmp/claude/ork-bilder-$LABEL}
 if [ "${BUILD:-}" = 1 ]; then
   [ -z "${AGENTS_UI:-}" ] || bash scripts/review/agents-ui-local.sh "$AGENTS_UI"
   DIR=$(dirname "$(dirname "$APP")")
@@ -20,7 +20,11 @@ fi
 for p in "$PORT" "$CDP"; do
   ! nc -z 127.0.0.1 "$p" 2>/dev/null || { echo "port $p is taken" >&2; exit 2; }
 done
-rm -rf "$FX" 2>/dev/null || { sleep 2; rm -rf "$FX"; } # a process of the last run may still write its last file
+# a new folder each time: claude finds its background service by the path of its config folder, one of an
+# earlier run that is still ending there would answer with another control key
+mkdir -p "$BASE"
+rm -rf "${BASE:?}"/lauf-* 2>/dev/null || true
+FX=$BASE/lauf-$(date +%s)
 # agents outlive the app in their PTY holders: those of this test build (and only those) end with the run
 BUILT=$(cd "$APP" && pwd -P)
 cleanup() {
@@ -28,7 +32,9 @@ cleanup() {
   kill -TERM "${RUN:-}" 2>/dev/null
   wait "${RUN:-}" 2>/dev/null
   # and the daemon of background jobs, which names a folder of this run
-  pkill -TERM -f "/private/tmp/claude/ork-lauf-$LABEL/"
+  pkill -TERM -f "$FX/"
+  # it clears its control key on the way out: a next run in the same folder has to wait for that
+  for _ in $(seq 20); do pgrep -f "$FX/" >/dev/null || break; sleep 1; done
   case "$BUILT" in /private/tmp/claude/?*) pkill -TERM -f "^$BUILT/Contents/" ;; esac
   true
 }
