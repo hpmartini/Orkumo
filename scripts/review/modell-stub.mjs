@@ -46,7 +46,8 @@ http
         .join('\n');
       const shell = (body.tools ?? []).find((t) => /bash$/i.test(t.name));
       const command = /RUN<([^>]+)>/.exec(asked)?.[1];
-      const text = main ? `Antwort ${given.length}` : 'Probe';
+      const say = /SAGE<([^>]+)>/.exec(asked)?.[1]; // an answer with this text in it
+      const text = main ? [`Antwort ${given.length}`, say].filter(Boolean).join(' ') : 'Probe';
       const message = {
         id: `msg_${Date.now()}`,
         type: 'message',

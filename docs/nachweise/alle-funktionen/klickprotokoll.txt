@@ -1,5 +1,5 @@
-PASS  01 Agenten: Hintergrund-Auftrag mit Claude Code starten (4229f945)
-PASS  02 Agenten: Chat mit Oh My Pi starten (omp-01a2d2a3-eff5-7102-8690-812829910592)
+PASS  01 Agenten: Hintergrund-Auftrag mit Claude Code starten (fd2bef5c)
+PASS  02 Agenten: Chat mit Oh My Pi starten (omp-01a2d2bd-e5ad-76e3-b03b-9be0abacc9eb)
 PASS  03 Agenten: kurz ansehen und antworten (Peek)
 PASS  04 Agenten: umbenennen
 PASS  05 Agenten: Favorit setzen und lösen
@@ -35,5 +35,19 @@ PASS  34 Ansichten per Strg+Ziffer
 PASS  35 Einstellungen: Projektordner hinzufügen und entfernen
 PASS  36 Einstellungen: ungültiger Ordner wird erklärt
 PASS  37 Einstellungen: installierte Editoren
-PASS  38 Agenten: beenden und löschen
-SUMME 38 geprüft, 0 fehlgeschlagen
+PASS  38 Kontext: Agent legt einen Pull Request an, Liste nennt ihn
+PASS  39 Kontext: Pull Request → Agent
+PASS  40 Kontext: Pull Request → Code
+PASS  41 Kontext: Pull Request neben der Liste öffnen
+PASS  42 Kontext: Agent → Board
+PASS  43 Kontext: Agent → Code
+PASS  44 Kontext: Link aus einer Sitzung öffnet daneben
+PASS  45 Schutz: gefährliche Schalter und fremde Ordner abgelehnt
+PASS  46 Fehler: Server nicht erreichbar, Board und Issues sagen es
+PASS  47 Cluster: Rechner, Agenten, zurück zu den Tabs
+PASS  48 Agenten: filtern, umkehren, falten
+PASS  49 Agenten: laufende Server und offene Pull Requests in der Leiste
+PASS  50 Board: Bahnen wechseln
+PASS  51 Workflows: Umschalten zwischen Gleis und Leitstand
+PASS  52 Agenten: beenden und löschen
+SUMME 52 geprüft, 0 fehlgeschlagen

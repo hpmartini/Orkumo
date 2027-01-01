@@ -14,7 +14,7 @@ PASS  Workflows mit kaputten Antworten (8): Ansicht hält
 PASS  Workflows mit kaputten Antworten: Agent arbeitet weiter, Entwurf und Prozess unverändert
 PASS  Board mit kaputten Antworten (8): Ansicht hält
 PASS  Board mit kaputten Antworten: Agent arbeitet weiter, Entwurf und Prozess unverändert
-PASS  Issues mit kaputten Antworten (8): nur „Issues“ angehalten, mit Meldung
+PASS  Issues mit kaputten Antworten (7): nur „Issues“ angehalten, mit Meldung
 PASS  Issues: danach wieder da
 PASS  Issues mit kaputten Antworten: Agent arbeitet weiter, Entwurf und Prozess unverändert
 PASS  Pull Requests mit kaputten Antworten (7): Ansicht hält

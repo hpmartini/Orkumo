@@ -535,6 +535,173 @@ const asked = (text) =>
       await page.keyboard.press('Escape');
       await panel.waitFor({ state: 'detached' });
     },
+    // ---- Kontext: von einem Ding zum zugehörigen anderen
+    'Kontext: Agent legt einen Pull Request an, Liste nennt ihn': async () => {
+      await mode('Agents');
+      await menu(claude, /^Peek/);
+      const reply = page.getByLabel('Reply to session').filter({ visible: true }).first();
+      await reply.fill(
+        "RUN<git checkout -q -b klick && gh pr create --title 'Per Klick geprüft' --body 'Closes #1' --head klick>"
+      );
+      await reply.press('Enter');
+      await page.keyboard.press('Escape');
+      await until('Pull Request', () => github().pulls?.some((p) => p.head === 'klick'), 40_000);
+      await settled(claude);
+      await mode('Pull Requests');
+      await until(
+        'in der Liste',
+        () => page.getByText('Per Klick geprüft').filter({ visible: true }).first().isVisible(),
+        40_000
+      );
+    },
+    'Kontext: Pull Request → Agent': async () => {
+      await page.getByTitle('Select this agent').filter({ visible: true }).first().click();
+      await hash('agents');
+      await until(
+        'Agent gewählt',
+        async () => (await rowOf(claude).getAttribute('aria-selected')) === 'true'
+      );
+    },
+    'Kontext: Pull Request → Code': async () => {
+      await mode('Pull Requests');
+      await page
+        .getByTitle(/^Open the branch in Code mode/)
+        .filter({ visible: true })
+        .first()
+        .click();
+      await hash('code');
+      await until(
+        'Ordner im Editor',
+        () => page.frames().some((f) => /folder=.*proj(&|$)/.test(f.url())),
+        60_000
+      );
+    },
+    'Kontext: Pull Request neben der Liste öffnen': async () => {
+      await mode('Pull Requests');
+      await page.getByTitle('Open next to the list').filter({ visible: true }).first().click();
+      const field = page.getByLabel('URL', { exact: true }).filter({ visible: true }).first();
+      await until('Adresse', async () => /pull\/\d+/.test(await field.inputValue()));
+      await button('Close browser').click();
+    },
+    'Kontext: Agent → Board': async () => {
+      await mode('Agents');
+      await menu(claude, /^Show on Board/);
+      await hash('board');
+      // the pull request is a minute old at most: the board reads GitHub once a minute
+      await page.getByRole('button', { name: /^Beispiel/ }).click();
+      await shows('Antwort auf die große Frage prüfen');
+    },
+    'Kontext: Agent → Code': async () => {
+      await mode('Agents');
+      await menu(claude, /^Open in Code/);
+      await hash('code');
+    },
+    'Kontext: Link aus einer Sitzung öffnet daneben': async () => {
+      await mode('Agents');
+      await rowOf(omp).dblclick();
+      const pane = page.locator('[data-chat-pane]').filter({ visible: true }).first();
+      const link = `http://127.0.0.1:${process.env.ORK_TEST_PORT || 4392}/api/health`;
+      await pane.getByRole('textbox', { name: 'Message' }).fill(`bitte SAGE<siehe ${link}>`);
+      await pane.getByRole('button', { name: 'Send message' }).click();
+      await pane.getByRole('link', { name: link }).last().click();
+      await until('Seite daneben', () =>
+        browser
+          .contexts()
+          .flatMap((c) => c.pages())
+          .some((p) => p.url() === link)
+      );
+      expect(await pane.isVisible(), 'der Chat ist nicht mehr zu sehen');
+      await button('Close browser').click();
+    },
+    // ---- Schutz und Fehler
+    'Schutz: gefährliche Schalter und fremde Ordner abgelehnt': async () => {
+      const refuse = async (body) => {
+        const res = await fetch(`${API}/agents/dispatch`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ prompt: 'darf nicht starten', ...body }),
+        });
+        return `${res.status} ${await res.text()}`;
+      };
+      const flag = await refuse({ cwd: path.join(FX, 'proj'), skipPermissions: true });
+      expect(/^4.*disabled on this server/.test(flag), `Schalter: ${flag}`);
+      const folder = await refuse({ cwd: '/Users/Shared' });
+      expect(/^4/.test(folder), `Ordner: ${folder}`);
+      expect(!asked('darf nicht starten'), 'der Agent lief trotzdem');
+    },
+    'Fehler: Server nicht erreichbar, Board und Issues sagen es': async () => {
+      const cdp = await page.context().newCDPSession(page);
+      const offline = (value) =>
+        cdp.send('Network.emulateNetworkConditions', {
+          offline: value,
+          latency: 0,
+          downloadThroughput: -1,
+          uploadThroughput: -1,
+        });
+      await cdp.send('Network.enable');
+      await mode('Issues');
+      await offline(true);
+      try {
+        await button('Refresh issues').click();
+        await shows('the Orkumo server does not answer');
+        await picture('offline-issues.png');
+      } finally {
+        await offline(false);
+      }
+      await button('Refresh issues').click();
+      await until(
+        'Fehler weg',
+        async () => !(await page.getByText('does not answer').filter({ visible: true }).count())
+      );
+    },
+    // ---- übrige Bedienelemente
+    'Cluster: Rechner, Agenten, zurück zu den Tabs': async () => {
+      await mode('Cluster');
+      await shows('this machine');
+      await button('View agents').click();
+      await shows('Zahlenprüfer');
+    },
+    'Agenten: filtern, umkehren, falten': async () => {
+      await mode('Agents');
+      await button('Show filters').click();
+      await wait(400);
+      await page.keyboard.press('Escape');
+      await button('Collapse all groups').click();
+      await until(
+        'gefaltet',
+        async () =>
+          !(await rowOf(claude)
+            .isVisible()
+            .catch(() => false))
+      );
+      await button('Expand all groups').click();
+      await rowOf(claude).waitFor();
+    },
+    'Agenten: laufende Server und offene Pull Requests in der Leiste': async () => {
+      await page.getByTitle(/^List servers listening/).click();
+      await wait(500);
+      await page.keyboard.press('Escape');
+      await page.getByTitle(/^List open pull requests/).click();
+      await shows('Per Klick geprüft');
+      await page.keyboard.press('Escape');
+    },
+    'Board: Bahnen wechseln': async () => {
+      await mode('Board');
+      for (const name of ['Repository', 'None', 'Parent issue']) {
+        const lane = button(name)
+          .or(page.getByRole('radio', { name, exact: true }))
+          .first();
+        await lane.click();
+        await wait(300);
+        await shows('README ergänzen');
+      }
+    },
+    'Workflows: Umschalten zwischen Gleis und Leitstand': async () => {
+      await mode('Workflows');
+      for (const name of ['Control', 'Track'])
+        await page.getByText(name, { exact: true }).filter({ visible: true }).first().click();
+      await shows('Implementation /goal');
+    },
     // ---- aufräumen
     'Agenten: beenden und löschen': async () => {
       await mode('Agents');

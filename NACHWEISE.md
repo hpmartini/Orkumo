@@ -2,46 +2,70 @@
 
 Vertrag: `~/MAGOS/system/runs/handoff/auftraege-3112/orkumo-alle-funktionen.vertrag.md`
 Basis: Orkumo `f74c26b4`, agents-ui `d611988`. Branch in beiden Repos: `feat/alle-funktionen`.
-Belege: `docs/nachweise/alle-funktionen/` (kurz `N/`).
+Belege: `docs/nachweise/alle-funktionen/` (kurz `N/`). Befehle unter „Nachstellen“.
 
-| ID   | Befehl oder Artefakt                                                                                                                                                                | Ergebnis                                                                                                                                                   |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC-1 | [Funktionsliste](docs/nachweise/alle-funktionen/FUNKTIONEN.md) mit Bildern in `N/bilder/` (1440 px und 900 px)                                                                      | erfüllt: jede sichtbare und versprochene Funktion mit Stand vorher und jetzt                                                                               |
-| AC-2 | `scripts/review/funktionen-klick.cjs`, [Klickprotokoll](docs/nachweise/alle-funktionen/klickprotokoll.txt)                                                                          | erfüllt: 38 von 38 in der gebauten App; zwei leere Versprechen aus README und Landingpage entfernt. Ausnahme: Status anderer Rechner, siehe #363           |
-| AC-3 | siehe Tabelle „Issues“                                                                                                                                                              | 11 von 13 gelöst. #363 blockiert: wartet auf Hape (E-492). #359 blockiert: vom Auto-Modus oder einer Berechtigung abgelehnt (E-491)                        |
-| AC-4 | `PHASES="1 2" VIDEO=1`, `scripts/review/funktionen-ablaeufe.cjs`, [Ablaufprotokoll](docs/nachweise/alle-funktionen/ablaeufe.txt), `N/videos/`                                       | erfüllt: fünf Abläufe dreimal hintereinander, nach einem Neustart erneut dreimal, je Runde 2 mit Verbindungsabriss und Runde 3 mit 20 Sitzungen, 30 von 30 |
-| AC-5 | `scripts/review/funktionen-absturz.cjs`, [Absturzprotokoll](docs/nachweise/alle-funktionen/absturz.txt); Tests `viewIsolation`, `moduleLoader` (Orkumo), `PartBoundary` (agents-ui) | erfüllt: Absturz in Modul-Server, Modul-Ansicht und eingebauter Ansicht; der Agent nimmt jedes Mal weiter Nachrichten an, Entwurf und Prozess bleiben      |
-| AC-6 | `scripts/review/funktionen-verlust.cjs`, [vorher](docs/nachweise/alle-funktionen/verlust-vorher.txt), [nachher](docs/nachweise/alle-funktionen/verlust-nachher.txt)                 | erfüllt: 4 von 11 Messpunkten verloren vorher, 0 nachher; 30 s Leerlauf ohne Verschiebung und ohne Neuaufbau                                               |
-| AC-7 | Befehle unter „Prüfung“, [Vorschläge](docs/nachweise/alle-funktionen/VORSCHLAEGE.md), „Reihenfolge“                                                                                 | lokal grün; PRs siehe „Reihenfolge“                                                                                                                        |
+AC-3 blockiert: wartet auf Hape (#363, Frage E-492; #359: vom Auto-Modus oder einer Berechtigung abgelehnt, Frage E-491)
+
+| ID   | Befehl oder Artefakt                                                                                                                                                 | Ergebnis                                                                                                                                                                                      |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-1 | [Funktionsliste](docs/nachweise/alle-funktionen/FUNKTIONEN.md), `N/bilder/` (1440 px und 900 px)                                                                     | erfüllt: jede sichtbare und versprochene Funktion mit Stand vorher und jetzt; was nicht benutzt werden konnte, steht dort unter „Nicht geprüft“                                               |
+| AC-2 | `funktionen-klick.cjs`, [Klickprotokoll](docs/nachweise/alle-funktionen/klickprotokoll.txt)                                                                          | erfüllt bis auf eine Funktion: 52 von 52 Prüfungen in der gebauten App bestanden, zwei falsche Versprechen entfernt. Der Status anderer Rechner (#363) ist blockiert: wartet auf Hape (E-492) |
+| AC-3 | Tabelle „Issues“                                                                                                                                                     | 11 von 13 gelöst, 2 blockiert (siehe oben)                                                                                                                                                    |
+| AC-4 | `funktionen-ablaeufe.cjs`, [Ablaufprotokoll](docs/nachweise/alle-funktionen/ablaeufe.txt), `N/videos/`                                                               | erfüllt: fünf Abläufe dreimal hintereinander und nach einem Neustart erneut dreimal, Runde 2 mit Verbindungsabriss, Runde 3 mit 20 Sitzungen: 30 von 30                                       |
+| AC-5 | `funktionen-absturz.cjs`, [Absturzprotokoll](docs/nachweise/alle-funktionen/absturz.txt); Tests `viewIsolation`, `moduleLoader` (Orkumo), `PartBoundary` (agents-ui) | erfüllt: Absturz im Server eines Moduls, in einer Modul-Ansicht und in einer eingebauten Ansicht; der Agent arbeitet jedes Mal weiter, Entwurf und Prozess bleiben                            |
+| AC-6 | `funktionen-verlust.cjs`, [vorher](docs/nachweise/alle-funktionen/verlust-vorher.txt), [nachher](docs/nachweise/alle-funktionen/verlust-nachher.txt)                 | erfüllt: vorher 4 von 11 Messpunkten verloren, nachher 0; 30 s Leerlauf ohne Verschiebung und Neuaufbau                                                                                       |
+| AC-7 | „Prüfung“, „PR-Blöcke“, [Vorschläge](docs/nachweise/alle-funktionen/VORSCHLAEGE.md)                                                                                  | Tests, Typen, Lint und Builds lokal grün (dieselben Befehle wie `.woodpecker/ci.yml`); nicht gepusht, kein PR: Übergabe an den Orchestrator                                                   |
 
 ## Issues
 
-| Issue              | Stand                                                               | Beleg                                                                        |
-| ------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Orkumo #336        | gelöst                                                              | `N/336-neu.txt`                                                              |
-| Orkumo #354, #355  | gelöst (agents-ui)                                                  | `N/chat-vorher.txt`, `N/chat-nachher.txt`, `N/354-…`, `N/355-…`              |
-| Orkumo #356        | gelöst                                                              | `N/356-…`                                                                    |
-| Orkumo #359        | blockiert: vom Auto-Modus oder einer Berechtigung abgelehnt (E-491) | Änderung liegt ungeprüft in `/Users/hape/REPOS/wt/orkumo-neutrale-testnamen` |
-| Orkumo #363        | blockiert: wartet auf Hape (E-492)                                  | –                                                                            |
-| Orkumo #364        | gelöst                                                              | `N/364-basis.txt`, `N/364-neu.txt`                                           |
-| Orkumo #365        | gelöst                                                              | `N/365-neu.txt`                                                              |
-| Orkumo #366, #370  | gelöst                                                              | `N/370-366.txt`                                                              |
-| Orkumo #415        | gelöst                                                              | `N/415-ansicht.json`, `bun run test:regression befehl`                       |
-| agents-ui #47, #51 | gelöst (agents-ui)                                                  | Commit `4ee7822`, Tests dort                                                 |
+| Issue              | Stand                                                               | Beleg                                                            |
+| ------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Orkumo #336        | gelöst                                                              | `N/336-neu.txt`                                                  |
+| Orkumo #354, #355  | gelöst (agents-ui)                                                  | `N/chat-vorher.txt`, `N/chat-nachher.txt`, `N/354-…`, `N/355-…`  |
+| Orkumo #356        | gelöst                                                              | `N/356-…`                                                        |
+| Orkumo #359        | blockiert: vom Auto-Modus oder einer Berechtigung abgelehnt (E-491) | Änderung liegt ungeprüft im Worktree `orkumo-neutrale-testnamen` |
+| Orkumo #363        | blockiert: wartet auf Hape (E-492)                                  | –                                                                |
+| Orkumo #364        | gelöst                                                              | `N/364-basis.txt`, `N/364-neu.txt`                               |
+| Orkumo #365        | gelöst                                                              | `N/365-neu.txt`                                                  |
+| Orkumo #366, #370  | gelöst                                                              | `N/370-366.txt`                                                  |
+| Orkumo #415        | gelöst                                                              | `N/415-ansicht.json`, `bun run test:regression befehl`           |
+| agents-ui #47, #51 | gelöst (agents-ui)                                                  | Commit `4ee7822`, Tests dort                                     |
 
 ## Prüfung
 
-| Befehl | Orkumo                                             | agents-ui                                  |
-| ------ | -------------------------------------------------- | ------------------------------------------ |
-| Tests  | `bun run test:run`: 2372 bestanden, 1 übersprungen | `bun run test`: 1438 bestanden             |
-| Typen  | `npx tsc --noEmit`: 0 Fehler                       | `bun run typecheck`: 0 Fehler              |
-| Lint   | `bun run lint`: 0 Fehler                           | `bun run lint`: 0 Fehler                   |
-| Build  | `bun run build`: grün; App für macOS arm64 gepackt | `bun run build`: grün, `dist/` eingecheckt |
+| Prüfung | Orkumo                                             | agents-ui                                  |
+| ------- | -------------------------------------------------- | ------------------------------------------ |
+| Tests   | `bun run test:run`: 2372 bestanden, 1 übersprungen | `bun run test`: 1440 bestanden             |
+| Typen   | `npx tsc --noEmit`: 0 Fehler                       | `bun run typecheck`: 0 Fehler              |
+| Lint    | `bun run lint`: 0 Fehler                           | `bun run lint`: 0 Fehler                   |
+| Build   | `bun run build`: grün; App für macOS arm64 gepackt | `bun run build`: grün, `dist/` eingecheckt |
 
 Orkumo ist mit dem gepinnten agents-ui (`d611988`) und mit dem neuen Stand grün. Die Klickbelege gelten für den neuen Stand.
 
-## Reihenfolge
+## Nachstellen
 
-1. agents-ui `feat/alle-funktionen` nach main.
-2. In Orkumo den Pin auf diesen Merge heben (`package.json`, `bun install`), auf demselben Branch.
-3. Orkumo `feat/alle-funktionen` nach main. Ein Merge, damit nur eine Version entsteht.
+Im Orkumo-Worktree, agents-ui liegt als `../agents-ui-alle-funktionen` daneben:
+
+```sh
+export PW=<Ordner von playwright> MODULES=<gebaute Module> GITHUB=stub CLI=echt MODELL_PORT=4397 \
+  HANDOFF=<Skill-Ordner handoff-reset>
+APP=/tmp/claude/ork/mac-arm64/Orkumo.app
+# packt die App aus beiden Worktrees und klickt jede Funktion einmal
+BUILD=1 AGENTS_UI=../agents-ui-alle-funktionen \
+  bash scripts/review/funktionen-lauf.sh $APP scripts/review/funktionen-klick.cjs klick
+PHASES="1 2" VIDEO=1 bash scripts/review/funktionen-lauf.sh $APP scripts/review/funktionen-ablaeufe.cjs ablaeufe
+bash scripts/review/funktionen-lauf.sh $APP scripts/review/funktionen-verlust.cjs verlust
+# für die Absturzprüfung kommen zwei Testmodule zu den gebauten Modulen
+cp -R "$MODULES" /tmp/claude/module && cp -R test/fixtures/absturz/* /tmp/claude/module/
+MODULES=/tmp/claude/module bash scripts/review/funktionen-lauf.sh $APP scripts/review/funktionen-absturz.cjs absturz
+```
+
+## PR-Blöcke
+
+1. agents-ui `feat/alle-funktionen` (`d611988..HEAD`): Chat, Start, Liste, Vorschau, Dialoge.
+2. Orkumo Block A, Issues (`f74c26b4..f9d8a96b`): #356, #365, #336, #364, #366, #370, #415.
+3. Orkumo Block B, Absturztrennung (`5c4ff588`).
+4. Orkumo Block C, Alltag und Belege (`5c4ff588..HEAD`): Stop, VS Code, Fokus, Entwürfe, Einstellungen, Prüfskripte.
+
+Reihenfolge: zuerst 1. Danach in Orkumo den Pin auf diesen Merge heben (`package.json`, `bun install`) und 2 bis 4 auf einmal
+übernehmen, damit nur eine Version entsteht.
