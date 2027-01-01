@@ -35,6 +35,26 @@ export function codeServerArgs(target) {
   return [...listen, '--auth', 'none', '--disable-telemetry'];
 }
 
+/**
+ * Environment for code-server: PORT, CODE_SERVER_* of Orkumo's own start would beat the command line
+ * above (code-server then listens on another port, or fails because that one is taken)
+ */
+export function codeServerEnv(env = process.env) {
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => name !== 'PORT' && !name.startsWith('CODE_SERVER_'))
+  );
+}
+
+/** What code-server said last about an error, in one line ("listen EADDRINUSE: ..."), or '' */
+export function codeServerReason(output) {
+  const lines = String(output)
+    .split('\n')
+    .map((line) => line.replace(/^\[[^\]]*\]\s*/, '').trim())
+    .filter(Boolean);
+  const error = lines.findLast((line) => /^error\b/i.test(line));
+  return (error ?? '').replace(/^error:?\s*/i, '');
+}
+
 // Host (and Origin) code-server sees; it compares the two for WebSockets
 const authority = (target) => (target.socketPath ? 'localhost' : `${target.host}:${target.port}`);
 const connectTo = (target) =>

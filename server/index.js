@@ -92,6 +92,8 @@ import { webApp } from './services/webApp.js';
 import * as remoteAccess from './services/remoteAccess.js';
 import {
   codeServerArgs,
+  codeServerEnv,
+  codeServerReason,
   codeServerStatus,
   codeServerTarget,
   createCodeServerProxy,
@@ -1079,7 +1081,7 @@ app.get('/api/system/versions', async (req, res) => {
 
 // Track code-server process
 let codeServerProcess = null;
-let codeServerPort = 8080;
+const codeServerPort = Number(process.env.ORKUMO_CODE_SERVER_PORT) || 8080;
 // Loopback when it is trusted, else a Unix socket of mode 600 in the data dir: code-server runs
 // without auth, so other local users or containers must not reach it (codeServerProxy.js)
 const currentCodeServerTarget = () =>
@@ -1167,9 +1169,16 @@ const startCodeServer = singleFlight(async () => {
     const { spawn } = await import('child_process');
     // A socket file left by a crashed run makes code-server fail with EADDRINUSE
     if (target.socketPath) fs.rmSync(target.socketPath, { force: true });
-    codeServerProcess = spawn(codeServerPath, codeServerArgs(target), {
+    const child = spawn(codeServerPath, codeServerArgs(target), {
+      env: codeServerEnv(),
       stdio: ['ignore', 'pipe', 'pipe'], // Capture stdout and stderr
     });
+    codeServerProcess = child;
+    let said = '';
+    let ended = false;
+    const hear = (data) => (said = `${said}${data}`.slice(-4000));
+    child.stdout.on('data', hear);
+    child.stderr.on('data', hear);
 
     // Log code-server output for debugging
     codeServerProcess.stdout.on('data', (data) => {
@@ -1194,12 +1203,15 @@ const startCodeServer = singleFlight(async () => {
     // Handle code-server exit to detect crashes
     codeServerProcess.on('exit', (code, signal) => {
       console.log(`[code-server] Process exited with code=${code}, signal=${signal}`);
-      codeServerProcess = null;
+      ended = true;
+      if (codeServerProcess === child) codeServerProcess = null;
     });
 
     codeServerProcess.on('error', (err) => {
       console.error('[code-server] Process error:', err.message);
-      codeServerProcess = null;
+      ended = true;
+      hear(`\nerror ${err.message}`);
+      if (codeServerProcess === child) codeServerProcess = null;
     });
 
     // Wait for it to be ready
@@ -1211,6 +1223,10 @@ const startCodeServer = singleFlight(async () => {
           status: 200,
           body: { success: true, url, socket, message: 'code-server started successfully' },
         };
+      }
+      if (ended) {
+        const error = codeServerReason(said) || 'code-server ended right after its start';
+        return { status: 500, body: { success: false, error } };
       }
 
       await new Promise((resolve) => setTimeout(resolve, 500));
@@ -1237,7 +1253,7 @@ app.post('/api/code-server/start', async (req, res) => {
 
 /**
  * POST /api/code-server/stop
- * Stop code-server if we started it
+ * Stop code-server if this server started it
  */
 app.post('/api/code-server/stop', (req, res) => {
   try {
@@ -1245,18 +1261,9 @@ app.post('/api/code-server/stop', (req, res) => {
       codeServerProcess.kill();
       codeServerProcess = null;
       res.json({ success: true, message: 'code-server stopped' });
-    } else if (currentCodeServerTarget().socketPath) {
-      // Socket mode: only the one we started is ours to stop
-      res.json({ success: true, message: 'No code-server process to stop' });
     } else {
-      // Try to kill any running code-server
-      exec(`lsof -ti:${codeServerPort} | xargs kill -9`, (error) => {
-        if (error) {
-          res.json({ success: true, message: 'No code-server process to stop' });
-        } else {
-          res.json({ success: true, message: 'code-server stopped' });
-        }
-      });
+      // Only the one this server started is its to stop: another program may use the port
+      res.json({ success: true, message: 'No code-server process to stop' });
     }
   } catch (error) {
     res.status(500).json({

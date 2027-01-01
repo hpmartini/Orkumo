@@ -27,6 +27,8 @@ let lastCodeServerReadyTime = 0;
 // code-server listens on a Unix socket (server without trusted loopback): no direct URL, only
 // /api/code-server/proxy. From the last status/start answer.
 let codeServerOnSocket = false;
+// Where this machine's code-server listens, as the server says (ORKUMO_CODE_SERVER_PORT)
+let codeServerLocalUrl = 'http://127.0.0.1:8080';
 
 // Minimum time between restart attempts (prevents cascade restarts from multiple panels)
 const MIN_RESTART_INTERVAL_MS = TIMEOUTS.ideRestartInterval;
@@ -66,6 +68,7 @@ const ensureCodeServerRunning = async (
 
         const status = await statusRes.json();
         codeServerOnSocket = status.socket === true;
+        if (status.url) codeServerLocalUrl = status.url;
         console.log('[CodeServerManager] code-server status:', status);
 
         // Check if installed
@@ -92,7 +95,7 @@ const ensureCodeServerRunning = async (
 
           notifyStatusChange('Loading editor...');
           lastCodeServerReadyTime = Date.now();
-          return { success: true, url: 'http://127.0.0.1:8080' };
+          return { success: true, url: codeServerLocalUrl };
         }
 
         // Not running - start it
@@ -104,6 +107,7 @@ const ensureCodeServerRunning = async (
 
         if (startResult.success) {
           codeServerOnSocket = startResult.socket === true;
+          if (startResult.url) codeServerLocalUrl = startResult.url;
           console.log('[CodeServerManager] code-server started, warming up...');
           notifyStatusChange('VS Code Server started. Warming up...');
 
@@ -112,7 +116,7 @@ const ensureCodeServerRunning = async (
 
           notifyStatusChange('Loading editor...');
           lastCodeServerReadyTime = Date.now();
-          return { success: true, url: 'http://127.0.0.1:8080' };
+          return { success: true, url: codeServerLocalUrl };
         } else {
           // Start failed - try restart if we have retries left
           if (retryCount < maxRetries) {
@@ -123,11 +127,8 @@ const ensureCodeServerRunning = async (
           return {
             success: false,
             error:
-              `Failed to start VS Code Server: ${startResult.error}\n\n` +
-              `Try these steps:\n` +
-              `1. Open Terminal and run: code-server\n` +
-              `2. Check if port 8080 is in use: lsof -i:8080\n` +
-              `3. Kill conflicting process: kill -9 $(lsof -ti:8080)`,
+              `VS Code Server did not start: ${startResult.error}\n\n` +
+              `If its port is taken, close the other program, then click "Retry".`,
           };
         }
       } catch (error) {
@@ -210,7 +211,7 @@ const forceRestartCodeServer = async (apiBaseUrl: string): Promise<CodeServerRes
       `[CodeServerManager] Skipping restart - code-server was ready ${Math.round(timeSinceReady / 1000)}s ago (min interval: ${MIN_RESTART_INTERVAL_MS / 1000}s)`
     );
     // Return success since code-server was recently working
-    return { success: true, url: 'http://127.0.0.1:8080' };
+    return { success: true, url: codeServerLocalUrl };
   }
 
   codeServerPromise = (async (): Promise<CodeServerResult> => {
@@ -225,11 +226,12 @@ const forceRestartCodeServer = async (apiBaseUrl: string): Promise<CodeServerRes
 
       if (startResult.success) {
         codeServerOnSocket = startResult.socket === true;
+        if (startResult.url) codeServerLocalUrl = startResult.url;
         notifyStatusChange('VS Code Server started. Warming up...');
         await new Promise((resolve) => setTimeout(resolve, TIMEOUTS.ideWarmupDelay));
         notifyStatusChange('Loading editor...');
         lastCodeServerReadyTime = Date.now();
-        return { success: true, url: 'http://127.0.0.1:8080' };
+        return { success: true, url: codeServerLocalUrl };
       }
       return { success: false, error: startResult.error || 'Failed to restart' };
     } catch (error) {
@@ -310,11 +312,12 @@ export const WebIDEPanel = ({
   // environment or the default: http://127.0.0.1:8080 for local development, /code-server/ when
   // running through the Docker nginx proxy.
   const [onSocket, setOnSocket] = useState(false);
+  const [localUrl, setLocalUrl] = useState(codeServerLocalUrl);
   const viaProxy = getBackend() !== null || onSocket;
   const codeServerUrl = useMemo(() => {
     if (viaProxy) return `${API_BASE_URL}/code-server/proxy`;
-    return import.meta.env.VITE_CODE_SERVER_URL || 'http://127.0.0.1:8080';
-  }, [viaProxy]);
+    return import.meta.env.VITE_CODE_SERVER_URL || localUrl;
+  }, [viaProxy, localUrl]);
 
   // Get iframe load timeout from environment or use default (15 seconds)
   const iframeTimeout = useMemo(() => {
@@ -504,6 +507,7 @@ export const WebIDEPanel = ({
 
         // NOW set codeServerReady to true - this triggers the iframe to load
         setOnSocket(codeServerOnSocket);
+        setLocalUrl(codeServerLocalUrl);
         setCodeServerReady(true);
 
         // Set timeout for iframe load - but only this panel manages its own iframe
@@ -539,6 +543,7 @@ export const WebIDEPanel = ({
             if (cancelled) return;
             if (restartResult.success) {
               setOnSocket(codeServerOnSocket);
+              setLocalUrl(codeServerLocalUrl);
               setCodeServerReady(true); // Re-enable iframe after restart
               armLoadTimeout(); // iframe may still not load: retry or surface the error
             } else {
@@ -552,7 +557,7 @@ export const WebIDEPanel = ({
             'VS Code Server is running but not responding.\n\n' +
               'This could be due to:\n' +
               '• code-server crashed or hung\n' +
-              '• Port 8080 is blocked\n' +
+              '• another program uses its port\n' +
               '• Browser security restrictions\n\n' +
               'Try clicking "Retry".'
           );

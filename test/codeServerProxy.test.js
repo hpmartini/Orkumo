@@ -9,6 +9,8 @@ import path from 'path';
 import WebSocket, { WebSocketServer } from 'ws';
 import {
   codeServerArgs,
+  codeServerEnv,
+  codeServerReason,
   codeServerStatus,
   codeServerTarget,
   createCodeServerProxy,
@@ -103,6 +105,21 @@ describe('code-server target', () => {
       '--disable-telemetry',
     ]);
     expect(codeServerArgs(sock)).not.toContain('--bind-addr');
+  });
+
+  it('does not hand PORT on: code-server would listen there instead of on its address', () => {
+    const env = { PATH: '/bin', PORT: '8787', CODE_SERVER_HOST: '0.0.0.0', SERVER_PORT: '3099' };
+    expect(codeServerEnv(env)).toEqual({ PATH: '/bin', SERVER_PORT: '3099' });
+  });
+
+  it('names the reason of a failed start from the output', () => {
+    const output =
+      '[2027-01-01T17:05:15.350Z] info  Using user-data-dir /x\n' +
+      '[2027-01-01T17:05:15.356Z] error listen EADDRINUSE: address already in use 127.0.0.1:8787\n';
+    expect(codeServerReason(output)).toBe(
+      'listen EADDRINUSE: address already in use 127.0.0.1:8787'
+    );
+    expect(codeServerReason('info  all good')).toBe('');
   });
 
   it('status on a socket: running by connecting to it, no direct URL', async () => {
