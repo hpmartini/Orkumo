@@ -161,7 +161,14 @@ const asked = (text) =>
     'Agenten: anheften (läuft im Leerlauf weiter)': async () => {
       await menu(claude, /^Pin/);
       await shows('Pinned');
-      await wait(1000); // the row moves into its group
+      // the row moves into its group: click once it stands still
+      let at = '';
+      await until('Zeile steht', async () => {
+        const before = at;
+        at = JSON.stringify(await rowOf(claude).boundingBox());
+        await wait(700);
+        return at === before;
+      });
       await rowOf(claude).click({ button: 'right' });
       await page
         .getByRole('menuitem', { name: /^Unpin/ })
@@ -300,6 +307,19 @@ const asked = (text) =>
         async () => (await view.evaluate(() => innerWidth)) < 480
       );
       await button('Switch to Desktop viewport').click();
+      // the developer tools of the page, in a window of their own
+      await page
+        .getByTitle(/console|devtools|developer tools/i)
+        .filter({ visible: true })
+        .first()
+        .click();
+      const tools = await until('Entwicklerwerkzeuge', () =>
+        browser
+          .contexts()
+          .flatMap((c) => c.pages())
+          .find((p) => p.url().startsWith('devtools://'))
+      );
+      await tools.close().catch(() => {});
       await button('Close browser').click();
       await until(
         'Tab zu',
@@ -590,6 +610,42 @@ const asked = (text) =>
       // the pull request is a minute old at most: the board reads GitHub once a minute
       await page.getByRole('button', { name: /^Beispiel/ }).click();
       await shows('Antwort auf die große Frage prüfen');
+    },
+    'Kontext: Agent → Workflows': async () => {
+      await mode('Agents');
+      const entry = page.getByRole('menuitem', { name: /^Show Workflows/ });
+      // linked by its pull request alone: nothing to show there, so nothing to click
+      await rowOf(claude).click({ button: 'right' });
+      expect(await entry.isDisabled(), 'ohne Workflow anklickbar');
+      await page.keyboard.press('Escape');
+      // what the workflow provider writes on the issue when it starts an agent
+      const { sessionId } = (await agents()).find((a) => a.id === claude.id);
+      // (only the board owner's comments count)
+      const { source } = await (await fetch(`${API}/board/items`)).json();
+      const file = path.join(FX, 'github.json');
+      const db = JSON.parse(fs.readFileSync(file, 'utf8'));
+      db.issues
+        .find((i) => i.title === 'README ergänzen')
+        .comments.push({
+          body: `Abgeholt\n\n<!-- mw-board:start session=${sessionId} mode=default dynamic=on delegate=off review=off -->`,
+          createdAt: new Date().toISOString(),
+          author: { login: source.owner },
+        });
+      db.stamp = new Date().toISOString(); // the board reads anew only after a change
+      fs.writeFileSync(file, JSON.stringify(db));
+      await mode('Board');
+      await page
+        .getByTitle(/Reload from GitHub$/)
+        .filter({ visible: true })
+        .click();
+      await wait(1500);
+      await page.reload();
+      await mode('Agents');
+      await rowOf(claude).click({ button: 'right' });
+      await until('mit Workflow anklickbar', () => entry.isEnabled());
+      await entry.click();
+      await hash('workflows');
+      await shows('README ergänzen');
     },
     'Kontext: Agent → Code': async () => {
       await mode('Agents');
