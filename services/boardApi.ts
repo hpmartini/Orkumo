@@ -21,6 +21,10 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+  }).catch((error) => {
+    // "Failed to fetch" says nothing to a reader; an aborted request stays what it is
+    if (!(error instanceof TypeError)) throw error;
+    throw new Error('the Orkumo server does not answer', { cause: error });
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
