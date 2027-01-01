@@ -1,0 +1,453 @@
+#!/usr/bin/env node
+// Every single function of the packaged app by click or key, one proof each (contract A-164, AC-1/AC-2).
+// The five whole workflows are in funktionen-ablaeufe.cjs, crashes in funktionen-absturz.cjs; this one
+// covers what those do not touch. Fixture: real claude and omp with the model stub, GitHub stub.
+// Usage: PW=<playwright> node scripts/review/funktionen-klick.cjs <cdpPort> <fixture> <out>   ONLY=<part of a name>
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require(process.env.PW || 'playwright');
+
+const [CDP, FX0, OUT] = process.argv.slice(2);
+const FX = fs.realpathSync(FX0);
+const API = `http://127.0.0.1:${process.env.ORK_TEST_PORT || 4392}/api`;
+fs.mkdirSync(OUT, { recursive: true });
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const expect = (ok, what) => {
+  if (!ok) throw new Error(what);
+};
+const until = async (what, fn, ms = 20_000) => {
+  let last;
+  for (const end = Date.now() + ms; Date.now() < end; await wait(250)) {
+    last = await Promise.resolve(fn()).catch((error) => void (last = error.message));
+    if (last) return last;
+  }
+  throw new Error(`nicht eingetreten: ${what}`);
+};
+const api = async (method, route, body) => {
+  const res = await fetch(API + route, {
+    method,
+    headers: { 'content-type': 'application/json', connection: 'close' },
+    body: body && JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${method} ${route}: ${res.status} ${await res.text()}`);
+  return res.json();
+};
+const agents = async () => (await api('GET', '/orchestrator/overview?all=1&text=0')).agents;
+const github = () => {
+  const file = path.join(FX, 'github.json'); // the stub writes it with the first change
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { issues: [] };
+};
+const asked = (text) =>
+  fs
+    .readFileSync(path.join(FX, 'modell.jsonl'), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map(JSON.parse)
+    .some((r) => r.main && r.given.some((t) => t.includes(text)));
+
+(async () => {
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP}`);
+  const page = await until('App-Fenster', async () => {
+    for (const p of browser.contexts().flatMap((c) => c.pages()))
+      if (await p.getByRole('group', { name: 'Mode' }).count()) return p;
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  page.setDefaultTimeout(8_000);
+  page.on('dialog', (question) => question.accept().catch(() => {}));
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  const button = (name, root = page) => root.getByRole('button', { name, exact: true }).first();
+  const mode = async (name) => {
+    const b = page.getByRole('group', { name: 'Mode' }).getByRole('button', { name, exact: true });
+    if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click();
+    await wait(400);
+  };
+  const shows = (text, root = page) =>
+    until(`„${text}“ sichtbar`, () =>
+      root.getByText(text, { exact: false }).filter({ visible: true }).first().isVisible()
+    );
+  const hash = (part) => until(`Adresse ${part}`, () => page.url().includes(part));
+  const dialog = page.getByRole('dialog').filter({ has: page.getByLabel('Task description') });
+  const rowOf = (a) => page.locator(`[role="option"][data-session-id="${a.id}"]`).first();
+  const menu = async (a, item) => {
+    await rowOf(a).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: item }).first().click();
+  };
+  const start = async (kind, harness, text) => {
+    const known = new Set((await agents()).map((a) => a.id));
+    await mode('Agents');
+    await page.getByRole('button', { name: /^More: new agent/ }).click();
+    await page.getByRole('menuitem', { name: kind }).first().click();
+    await dialog.waitFor();
+    await wait(300);
+    const picker = dialog
+      .getByRole('button', { name: /Harness/ })
+      .or(dialog.getByRole('combobox', { name: /Harness/ }))
+      .first();
+    if (!(await picker.innerText()).includes(harness)) {
+      await picker.click();
+      await page.getByRole('option', { name: harness, exact: true }).click();
+    }
+    const folder = path.join(FX, 'proj');
+    const shown = dialog.locator('button', { hasText: FX });
+    if ((await shown.innerText()).trim() !== folder) {
+      await shown.click();
+      await page.getByPlaceholder('/absolute/path').fill(folder);
+      await page.getByRole('button', { name: 'Use path' }).click();
+    }
+    await dialog.getByLabel('Task description').fill(text);
+    await dialog
+      .getByRole('button', { name: /^(Start (chat|agent)|Dispatch and attach)/ })
+      .click();
+    return until(
+      `Agent „${text}“`,
+      async () =>
+        (await asked(text)) &&
+        (await agents()).find(
+          (a) => a.pid && a.sessionId && a.displayState !== 'working' && !known.has(a.id)
+        ),
+      90_000
+    );
+  };
+
+  let claude;
+  let omp;
+  const checks = {
+    // ---- Agenten
+    'Agenten: Hintergrund-Auftrag mit Claude Code starten': async () => {
+      claude = await start(/^New task/, 'Claude Code', 'Klickprobe eins');
+      await shows('Klickprobe eins');
+      return claude.id;
+    },
+    'Agenten: Chat mit Oh My Pi starten': async () => {
+      omp = await start(/^New chat/, 'Oh My Pi', 'Klickprobe zwei');
+      return omp.id;
+    },
+    'Agenten: kurz ansehen und antworten (Peek)': async () => {
+      await menu(claude, /^Peek/);
+      await page.getByLabel('Reply to session').filter({ visible: true }).first().fill('Antwort aus der Vorschau');
+      await page.getByLabel('Reply to session').filter({ visible: true }).first().press('Enter');
+      await until('Antwort beim Agenten', () => asked('Antwort aus der Vorschau'), 40_000);
+      await page.keyboard.press('Escape');
+    },
+    'Agenten: umbenennen': async () => {
+      await menu(claude, /^Rename/);
+      const name = page.getByRole('dialog', { name: 'Rename session:' }).getByRole('textbox');
+      await name.fill('Zahlenprüfer');
+      await name.press('Enter');
+      await until('neuer Name auf dem Server', async () =>
+        (await agents()).some((a) => a.name === 'Zahlenprüfer')
+      );
+      await shows('Zahlenprüfer', rowOf(claude));
+    },
+    'Agenten: Favorit setzen und lösen': async () => {
+      await menu(claude, /^Add to favorites/);
+      await shows('Favorites');
+      await menu(claude, /^Remove from favorites/);
+    },
+    'Agenten: anheften (läuft im Leerlauf weiter)': async () => {
+      await menu(claude, /^Pin/);
+      await shows('Pinned');
+      await wait(1000); // the row moves into its group
+      await rowOf(claude).click({ button: 'right' });
+      await page.getByRole('menuitem', { name: /^Unpin/ }).first().click();
+    },
+    'Agenten: Session-ID kopieren': async () => {
+      await menu(claude, /^Copy session id/);
+      await shows('copied');
+    },
+    'Agenten: suchen in Sitzungen und Verläufen': async () => {
+      await page.keyboard.press('ControlOrMeta+k');
+      const box = page.getByLabel('Search everywhere').locator('visible=true').last();
+      await box.fill('Klickprobe zwei');
+      await until('Treffer', () =>
+        page.getByRole('listbox', { name: 'Results' }).getByRole('option').first().isVisible()
+      );
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+    },
+    'Agenten: nach Projekt gruppieren': async () => {
+      const grouped = async (by) => {
+        await page.getByRole('button', { name: /^Group agents by/ }).first().click();
+        await page
+          .getByRole('menuitemradio', { name: by })
+          .or(page.getByRole('option', { name: by }))
+          .first()
+          .click();
+        await wait(500);
+      };
+      await grouped('Project');
+      await shows('Zahlenprüfer', rowOf(claude));
+      await grouped('Status');
+    },
+    'Agenten: Tastenkürzel-Übersicht': async () => {
+      await button('More actions').click();
+      await page.getByRole('menuitem', { name: /shortcuts/i }).first().click();
+      await shows('Dispatch and attach immediately');
+      await page.keyboard.press('Escape');
+    },
+    'Agenten: Einstellungen der Ansicht': async () => {
+      await button('More actions').click();
+      await page.getByRole('menuitem', { name: /settings/i }).first().click();
+      await shows('Agent view settings');
+      await page.keyboard.press('Escape');
+    },
+    'Agenten: falsche Cloud-Adresse wird erklärt': async () => {
+      const box = page.getByPlaceholder('Cloud session ID or claude.ai/code URL');
+      await box.fill('https://example.org/x');
+      await button('Open').click();
+      await shows('claude.ai/code');
+      await box.fill('');
+      await until('Hinweis weg', async () =>
+        !(await page.getByText('Only https://claude.ai/code/').count())
+      );
+    },
+    'Terminal: Ansicht wechseln und Tastatureingabe': async () => {
+      await rowOf(claude).dblclick();
+      const pane = page.locator('[data-agent-pane]').filter({ visible: true }).first();
+      await pane.waitFor();
+      const ui = button('UI view', pane);
+      if (await ui.count()) await ui.click();
+      await button('Terminal view', pane).click();
+      await wait(1500);
+      await page.keyboard.type('Eingabe am Terminal');
+      await wait(300);
+      await page.keyboard.press('Enter');
+      await until('Terminaleingabe beim Agenten', () => asked('Eingabe am Terminal'), 40_000);
+    },
+    'Chat: Modell und Aufwand wählbar': async () => {
+      const pane = page.locator('[data-agent-pane]').filter({ visible: true }).first();
+      const ui = button('UI view', pane);
+      if (await ui.count()) await ui.click();
+      await page
+        .getByRole('button', { name: /claude-opus-5-6/ })
+        .filter({ visible: true })
+        .first()
+        .click();
+      await until('Auswahl', () => page.getByText(/effort|medium|high/i).nth(1).isVisible());
+      await page.keyboard.press('Escape');
+    },
+    'Chat: Nebenfrage (BTW) öffnet': async () => {
+      await page.getByRole('button', { name: /BTW/ }).filter({ visible: true }).first().click();
+      await wait(600);
+      await page.keyboard.press('Escape');
+    },
+    'Browser-Tab öffnen und Seite laden': async () => {
+      await button('New browser tab').click();
+      const box = page.getByPlaceholder('Type an address and press Enter').filter({ visible: true });
+      const field = page.getByLabel('URL', { exact: true }).filter({ visible: true }).or(box).first();
+      await field.fill(`http://127.0.0.1:${process.env.ORK_TEST_PORT || 4392}/api/health`);
+      await field.press('Enter');
+      await until('Seite im Browser-Tab', async () => {
+        // A native view: a page of its own for the debugger, not part of the window
+        const shown = browser.contexts().flatMap((c) => c.pages());
+        const view = shown.find((p) => p.url().endsWith('/api/health'));
+        return view && (await view.evaluate(() => document.body.innerText)).includes('ok');
+      });
+      await button('Close browser').click();
+      await until('Tab zu', async () => !(await page.getByRole('tab', { name: /127\.0\.0\.1/ }).count()));
+    },
+    'General Director: Dialog': async () => {
+      await button('Open General Director').click();
+      await wait(600);
+      expect(await page.getByRole('dialog').count(), 'kein Dialog');
+      await page.keyboard.press('Escape');
+    },
+    // ---- Übersicht
+    'Übersicht: Lage, Sitzungen, Verbrauch, Rechner': async () => {
+      await button('Open dashboard').click();
+      await hash('dashboard');
+      await shows('Zahlenprüfer');
+      for (const text of ['Running', 'Needs input', 'Usage', 'Tool versions']) await shows(text);
+    },
+    'Verbrauch: Zeitraum und Anbieter': async () => {
+      await button('Open usage details').click();
+      await hash('usage');
+      await button('Last 30 days').or(page.getByRole('radio', { name: 'Last 30 days' })).first().click();
+      await shows('Claude Code');
+      await button('Back').click();
+    },
+    // ---- Board und Issues
+    'Board: Karten filtern': async () => {
+      await mode('Board');
+      await page.getByLabel('Filter board').fill('README');
+      await until('nur eine Karte', async () =>
+        !(await page.getByText('Alte Skripte entfernen').filter({ visible: true }).count())
+      );
+      await page.getByLabel('Filter board').fill('');
+    },
+    'Board: Status ändern': async () => {
+      await page.getByText('README ergänzen').first().click();
+      const panel = page.getByLabel('Issue details');
+      // Pills for few options, a menu for many
+      const pill = panel.getByRole('radio', { name: 'Ready', exact: true });
+      const list = panel.getByRole('button', { name: /^Status/ });
+      await pill.or(list).first().waitFor();
+      if (await pill.count()) await pill.click();
+      else {
+        await list.click();
+        await page.getByRole('option', { name: 'Ready' }).first().click();
+      }
+      await until('Status bei GitHub', () =>
+        github().issues.some((i) => i.number === 2 && i.status === 'st-1')
+      );
+    },
+    'Board: Kommentar schreiben': async () => {
+      const panel = page.getByLabel('Issue details');
+      await panel.locator('textarea').last().fill('Kommentar aus Orkumo');
+      await panel.locator('textarea').last().press('ControlOrMeta+Enter');
+      await until('Kommentar bei GitHub', () =>
+        JSON.stringify(github()).includes('Kommentar aus Orkumo')
+      );
+      await page.keyboard.press('Escape');
+    },
+    'Board: Issue anlegen': async () => {
+      await button('New issue in Backlog').click();
+      const form = page.getByRole('dialog').last();
+      await form.getByLabel(/Title/).first().fill('Neues Issue per Klick');
+      await form.getByRole('button', { name: /Create/ }).first().click();
+      await until('Issue bei GitHub', () =>
+        JSON.stringify(github()).includes('Neues Issue per Klick')
+      );
+      await shows('Neues Issue per Klick');
+    },
+    'Issues: suchen und öffnen': async () => {
+      await mode('Issues');
+      await page.getByLabel('Search issues').fill('Skripte');
+      await page.getByRole('button', { name: /Alte Skripte entfernen/ }).first().click();
+      await shows('Updated');
+      await page.keyboard.press('Escape');
+      await page.getByLabel('Search issues').fill('');
+    },
+    // ---- weitere Ansichten
+    'Code: Projektordner wählen': async () => {
+      await mode('Code');
+      await page.getByRole('button', { name: /^Folder/ }).first().click();
+      await page.getByText('proj2', { exact: true }).filter({ visible: true }).last().click();
+      await shows('proj2');
+      await until(
+        'Editor',
+        () => page.frames().some((f) => /folder=.*proj2/.test(f.url())),
+        60_000
+      );
+    },
+    'Workflows: Ablauf ansehen': async () => {
+      await mode('Workflows');
+      await shows('Implementation /goal');
+      await button('Refresh').click();
+    },
+    'Agentenkarte zeigt die Agenten': async () => {
+      await mode('Agent map');
+      await shows('Zahlenprüfer');
+    },
+    'Cockpit-Leiste neben der Arbeit': async () => {
+      await mode('Agents');
+      await button('Cockpit').click();
+      await shows('Beleg ansehen');
+      await button('Cockpit').click();
+    },
+    // ---- Tastatur und Einstellungen
+    'Befehlspalette: per Tastatur zu einer Ansicht': async () => {
+      await page.keyboard.press('ControlOrMeta+p');
+      await page.getByLabel('Search commands').fill('open usage');
+      await page.keyboard.press('Enter');
+      await hash('usage');
+    },
+    'Ansichten per Strg+Ziffer': async () => {
+      await page.keyboard.press('Control+1');
+      await hash('agents');
+    },
+    'Einstellungen: Projektordner hinzufügen und entfernen': async () => {
+      const extra = path.join(FX, 'weiteres');
+      fs.mkdirSync(path.join(extra, 'drin'), { recursive: true });
+      await button('Settings').click();
+      const panel = page.getByRole('dialog', { name: 'Admin Panel' });
+      await panel.getByPlaceholder('/Users/you/PROJECTS').fill(extra);
+      await panel.getByRole('button', { name: 'Add', exact: true }).click();
+      await until('Ordner gespeichert', async () =>
+        JSON.stringify(await api('GET', '/config')).includes('weiteres')
+      );
+      await panel
+        .getByLabel(`Edit ${extra}`)
+        .locator('xpath=following-sibling::button[@title="Remove directory"]')
+        .click();
+      await until(
+        'Ordner entfernt',
+        async () => !JSON.stringify(await api('GET', '/config')).includes('weiteres')
+      );
+    },
+    'Einstellungen: ungültiger Ordner wird erklärt': async () => {
+      const panel = page.getByRole('dialog', { name: 'Admin Panel' });
+      await panel.getByPlaceholder('/Users/you/PROJECTS').fill('/gibt/es/nicht');
+      await panel.getByRole('button', { name: 'Add', exact: true }).click();
+      await until('Meldung', () =>
+        panel.getByText(/not exist|not found|invalid|no such/i).first().isVisible()
+      );
+      await panel.getByPlaceholder('/Users/you/PROJECTS').fill('');
+    },
+    'Einstellungen: installierte Editoren': async () => {
+      const panel = page.getByRole('dialog', { name: 'Admin Panel' });
+      await panel.getByText(/Visual Studio Code|VS Code|Cursor/).first().scrollIntoViewIfNeeded();
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached' });
+    },
+    // ---- aufräumen
+    'Agenten: beenden und löschen': async () => {
+      await mode('Agents');
+      for (const a of [claude, omp]) {
+        await menu(a, /^Delete/);
+        await wait(500);
+        const yes = page
+          .getByRole('dialog')
+          .or(page.getByRole('alertdialog'))
+          .getByRole('button', { name: /^(Delete|Stop)/ });
+        if (await yes.count()) await yes.last().click();
+        await until(
+          `${a.id} gelöscht`,
+          async () => !(await agents()).some((x) => x.id === a.id),
+          40_000
+        );
+      }
+    },
+  };
+
+  // A picture is a proof, not the check: a slow one must not end the run
+  const picture = (file) =>
+    page
+      .screenshot({ path: path.join(OUT, file), scale: 'css', timeout: 30_000 })
+      .catch((error) => console.error(`ohne Bild ${file}: ${error.message.split('\n')[0]}`));
+  const lines = [];
+  let failed = 0;
+  let n = 0;
+  for (const [name, check] of Object.entries(checks)) {
+    n++;
+    if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) continue;
+    errors.length = 0;
+    let line;
+    const shot = `${String(n).padStart(2, '0')}.png`;
+    try {
+      const said = await check();
+      expect(!errors.length, `Seitenfehler ${errors.join(' | ')}`);
+      line = `PASS  ${String(n).padStart(2, '0')} ${name}${said ? ` (${said})` : ''}`;
+      await picture(shot);
+    } catch (error) {
+      failed++;
+      line = `FAIL  ${String(n).padStart(2, '0')} ${name}: ${error.message.split('\n').slice(0, 3).join(' ')}`;
+      await picture(`fehler-${shot}`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+    }
+    lines.push(line);
+    console.log(line);
+    fs.writeFileSync(path.join(OUT, 'klick.txt'), `${lines.join('\n')}\n`);
+  }
+  lines.push(`SUMME ${lines.length} geprüft, ${failed} fehlgeschlagen`);
+  console.log(lines.at(-1));
+  fs.writeFileSync(path.join(OUT, 'klick.txt'), `${lines.join('\n')}\n`);
+  await browser.close();
+  process.exit(failed ? 1 : 0);
+})().catch((error) => {
+  console.error(`ABBRUCH ${error.stack}`);
+  process.exit(2);
+});

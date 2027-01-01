@@ -1,0 +1,35 @@
+PASS  01 Agenten: Hintergrund-Auftrag mit Claude Code starten (76a73a42)
+PASS  02 Agenten: Chat mit Oh My Pi starten (omp-01a2d27d-14f2-755e-ae63-06dfb31a7ff5)
+PASS  03 Agenten: kurz ansehen und antworten (Peek)
+PASS  04 Agenten: umbenennen
+PASS  05 Agenten: Favorit setzen und lösen
+PASS  06 Agenten: anheften (läuft im Leerlauf weiter)
+PASS  07 Agenten: Session-ID kopieren
+PASS  08 Agenten: suchen in Sitzungen und Verläufen
+PASS  09 Agenten: nach Projekt gruppieren
+PASS  10 Agenten: Tastenkürzel-Übersicht
+PASS  11 Agenten: Einstellungen der Ansicht
+PASS  12 Agenten: falsche Cloud-Adresse wird erklärt
+PASS  13 Terminal: Ansicht wechseln und Tastatureingabe
+PASS  14 Chat: Modell und Aufwand wählbar
+PASS  15 Chat: Nebenfrage (BTW) öffnet
+PASS  16 Browser-Tab öffnen und Seite laden
+PASS  17 General Director: Dialog
+PASS  18 Übersicht: Lage, Sitzungen, Verbrauch, Rechner
+PASS  19 Verbrauch: Zeitraum und Anbieter
+PASS  20 Board: Karten filtern
+PASS  21 Board: Status ändern
+PASS  22 Board: Kommentar schreiben
+PASS  23 Board: Issue anlegen
+PASS  24 Issues: suchen und öffnen
+PASS  25 Code: Projektordner wählen
+PASS  26 Workflows: Ablauf ansehen
+PASS  27 Agentenkarte zeigt die Agenten
+PASS  28 Cockpit-Leiste neben der Arbeit
+PASS  29 Befehlspalette: per Tastatur zu einer Ansicht
+PASS  30 Ansichten per Strg+Ziffer
+PASS  31 Einstellungen: Projektordner hinzufügen und entfernen
+PASS  32 Einstellungen: ungültiger Ordner wird erklärt
+PASS  33 Einstellungen: installierte Editoren
+PASS  34 Agenten: beenden und löschen
+SUMME 34 geprüft, 0 fehlgeschlagen

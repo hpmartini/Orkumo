@@ -51,5 +51,6 @@ for PHASE in ${PHASES:-1}; do
     curl -sf "http://127.0.0.1:$CDP/json/version" >/dev/null && curl -sf "http://127.0.0.1:$PORT/api/agents" >/dev/null && break
     sleep 1
   done
-  PHASE=$PHASE node "$CHECK" "$CDP" "$FX" "$OUT"
+  PHASE=$PHASE node "$CHECK" "$CDP" "$FX" "$OUT" || STATUS=1 # the next part shows what a restart keeps
 done
+exit "${STATUS:-0}"

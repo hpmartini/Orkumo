@@ -66,7 +66,7 @@ const LAST = { pageInfo: { hasNextPage: false, endCursor: null } };
 const url = (kind, n) => `https://github.com/${SLUG}/${kind}/${n}`;
 const repository = { nameWithOwner: SLUG };
 const byId = (id) =>
-  db.issues.find((i) => [`I_${i.number}`, `IT_${i.number}`].includes(id)) ?? die(`no issue ${id}`);
+  db.issues.find((i) => [`I_${i.number}`, `PVTI_${i.number}`].includes(id)) ?? die(`no issue ${id}`);
 
 const pullNode = (p) => ({
   __typename: 'PullRequest',
@@ -113,7 +113,7 @@ const issueNode = (i) => ({
   projectItems: { nodes: [{ project: { number: 1, owner: { login: 'beispiel' } } }] },
 });
 const itemNode = (i) => ({
-  id: `IT_${i.number}`,
+  id: `PVTI_${i.number}`,
   fieldValueByName: { optionId: i.status },
   content: issueNode(i),
 });
@@ -151,7 +151,7 @@ function graphql() {
     return { createIssue: { issue: { id: `I_${n}`, number: n, url: url('issues', n) } } };
   }
   if (has('addProjectV2ItemById'))
-    return { addProjectV2ItemById: { item: { id: v.contentId.replace('I_', 'IT_') } } };
+    return { addProjectV2ItemById: { item: { id: v.contentId.replace('I_', 'PVTI_') } } };
   if (has('addComment(')) {
     byId(v.id).comments.push({ body: v.body, createdAt: now() });
     save();
