@@ -8,8 +8,8 @@
  *   orchestrator gets its own copy of the role profile with the token in `env`, readable by this user
  *   only, in `<data>/orchestrator-sessions` (outside the workspace)
  *
- * A session without one (started before this existed, or outside Orkumo) has nothing to prove with:
- * it reports by its id as before.
+ * A session without one (started before this existed, or outside Orkumo) cannot prove itself: its
+ * reports are refused until Orkumo starts or resumes it.
  */
 import fs from 'fs';
 import path from 'path';

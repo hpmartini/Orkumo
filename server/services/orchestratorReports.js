@@ -51,7 +51,7 @@ export function authorizeReporter(
     return {
       ok: false,
       status: 403,
-      error: `The session token does not match ${session.name || session.id}: run \`orkumo report\` inside that session`,
+      error: `The session token does not match ${session.name || session.id}: run \`orkumo report\` inside that session. A session started without a token (outside Orkumo or before this version) gets one when Orkumo starts or resumes it`,
     };
   const own = sessionRole(session, settings.orchestratorRoles) ?? session.id;
   if (orchestratorId !== own)

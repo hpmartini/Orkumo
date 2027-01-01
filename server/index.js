@@ -2966,7 +2966,7 @@ app.post('/api/orchestrator/reports', agentLimiter, sameSiteOnly, async (req, re
           session.kind === 'background'
             ? jobTokenHash(session.respawnFlags)
             : session.paneId && paneTokenHash(session.paneId);
-        return !hash || tokenMatches(req.get(TOKEN_HEADER), hash);
+        return tokenMatches(req.get(TOKEN_HEADER), hash);
       }
     );
     if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
