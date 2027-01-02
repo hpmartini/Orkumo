@@ -197,7 +197,13 @@ export async function spawnHeldPty(spec) {
       return await connectHeldPty(socketPath);
     } catch (error) {
       if (exitCode !== null) {
-        const reason = fs.readFileSync(logPath, 'utf8').trim();
+        // a command that ends at once takes its log along before we could connect
+        let reason = '';
+        try {
+          reason = fs.readFileSync(logPath, 'utf8').trim();
+        } catch {
+          // no log left: the exit code says what is known
+        }
         removeStaleSocket(socketPath);
         throw new Error(reason || `PTY holder exited with code ${exitCode}`);
       }

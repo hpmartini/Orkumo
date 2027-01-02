@@ -33,7 +33,7 @@ beforeAll(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'open236-'));
   argvLog = path.join(tmp, 'argv.log');
   const bin = path.join(tmp, 'claude');
-  fs.writeFileSync(bin, `#!/bin/sh\necho "$*" >> "${argvLog}"\n`);
+  fs.writeFileSync(bin, `#!/bin/sh\necho "$*" >> "${argvLog}"\nsleep 5\n`);
   fs.chmodSync(bin, 0o755);
   vi.stubEnv('CLAUDE_CLI_PATH', bin);
 });
