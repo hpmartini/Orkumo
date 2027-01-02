@@ -2,8 +2,8 @@ PASS  rolle-omp: eigener Bericht geht  {"ausgabe":"Report stored for rolle-omp: 
 PASS  rolle-omp: fremder Prozess, kein Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not Probe: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  rolle-omp: fremder Prozess, falsches Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not Probe: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  rolle-pane: eigener Bericht geht  {"ausgabe":"Report stored for rolle-pane: 0 new, 0 closed, 0 task changes."}
-PASS  rolle-pane: fremder Prozess, kein Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not proj-f9: a report has to come from inside the session it names. Run `orkumo report` there"}
-PASS  rolle-pane: fremder Prozess, falsches Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not proj-f9: a report has to come from inside the session it names. Run `orkumo report` there"}
+PASS  rolle-pane: fremder Prozess, kein Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not proj-de: a report has to come from inside the session it names. Run `orkumo report` there"}
+PASS  rolle-pane: fremder Prozess, falsches Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not proj-de: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  rolle-job: eigener Bericht geht  {"ausgabe":"Report stored for rolle-job: 0 new, 0 closed, 0 task changes."}
 PASS  rolle-job: fremder Prozess, kein Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not lotse: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  rolle-job: fremder Prozess, falsches Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not lotse: a report has to come from inside the session it names. Run `orkumo report` there"}
@@ -14,18 +14,18 @@ PASS  nach Neustart: rolle-omp: eigener Bericht geht  {"ausgabe":"Report stored 
 PASS  nach Neustart: rolle-omp: fremder Prozess, kein Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not Probe: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  nach Neustart: rolle-omp: fremder Prozess, falsches Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not Probe: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  nach Neustart: rolle-pane: eigener Bericht geht  {"ausgabe":"Report stored for rolle-pane: 0 new, 0 closed, 0 task changes."}
-PASS  nach Neustart: rolle-pane: fremder Prozess, kein Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not proj-f9: a report has to come from inside the session it names. Run `orkumo report` there"}
-PASS  nach Neustart: rolle-pane: fremder Prozess, falsches Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not proj-f9: a report has to come from inside the session it names. Run `orkumo report` there"}
+PASS  nach Neustart: rolle-pane: fremder Prozess, kein Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not proj-de: a report has to come from inside the session it names. Run `orkumo report` there"}
+PASS  nach Neustart: rolle-pane: fremder Prozess, falsches Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not proj-de: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  nach Neustart: rolle-job: eigener Bericht geht  {"ausgabe":"Report stored for rolle-job: 0 new, 0 closed, 0 task changes."}
 PASS  nach Neustart: rolle-job: fremder Prozess, kein Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not lotse: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  nach Neustart: rolle-job: fremder Prozess, falsches Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not lotse: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  nach Neustart: rolle-job: mit Geheimnis gestartet  {}
-PASS  nach Neustart: rolle-job: Respawn aus der App  {"code":200,"text":"{\"output\":\"restarted 96eb26d6\"}"}
+PASS  nach Neustart: rolle-job: Respawn aus der App  {"code":200,"text":"{\"output\":\"restarted de2de12b\"}"}
 PASS  nach Neustart: rolle-job: nach Respawn geht der eigene Bericht  {"ausgabe":"Report stored for rolle-job: 0 new, 0 closed, 0 task changes.","neuesGeheimnis":true}
 PASS  nach Neustart: rolle-job: das alte Geheimnis gilt nicht mehr  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not lotse: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  nach Neustart: rolle-extern: eigener Bericht geht  {"ausgabe":"Report stored for rolle-extern: 0 new, 0 closed, 0 task changes."}
 PASS  nach Neustart: rolle-extern: fremder Prozess, kein Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not probe: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  nach Neustart: rolle-extern: fremder Prozess, falsches Geheimnis  {"code":1,"text":"orkumo: POST /orchestrator/reports failed (403): This is not probe: a report has to come from inside the session it names. Run `orkumo report` there"}
 PASS  nach Neustart: rolle-extern: ohne Geheimnis gestartet  {}
-PASS  nach Neustart: rolle-extern: Respawn aus der App  {"code":200,"text":"{\"output\":\"restarted 2f9bb7aa\"}"}
+PASS  nach Neustart: rolle-extern: Respawn aus der App  {"code":200,"text":"{\"output\":\"restarted 102f61c4\"}"}
 PASS  nach Neustart: rolle-extern: nach Respawn geht der eigene Bericht  {"ausgabe":"Report stored for rolle-extern: 0 new, 0 closed, 0 task changes.","neuesGeheimnis":true}

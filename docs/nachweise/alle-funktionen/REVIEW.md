@@ -80,3 +80,18 @@ Nach Runde 2 gibt es keine weitere Runde. Diese Fixes sind deshalb mit Tests bel
 | `moduleLoader.js:301` Workflow-Callbacks             | behoben         | `test/moduleLoader.test.js`, Testmodul `absturz-workflow`                                               |
 | `moduleLoader.js:416` Wert ohne Text                 | behoben         | `test/moduleLoader.test.js`, Fall `boom-bare`                                                           |
 | `funktionen-ablaeufe.cjs:273` Abriss ohne Verbindung | behoben         | mindestens eine offene Verbindung muss getrennt werden und danach wieder da sein, sonst FAIL            |
+
+## Folgeauftrag A-175, Schritt 1 (Commit `744efc39`), Review-Runde 1
+
+Codex (`gpt-6.2-sol`), nur lesend. **Blocker: 1 · Major: 5**
+
+| Befund                                                                                       | Stand                                                                                                                            | Beleg                                                         |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [blocker] Die Verbindung wird nur über Portnummern gesucht, IPv4 und IPv6 sind verwechselbar | behoben: Adresse und Port beider Enden müssen stimmen                                                                            | `test/callerProcess.test.js` „this very connection“           |
+| [major] Prozessnummer kann seit der letzten Liste an einen anderen Agenten gegangen sein     | behoben: Eine Zusage wird mit einer frischen Sitzungsliste wiederholt                                                            | `server/index.js`, echter Lauf `336-neu.txt`                  |
+| [major] Ein Server innerhalb der Sitzung leitet eine fremde Anfrage weiter                   | behoben: Nur die `orkumo`-CLI gilt als Absender                                                                                  | `test/callerProcess.test.js` „passes a request on“, Container |
+| [major] Unlesbares Token galt als „kein Token“                                               | behoben: dann passt gar nichts                                                                                                   | `test/sessionToken.test.js`                                   |
+| [major] `/proc` wurde synchron durchsucht                                                    | behoben: asynchron                                                                                                               | Container                                                     |
+| [major] Prozess eines anderen Benutzers mit geerbter Verbindung                              | nicht geändert: Die Verbindung kann er nur von einem Prozess der Sitzung geerbt haben, die Sitzung hat ihn also selbst gestartet | –                                                             |
+
+Zusätzlich: Antwortet das System nicht (Zeitlimit bei hoher Last), sagt der Server das mit 503 und „Run the command again“ statt mit einer Ablehnung.

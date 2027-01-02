@@ -17,77 +17,89 @@ const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const HARNESSES = new Set(['claude', 'omp', 'codex', 'gemini', 'opencode', 'pi']);
 const RUNTIMES = new Set(['node', 'bun', 'deno', 'python', 'python3']);
 
+const TIMEOUT_MS = 10_000; // a busy machine needs seconds for one lsof
+
 const run = (file, args) =>
   new Promise((resolve, reject) =>
-    execFile(file, args, { timeout: 5000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) =>
+    execFile(file, args, { timeout: TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) =>
       // lsof exits with 1 when it found nothing, or something beside what it printed
-      error && !stdout && error.code !== 1 ? reject(error) : resolve(stdout)
+      error && error.code !== 1 ? reject(error) : resolve(stdout)
     )
   );
 
-/** Pids in `lsof -Fpn` output whose own end of a connection is port `port` on loopback */
-export function parseLsof(text, port) {
+/**
+ * A connection as its client sees it, `{ own, peer }` with `address:port` (IPv6 in brackets). Both
+ * ends count: the same two port numbers may be in use over IPv4 and IPv6 at once.
+ */
+const clientEnd = ({ remoteAddress, remotePort, localPort }) => {
+  const address = remoteAddress === '::1' ? '[::1]' : '127.0.0.1';
+  return { own: `${address}:${remotePort}`, peer: `${address}:${localPort}` };
+};
+
+/** Pids in `lsof -Fpn` output that hold this end of the connection */
+export function parseLsof(text, { own, peer }) {
   const pids = new Set();
   let pid = null;
   for (const line of text.split('\n')) {
     if (line[0] === 'p') pid = Number(line.slice(1));
-    const own = line[0] === 'n' && /^n(127\.0\.0\.1|\[::1\]):(\d+)->/.exec(line);
-    if (own && Number(own[2]) === port) pids.add(pid);
+    if (line === `n${own}->${peer}`) pids.add(pid);
   }
   return [...pids];
 }
 
-/** Socket inodes in /proc/net/tcp(6) with these own and peer ports, owned by user `uid` */
-export function parseProcNet(text, port, peerPort, uid) {
+// loopback in /proc/net/tcp and tcp6: IPv4, IPv4 as IPv6, IPv6
+const PROC_LOOPBACK = {
+  '0100007F': '127.0.0.1',
+  '0000000000000000FFFF00000100007F': '127.0.0.1',
+  '00000000000000000000000001000000': '[::1]',
+};
+const procEnd = (field = '') => {
+  const [address, port] = field.split(':');
+  return `${PROC_LOOPBACK[address]}:${parseInt(port, 16)}`;
+};
+
+/** Inodes in /proc/net/tcp(6) text of this end of the connection, if user `uid` owns it */
+export function parseProcNet(text, { own, peer }, uid) {
   return text
     .split('\n')
     .map((line) => line.trim().split(/\s+/))
-    .filter(
-      ([, own, peer, , , , , owner]) =>
-        own &&
-        peer &&
-        parseInt(own.split(':')[1], 16) === port &&
-        parseInt(peer.split(':')[1], 16) === peerPort &&
-        Number(owner) === uid
-    )
-    .map((fields) => fields[9])
+    .filter((f) => procEnd(f[1]) === own && procEnd(f[2]) === peer && Number(f[7]) === uid)
+    .map((f) => f[9])
     .filter((inode) => inode !== '0');
 }
 
-function linuxPids(port, peerPort) {
-  const inodes = ['/proc/net/tcp', '/proc/net/tcp6'].flatMap((file) => {
-    try {
-      return parseProcNet(fs.readFileSync(file, 'utf8'), port, peerPort, process.getuid());
-    } catch {
-      return []; // no IPv6
-    }
-  });
+/** One process after the other and never synchronously: a big /proc must not hold up the server */
+async function linuxPids(end) {
+  const { readFile, readdir, readlink } = fs.promises;
+  const inodes = [];
+  for (const file of ['/proc/net/tcp', '/proc/net/tcp6'])
+    // no IPv6: no tcp6
+    inodes.push(
+      ...parseProcNet(await readFile(file, 'utf8').catch(() => ''), end, process.getuid())
+    );
   const wanted = new Set(inodes.map((inode) => `socket:[${inode}]`));
   if (!wanted.size) return [];
-  return fs
-    .readdirSync('/proc')
-    .filter((name) => /^\d+$/.test(name))
-    .filter((pid) => {
-      try {
-        return fs
-          .readdirSync(`/proc/${pid}/fd`)
-          .some((fd) => wanted.has(fs.readlinkSync(`/proc/${pid}/fd/${fd}`)));
-      } catch {
-        return false; // ended meanwhile, or another user's
-      }
-    })
-    .map(Number);
+  const pids = [];
+  for (const pid of (await readdir('/proc')).filter((name) => /^\d+$/.test(name))) {
+    // ended meanwhile, or another user's
+    const fds = await readdir(`/proc/${pid}/fd`).catch(() => []);
+    const links = await Promise.all(
+      fds.map((fd) => readlink(`/proc/${pid}/fd/${fd}`).catch(() => ''))
+    );
+    if (links.some((link) => wanted.has(link))) pids.push(Number(pid));
+  }
+  return pids;
 }
 
 /** Pids of this user's processes that hold the client end of `socket` */
 async function clientPids(socket) {
-  const { remoteAddress, remotePort, localPort } = socket;
-  if (!LOOPBACK.has(remoteAddress) || !remotePort) return [];
-  if (process.platform === 'linux') return linuxPids(remotePort, localPort);
+  if (!LOOPBACK.has(socket.remoteAddress) || !socket.remotePort) return [];
+  const end = clientEnd(socket);
+  if (process.platform === 'linux') return linuxPids(end);
   const user = ['-a', '-u', String(process.getuid())];
   return parseLsof(
-    await run('lsof', ['-nP', ...user, `-iTCP:${remotePort}`, '-sTCP:ESTABLISHED', '-Fpn']),
-    remotePort
+    await run('lsof', ['-nP', ...user, `-iTCP:${socket.remotePort}`, '-sTCP:ESTABLISHED', '-Fpn']),
+    end
   );
 }
 
@@ -139,8 +151,14 @@ export function runsInSession(pid, sessionPid, sessionPids, processes, uid) {
 }
 
 /**
- * Is the process behind `socket` part of `session` (a row of the listing, `sessions`)? False when
- * that cannot be told beyond doubt.
+ * Only the `orkumo` CLI reports. A server the agent started in its session (a dev server that passes
+ * /api on) would otherwise lend its place in the session to whoever calls it.
+ */
+const isReportCli = (process_) => /(^|[\s/])orkumo\.mjs(\s|$)/.test(process_?.args ?? '');
+
+/**
+ * Is the `orkumo` CLI behind `socket` part of `session` (a row of the listing, `sessions`)? False
+ * when that is not so beyond doubt; throws (503) when the system did not answer.
  */
 export async function requestComesFrom(socket, session, sessions) {
   const same = sessions.filter((s) => s.pid === session.pid || s.sessionId === session.sessionId);
@@ -155,11 +173,14 @@ export async function requestComesFrom(socket, session, sessions) {
     const processes = parseProcesses(args, comms);
     const sessionPids = new Set(sessions.map((s) => s.pid).filter(Boolean));
     // the connection may be shared with children of the caller: every holder must belong to it
-    return pids.every((pid) =>
-      runsInSession(pid, session.pid, sessionPids, processes, process.getuid())
+    return (
+      pids.some((pid) => isReportCli(processes.get(pid))) &&
+      pids.every((pid) => runsInSession(pid, session.pid, sessionPids, processes, process.getuid()))
     );
   } catch (error) {
     console.warn('[Reports] Cannot tell which process reports:', error.message);
-    return false;
+    throw Object.assign(new Error('Could not check which process reports. Run the command again'), {
+      status: 503,
+    });
   }
 }

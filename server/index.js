@@ -2964,14 +2964,19 @@ app.post('/api/orchestrator/reports', agentLimiter, sameSiteOnly, async (req, re
       report.orchestrator.agentId,
       sessions,
       settingsService.getAgentViewSettings(),
-      (session) => {
+      async (session) => {
         const hash =
           session.kind === 'background'
             ? jobTokenHash(session.respawnFlags)
             : session.paneId && paneTokenHash(session.paneId);
         if (hash) return tokenMatches(req.get(TOKEN_HEADER), hash);
         // started outside Orkumo or before the tokens: the process that calls must be part of it
-        return remoteAccess.isLocalRequest(req) && requestComesFrom(req.socket, session, sessions);
+        if (!remoteAccess.isLocalRequest(req)) return false;
+        if (!(await requestComesFrom(req.socket, session, sessions))) return false;
+        // the cached list may name a process id that has gone to another agent since
+        const fresh = await agentService.listSessions({ all: true });
+        const now = fresh.find((s) => s.id === session.id && s.pid === session.pid);
+        return !!now && requestComesFrom(req.socket, now, fresh);
       }
     );
     if (!auth.ok) return res.status(auth.status).json({ error: auth.error });

@@ -57,12 +57,14 @@ export function withFreshToken(args, profile) {
   return args.with(at + 1, file);
 }
 
-/** Hash of the token a job was started with (its respawn flags name the settings); null: none */
+/**
+ * Hash of the token a job was started with (its respawn flags name the settings); null: none. A
+ * token that cannot be read gives a hash nothing matches: the job has one, so it must show it.
+ */
 export function jobTokenHash(flags = []) {
   const file = flags[flags.indexOf('--settings') + 1];
-  return flags.includes('--settings') && isTokenSettings(file)
-    ? tokenHash(readJson(file).env?.[TOKEN_VAR])
-    : null;
+  if (!flags.includes('--settings') || !isTokenSettings(file)) return null;
+  return tokenHash(readJson(file).env?.[TOKEN_VAR] ?? newToken());
 }
 
 /** Removes the copies no job in `flagLists` names any more; new ones (a start in flight) stay */

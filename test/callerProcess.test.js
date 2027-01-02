@@ -20,6 +20,8 @@ import {
 vi.setConfig({ testTimeout: 60_000 });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'caller-'));
 const agent = path.join(tmp, 'claude.cjs');
+const cli = path.join(tmp, 'orkumo.mjs');
+const proxy = path.join(tmp, 'dev-server.mjs');
 let server;
 let sockets = [];
 let check; // (socket) => Promise<boolean>, set per test
@@ -28,14 +30,16 @@ beforeAll(async () => {
   fs.writeFileSync(
     agent,
     `const { spawn } = require('child_process');
-const [url, depth] = process.argv.slice(2);
+const [url, depth, cli] = process.argv.slice(2);
 process.send?.(process.pid);
 const child = Number(depth) > 0
-  ? spawn(process.execPath, [__filename, url, depth - 1], { stdio: 'ignore' })
-  : spawn('/bin/sh', ['-c', 'sleep 0.3; "' + process.execPath + '" -e "fetch(process.argv[1]).catch(() => {})" ' + url], { stdio: 'ignore' });
+  ? spawn(process.execPath, [__filename, url, depth - 1, cli], { stdio: 'ignore' })
+  : spawn('/bin/sh', ['-c', 'sleep 0.3; "' + process.execPath + '" "' + cli + '" ' + url], { stdio: 'ignore' });
 child.on('exit', () => process.exit(0));
 `
   );
+  for (const file of [cli, proxy])
+    fs.writeFileSync(file, 'await fetch(process.argv[2]).catch(() => {});\n');
   server = http.createServer(async (req, res) => {
     sockets.push(await check(req.socket));
     res.end('ok');
@@ -49,9 +53,9 @@ afterAll(async () => {
 
 const url = () => `http://127.0.0.1:${server.address().port}/`;
 /** Starts an agent; `result`: what the server made of its request */
-async function startAgent(depth = 0) {
+async function startAgent(depth = 0, script = cli) {
   sockets = [];
-  const child = spawn(process.execPath, [agent, url(), String(depth)], {
+  const child = spawn(process.execPath, [agent, url(), String(depth), script], {
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
   const pid = await new Promise((resolve) => child.once('message', resolve));
@@ -91,6 +95,14 @@ describe('the process behind a local request', () => {
     expect(await outer.result()).toEqual([false]);
   });
 
+  it('is refused when a server running in the session passes a request on', async () => {
+    let session;
+    check = (socket) => requestComesFrom(socket, session, [session]);
+    const { pid, result } = await startAgent(0, proxy);
+    session = row(pid);
+    expect(await result()).toEqual([false]);
+  });
+
   it('is refused when the listing names the session or its process twice', async () => {
     let sessions;
     check = (socket) => requestComesFrom(socket, sessions[0], sessions);
@@ -128,14 +140,23 @@ describe('reading the system', () => {
     expect(isHarnessProcess({ args: 'vim /x/claude', comm: 'vim' })).toBe(false);
   });
 
-  it('takes only the client end of the connection', () => {
-    const text = 'p7\nn127.0.0.1:3099->127.0.0.1:5000\np8\nn127.0.0.1:5000->127.0.0.1:3099\n';
-    expect(parseLsof(text, 5000)).toEqual([8]);
+  it('takes only the client end of this very connection', () => {
+    const v4 = { own: '127.0.0.1:5000', peer: '127.0.0.1:3099' };
+    const v6 = { own: '[::1]:5000', peer: '[::1]:3099' };
+    const text =
+      'p7\nn127.0.0.1:3099->127.0.0.1:5000\np8\nn127.0.0.1:5000->127.0.0.1:3099\n' +
+      'p9\nn[::1]:5000->[::1]:3099\np10\nn127.0.0.1:5000->127.0.0.1:4000\n';
+    expect(parseLsof(text, v4)).toEqual([8]);
+    expect(parseLsof(text, v6)).toEqual([9]);
+    const rest = '01 00000000:00000000 00:00000000 00000000   501        0';
     const net =
       '  sl  local_address rem_address\n' +
-      '   0: 0100007F:1388 0100007F:0C1B 01 00000000:00000000 00:00000000 00000000   501        0 777 1\n' +
-      '   1: 0100007F:0C1B 0100007F:1388 01 00000000:00000000 00:00000000 00000000   501        0 778 1\n';
-    expect(parseProcNet(net, 5000, 3099, 501)).toEqual(['777']);
-    expect(parseProcNet(net, 5000, 3099, 0)).toEqual([]);
+      `   0: 0100007F:1388 0100007F:0C1B ${rest} 777 1\n` +
+      `   1: 0100007F:0C1B 0100007F:1388 ${rest} 778 1\n` +
+      `   2: 00000000000000000000000001000000:1388 00000000000000000000000001000000:0C1B ${rest} 779 1\n` +
+      `   3: 0A00007F:1388 0100007F:0C1B ${rest} 780 1\n`;
+    expect(parseProcNet(net, v4, 501)).toEqual(['777']);
+    expect(parseProcNet(net, v6, 501)).toEqual(['779']);
+    expect(parseProcNet(net, v4, 0)).toEqual([]);
   });
 });

@@ -29,6 +29,14 @@ describe('session token of an orchestrator job (#336)', () => {
     expect(tokenMatches(read(resumed).env[TOKEN_VAR], jobTokenHash(resumed))).toBe(true);
   });
 
+  it('a token that cannot be read is not "no token": nothing matches', () => {
+    const args = withFreshToken(['--settings', profile], profile);
+    const token = read(args).env[TOKEN_VAR];
+    fs.writeFileSync(args[1], '{');
+    expect(jobTokenHash(args)).not.toBeNull();
+    expect(tokenMatches(token, jobTokenHash(args))).toBe(false);
+  });
+
   it('leaves other settings alone; such a job has no token', () => {
     for (const args of [['--bg'], ['--settings', '/p/worker.json']]) {
       expect(withFreshToken(args, profile)).toBe(args);
