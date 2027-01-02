@@ -173,6 +173,8 @@ const MAX_ARGS_LENGTH = TERMINAL.maxArgsLength;
 
 // Detect if running inside Docker container
 const isRunningInDocker = (() => {
+  // The CI tests the desktop behaviour inside a container.
+  if (process.env.RUNNING_IN_DOCKER === 'false') return false;
   // Check for /.dockerenv file (most reliable)
   if (fs.existsSync('/.dockerenv')) {
     return true;

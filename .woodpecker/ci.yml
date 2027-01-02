@@ -34,6 +34,8 @@ steps:
     image: node:22-bookworm
     when:
       - status: [success, failure]
+    environment:
+      RUNNING_IN_DOCKER: 'false' # geprüft wird das Verhalten der Mac-App, nicht das des Containers
     commands:
       # Werkzeuge, die auf dem Mac immer da sind: Statuszeile (jq), Server-Erkennung (lsof), Terminals (zsh).
       - apt-get update -qq && apt-get install -y -qq jq lsof zsh >/dev/null
