@@ -21,7 +21,9 @@ import {
 import { settingsService } from './settingsService.js';
 import { githubPolling, restGet } from './githubApi.js';
 
-const GH_TTL_MS = 60_000;
+// Repos whose sessions just changed: short, so a pull request an agent opened shows at the end of its
+// turn (unchanged lists answer 304 and cost no rate limit)
+const GH_TTL_MS = 10_000;
 const CONCURRENCY = 4;
 // Repos of sessions without a change since the last compute: git and gh are re-read this rarely
 // (PR merges, CI and edits outside an agent leave no session event)
@@ -626,7 +628,12 @@ async function ghPulls(slug) {
 export function ghInfo(slug, quiet = false) {
   if (!githubPolling()) return Promise.resolve({ issues: null, pulls: null });
   const hit = ghCache.get(slug);
-  if (hit && Date.now() - hit.at < (quiet ? QUIET_MAX_AGE_MS : GH_TTL_MS)) return hit.promise;
+  const maxAge = quiet && !hit?.due ? QUIET_MAX_AGE_MS : GH_TTL_MS;
+  if (hit && Date.now() - hit.at < maxAge) {
+    // the change came too soon after the last read: the next call reads, even if all is quiet then
+    if (!quiet) hit.due = true;
+    return hit.promise;
+  }
   // Cache the in-flight promise so concurrent polls share one read
   const entry = { at: Date.now(), value: hit?.value ?? null, promise: null };
   entry.promise = Promise.all([ghIssues(slug), ghPulls(slug)]).then(

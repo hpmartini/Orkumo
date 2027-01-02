@@ -1,0 +1,6 @@
+PASS  extern: mit --all gefunden, ohne --all nicht  {"alle":[["omp-01a2d20a-4b80-77ac-bab7-a633b6e396d3","interactive",10159],["omp-01a2d20a-4b35-74a6-ad29-896eeec1eb1b","interactive",10160]]}
+PASS  Seitenleiste: beide ausgeblendet  {}
+PASS  nach Neuladen: genau eine Zeile mit Rolle  {"zeilen":1}
+PASS  orkumo agents zeigt nur den markierten  {"id":["omp-01a2d20a-4b80-77ac-bab7-a633b6e396d3"],"rolle":"lotse"}
+PASS  gleiche Sitzungen und Prozesse wie vorher, keine Kopie  {"vorher":[["omp-01a2d20a-4b80-77ac-bab7-a633b6e396d3",10159],["omp-01a2d20a-4b35-74a6-ad29-896eeec1eb1b",10160]],"nachher":[["omp-01a2d20a-4b80-77ac-bab7-a633b6e396d3",10159],["omp-01a2d20a-4b35-74a6-ad29-896eeec1eb1b",10160]]}
+PASS  #366: die Liste nennt die neue Kennung nach /new  {"alt":"01a2d20a-905d-75d2-af7b-1b5d58290e71","neu":"01a2d20a-9515-7672-8538-ea98494e44ad","liste":["01a2d20a-4b80-77ac-bab7-a633b6e396d3","01a2d20a-9515-7672-8538-ea98494e44ad"]}

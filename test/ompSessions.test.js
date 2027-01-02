@@ -589,6 +589,22 @@ describe('stopOmpSession (taking over a session from another terminal)', () => {
       bystander.kill('SIGKILL');
     }
   });
+
+  it('a failed process scan is no "not running": it is repeated, then reported', async () => {
+    const holder = spawn('sleep', ['30'], { stdio: 'ignore' });
+    try {
+      const answers = [null, new Map([[files[ELSEWHERE], holder.pid]])];
+      const scan = async () => answers.shift();
+      expect(await stopOmpSession(ELSEWHERE, { sessionsDir: dir, scan })).toEqual({
+        stopped: holder.pid,
+      });
+      await expect(
+        stopOmpSession(ELSEWHERE, { sessionsDir: dir, scan: async () => null })
+      ).rejects.toThrow('Could not check');
+    } finally {
+      holder.kill('SIGKILL');
+    }
+  });
 });
 
 describe('removeOmpSession', () => {

@@ -1,4 +1,5 @@
-import { Fragment, useState, useEffect } from 'react';
+import { Fragment, useState, useEffect, useRef } from 'react';
+import { useDialogA11y } from '@hpmartini/agents-ui/components/CommandPalette/useDialogA11y';
 import {
   Settings,
   FolderPlus,
@@ -78,6 +79,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onConfigChange,
   focusProjectId,
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const trapTab = useDialogA11y(isOpen, dialogRef, () => dialogRef.current);
   const [config, setConfig] = useState<Config | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -404,10 +407,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Admin Panel"
-        className="bg-gray-800 rounded-xl border border-gray-700 w-full max-w-2xl max-h-[80vh] overflow-hidden shadow-2xl"
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          trapTab(e);
+          // parts that use Escape themselves (recording a shortcut, a nested panel) stop it before
+          if (e.key !== 'Escape' || e.defaultPrevented) return;
+          e.stopPropagation();
+          onClose();
+        }}
+        className="outline-none bg-gray-800 rounded-xl border border-gray-700 w-full max-w-2xl max-h-[80vh] overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -421,7 +433,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <p className="text-sm text-gray-400">Project directories, AI, IDEs and shortcuts</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-gray-700 rounded-lg transition-colors">
+          <button
+            onClick={onClose}
+            aria-label="Close settings"
+            className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
+          >
             <X className="text-gray-400" size={20} />
           </button>
         </div>

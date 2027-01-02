@@ -8,6 +8,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-profile-'));
 const project = path.join(home, 'project');
 fs.mkdirSync(project);
 process.env.CLAUDE_CONFIG_DIR = home;
+process.env.DEVORBIT_DATA_PATH = path.join(home, 'data');
 process.env.CLAUDE_CLI_PATH = '/bin/sh'; // any executable: execFile is mocked
 
 const calls = [];
@@ -18,6 +19,8 @@ vi.mock('child_process', async (importOriginal) => {
     if (cmd === '/bin/sh') calls.push(args);
     if (args[0] === 'agents') {
       cb(null, JSON.stringify([{ kind: 'background', id: 'job12345', cwd: project }]), '');
+    } else if (args[0] === 'respawn' && args[1] === 'fails123') {
+      cb(Object.assign(new Error('x'), { code: 1 }), '', 'Not restarted');
     } else cb(null, 'backgrounded · new12345 · w\n  claude attach new12345', '');
   };
   return { ...actual, default: { ...actual, execFile }, execFile };
@@ -34,7 +37,16 @@ const {
 } = await import('../server/services/agentService.js');
 const { settingsService } = await import('../server/services/settingsService.js');
 const workerSettings = path.join(home, 'profiles', 'worker.json');
-const claudeCalls = () => calls.filter((a) => a[0] !== 'agents' && a[0] !== 'daemon');
+// an orchestrator starts with its own copy of the profile, which carries its session token (#336)
+const copies = path.join(home, 'data', 'orchestrator-sessions');
+const withProfile = (args) =>
+  args.map((a) => {
+    if (path.dirname(String(a)) !== copies) return a;
+    expect(JSON.parse(fs.readFileSync(a, 'utf8')).env.ORKUMO_SESSION_TOKEN).toMatch(/^[\w-]{43}$/);
+    return ORCHESTRATOR_SETTINGS;
+  });
+const claudeCalls = () =>
+  calls.filter((a) => a[0] !== 'agents' && a[0] !== 'daemon').map(withProfile);
 
 beforeEach(() => {
   calls.length = 0;
@@ -113,7 +125,9 @@ describe('orchestrator profile', () => {
     fs.writeFileSync(path.join(home, 'jobs', id, 'state.json'), JSON.stringify(state));
   };
   const readFlags = (id) =>
-    JSON.parse(fs.readFileSync(path.join(home, 'jobs', id, 'state.json'), 'utf8')).respawnFlags;
+    withProfile(
+      JSON.parse(fs.readFileSync(path.join(home, 'jobs', id, 'state.json'), 'utf8')).respawnFlags
+    );
   const marked = (orchestrators, orchestratorRoles = {}) =>
     vi.spyOn(settingsService, 'getAgentViewSettings').mockReturnValue({
       ...settingsService.getAgentViewSettings(),
@@ -233,6 +247,15 @@ describe('orchestrator profile', () => {
     await respawnSession('job99999');
     expect(readFlags('job12345')).toEqual(flags);
     expect(readFlags('job99999')).toEqual(['--name', 'w']);
+  });
+
+  it('respawn: a failed one keeps the flags, the running job still has the old token (#336)', async () => {
+    const file = path.join(home, 'jobs', 'fails123', 'state.json');
+    const flags = ['--settings', ORCHESTRATOR_SETTINGS];
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ sessionId: 'sess-f', respawnFlags: flags }));
+    await expect(respawnSession('fails123')).rejects.toThrow(/Not restarted/);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).respawnFlags).toEqual(flags);
   });
 
   it('respawn --all: every orchestrator job gets the profile before the CLI restarts them', async () => {

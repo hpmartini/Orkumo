@@ -84,33 +84,33 @@ describe('authorizeReporter (AC-3)', () => {
     { id: 'agent-b', sessionId: 's-b', paneId: 'p-b' },
     { id: 'agent-c', sessionId: 's-c', paneId: 'p-c' },
   ];
-  it('accepts its own role id', () => {
-    expect(authorizeReporter('release', 'agent-a', sessions, settings)).toEqual({
+  it('accepts its own role id', async () => {
+    expect(await authorizeReporter('release', 'agent-a', sessions, settings)).toEqual({
       ok: true,
       session: sessions[0],
     });
   });
-  it('accepts the agent id when the session has no role', () => {
-    expect(authorizeReporter('agent-b', 's-b', sessions, settings).ok).toBe(true);
+  it('accepts the agent id when the session has no role', async () => {
+    expect((await authorizeReporter('agent-b', 's-b', sessions, settings)).ok).toBe(true);
   });
-  it('rejects a foreign orchestrator id', () => {
-    expect(authorizeReporter('release', 'agent-b', sessions, settings)).toMatchObject({
+  it('rejects a foreign orchestrator id', async () => {
+    expect(await authorizeReporter('release', 'agent-b', sessions, settings)).toMatchObject({
       ok: false,
       status: 403,
     });
   });
-  it('rejects a session that is not an orchestrator', () => {
-    expect(authorizeReporter('agent-c', 'agent-c', sessions, settings)).toMatchObject({
+  it('rejects a session that is not an orchestrator', async () => {
+    expect(await authorizeReporter('agent-c', 'agent-c', sessions, settings)).toMatchObject({
       ok: false,
       status: 403,
     });
   });
-  it('rejects an unknown or missing sender', () => {
-    expect(authorizeReporter('release', 'nope', sessions, settings)).toMatchObject({
+  it('rejects an unknown or missing sender', async () => {
+    expect(await authorizeReporter('release', 'nope', sessions, settings)).toMatchObject({
       ok: false,
       status: 403,
     });
-    expect(authorizeReporter('release', null, sessions, settings)).toMatchObject({
+    expect(await authorizeReporter('release', null, sessions, settings)).toMatchObject({
       ok: false,
       status: 400,
     });

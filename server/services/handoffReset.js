@@ -478,8 +478,10 @@ export function createHandoffReset({
      * one the running job of that pane belongs to), so a child session (a subagent that inherits
      * the pane id) cannot reset the pane of its parent. The check comes before the 409 of a
      * running job: a child session must not wait for the job of its parent.
+     * `clear` resets any session directly, without writing a handoff first (`orkumo clear`); a
+     * marker that is already pending is taken by the new session's own start hook.
      */
-    async start(paneId, { trigger = 'manual', session = null } = {}) {
+    async start(paneId, { trigger = 'manual', session = null, clear = false } = {}) {
       const running = jobs.get(paneId);
       // A child session that inherits the pane id must not be told "a job runs" (409): it would
       // wait for the job of its parent. It gets the 400 of a foreign session instead.
@@ -519,12 +521,16 @@ export function createHandoffReset({
         if (session && pane.sessionId !== session) {
           throw httpError(400, `Caller session ${session} is not the session of pane ${paneId}`);
         }
-        const direct = await isOrchestrator(paneId);
+        const orchestrates = await isOrchestrator(paneId);
+        const direct = clear || orchestrates;
         if (direct && trigger === 'auto') {
           throw httpError(400, 'Orchestrator sessions compact in their harness');
         }
         if (direct && pane.working) {
-          throw httpError(400, 'Wait for the orchestrator to finish its turn before resetting');
+          throw httpError(
+            400,
+            `Wait for the ${orchestrates ? 'orchestrator' : 'agent'} to finish its turn before resetting`
+          );
         }
         const cooledUntil = autoCooldown.get(paneId);
         if (trigger === 'auto' && cooledUntil && now() < cooledUntil) {
@@ -555,7 +561,11 @@ export function createHandoffReset({
             resetId: direct ? null : newResetId(),
             // Until the marker shows which file it is: the pane key unless the env is known absent
             keyMode: direct ? null : pane.paneEnv === false ? 'cwd' : 'pane',
-            markerKey: direct ? null : pane.paneEnv === false ? markerKey(pane.cwd) : paneKey(paneId),
+            markerKey: direct
+              ? null
+              : pane.paneEnv === false
+                ? markerKey(pane.cwd)
+                : paneKey(paneId),
             error: null,
           },
         };

@@ -157,14 +157,28 @@ inbox entry). Use the same key for the same incident. Without arguments: the kno
 orkumo stop <id>
 ```
 
-Stops a background job, an Oh My Pi session or the agent of an Orkumo pane.
+Stops a background job, an Oh My Pi session or the agent of an Orkumo pane. Guaranteed: the process
+has ended. Not guaranteed: that nobody resumes the session. Its transcript stays, so `omp -r <id>` or
+`claude --resume` typed in a terminal continues it in a new process. To empty a session use `clear`.
 
 Workers are yours to stop. **An orchestrator is not**: `orkumo stop <orchestrator>` is refused
 ("agents may not stop it", exit 1), as are deleting or respawning one; only {{OWNER}} stops it, in the
-Orkumo UI. You may stop yourself. Never stop or start an orchestrator to reset it: a session is
-reset with the **Handoff + Reset** button in its pane ({{OWNER}} clicks it); it keeps its role, threads
+Orkumo UI. You may stop yourself. Never stop or start an orchestrator to reset it: use
+`orkumo clear <id>`, or the **Handoff + Reset** button in its pane; it keeps its role, threads
 and status report. A role has one live holder: starting a second session for a held role is
 refused (409): use the session that holds it.
+
+## clear
+
+```
+orkumo clear <id> [--json]
+```
+
+Resets a Claude or Oh My Pi session in its pane, as `/clear` typed there does (omp: `/new`): the
+context is empty, pane and role stay, its hooks run, and a handoff that is pending for it is taken.
+`orkumo send <id> "/clear"` does not do this, it arrives as text. Refused while the session works on a
+turn, or when it runs outside Orkumo. What is not in a handoff is gone from the context: have the
+session write one first. Exit 0 means the new session was seen.
 
 ## handoff-reset
 

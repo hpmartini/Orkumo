@@ -1,0 +1,18 @@
+PASS  claude: vorher kennt die Sitzung den Verlauf  {"nachrichten":4}
+PASS  claude: orkumo clear meldet Erfolg  {"code":0,"text":"Cleared proj-80 in work-26e6c3c1-7195-4338-9744-766558a3dccd: new session 4d12aec4-fdb0-4a84-b6d4-1b7648a4d4f8, same pane and role.\n"}
+PASS  claude: gleiche Pane, gleicher Prozess, neue Sitzung  {"pid":[7378,7378],"id":["interactive-7378","interactive-7378"]}
+PASS  claude: Rolle bleibt  {"orchestrator":true,"role":"rolle-claude"}
+PASS  claude: Übergabe eingelöst  {}
+PASS  claude: Kontext leer, Übergabe da  {"nachrichten":2,"altesWort":false,"uebergabe":true}
+PASS  claude: orkumo report geht weiter  {"code":0,"text":"Report stored for rolle-claude: 0 new, 0 closed, 0 task changes.\n"}
+PASS  claude: stop hält bei offener Pane  {"meldung":"Stopped interactive-7655 (proj2-d7).","pid":[7655,null],"prozesse":"0"}
+PASS  claude: stop hält nach Neuladen  {"pid":null}
+PASS  omp: vorher kennt die Sitzung den Verlauf  {"nachrichten":3}
+PASS  omp: orkumo clear meldet Erfolg  {"code":0,"text":"Cleared Probe in interactive-1798818096216: new session 01a2d1e9-ff40-7591-9065-0814ff1cad30, same pane and role.\n"}
+PASS  omp: gleiche Pane, gleicher Prozess, neue Sitzung  {"pid":[8580,8580],"id":["omp-01a2d1e9-ed16-7661-922c-3875f9480685","omp-01a2d1e9-ff40-7591-9065-0814ff1cad30"]}
+PASS  omp: Rolle bleibt  {"orchestrator":true,"role":"rolle-omp"}
+PASS  omp: Übergabe eingelöst  {}
+PASS  omp: Kontext leer, Übergabe da  {"nachrichten":2,"altesWort":false,"uebergabe":true}
+PASS  omp: orkumo report geht weiter  {"code":0,"text":"Report stored for rolle-omp: 0 new, 0 closed, 0 task changes.\n"}
+PASS  omp: stop hält bei offener Pane  {"meldung":"Stopped omp-01a2d1ea-a957-73e8-84a7-7375b27ffa91 (Probe).","pid":[9857,null],"prozesse":"0"}
+PASS  omp: stop hält nach Neuladen  {"pid":null}

@@ -3,7 +3,15 @@
  */
 import type { HarnessModel } from '@hpmartini/agents-ui/utils/modelMatrix';
 import { API_BASE_URL } from '../utils/apiConfig';
-import { agentApiUrl, getAgentTarget, pinTarget, targetOf } from '../utils/agentTarget';
+import {
+  agentApiUrl,
+  getAgentTarget,
+  pinTarget,
+  rowIdOn,
+  serverId,
+  targetOf,
+} from '../utils/agentTarget';
+import { readMarks, writeMarks } from './agentMarks';
 import { fitImage } from '@hpmartini/agents-ui/utils/imageFit';
 import { newUuid } from '@hpmartini/agents-ui/utils/uuid';
 import { PROMPT_IMAGE_TYPES, type StoredAttachment } from '@hpmartini/agents-ui/utils/composer';
@@ -44,9 +52,17 @@ const apiUrl = (path: string, id?: string) =>
   path.startsWith('/agents') ? agentApiUrl(path, id) : `${API_BASE}${path}`;
 
 /** Remembers the instance of every listed id, so its tab keeps talking there after a switch */
-const pinAll = <T extends { id: string }>(items: T[], target: string): T[] => {
-  items.forEach((item) => pinTarget(item.id, target));
-  return items;
+const pinAll = <T extends { id: string; sessionId?: string | null }>(
+  items: T[],
+  target: string
+): T[] => {
+  const rows = items.map((item) => ({ ...item, id: rowIdOn(item.id, target) }));
+  rows.forEach((row) => {
+    pinTarget(row.id, target);
+    // orchestrator marks name a terminal by its transcript (agentMarks.ts)
+    if (row.sessionId) pinTarget(row.sessionId, target);
+  });
+  return rows;
 };
 
 /** `id`: session the call is about when the path has none (it then goes to that session's instance) */
@@ -89,10 +105,7 @@ export function fetchAgents(
 ): Promise<AgentsResponse> {
   const target = getAgentTarget();
   return request<AgentsResponse>(`/agents${query({ cwd: options.cwd, all: options.all })}`).then(
-    (data) => {
-      pinAll(data.sessions ?? [], target);
-      return data;
-    }
+    (data) => ({ ...data, sessions: pinAll(data.sessions ?? [], target) })
   );
 }
 
@@ -110,10 +123,13 @@ export async function fetchAgentsRawJson(
 export async function fetchAgentContexts({ fresh = false } = {}): Promise<
   Record<string, AgentContext>
 > {
+  const target = getAgentTarget();
   const { contexts } = await request<{ contexts: Record<string, AgentContext> }>(
     `/agents/context${fresh ? '?fresh=1' : ''}`
   );
-  return contexts;
+  return Object.fromEntries(
+    Object.entries(contexts).map(([id, context]) => [rowIdOn(id, target), context])
+  );
 }
 
 export async function fetchOrphanServers(): Promise<AgentOrphanServer[]> {
@@ -322,7 +338,10 @@ export function pinAgent(id: string, pinned: boolean): Promise<{ id: string; pin
 }
 
 export function reorderAgents(ids: string[]): Promise<{ ids: string[] }> {
-  return request('/agents/order', { method: 'PUT', body: JSON.stringify({ ids }) });
+  return request('/agents/order', {
+    method: 'PUT',
+    body: JSON.stringify({ ids: ids.map(serverId) }),
+  });
 }
 
 export function fetchAgentDaemon(): Promise<AgentDaemonStatus> {
@@ -375,18 +394,19 @@ export async function fetchPastSessions(
   return data.sessions;
 }
 
-export function fetchAgentViewSettings(): Promise<AgentViewSettings> {
-  return request<AgentViewSettings>('/settings/agent-view');
-}
+/** This machine's view settings; orchestrator marks and roles are those of each session's instance */
+export const fetchAgentViewSettings = async (): Promise<AgentViewSettings> =>
+  readMarks(await request<AgentViewSettings>('/settings/agent-view'));
 
-export function updateAgentViewSettings(
+export const updateAgentViewSettings = (
   partial: Partial<AgentViewSettings>
-): Promise<AgentViewSettings> {
-  return request<AgentViewSettings>('/settings/agent-view', {
-    method: 'PUT',
-    body: JSON.stringify(partial),
-  });
-}
+): Promise<AgentViewSettings> =>
+  writeMarks(partial, (own) =>
+    request<AgentViewSettings>('/settings/agent-view', {
+      method: 'PUT',
+      body: JSON.stringify(own),
+    })
+  );
 
 /**
  * Subscribe to the agents SSE stream. Reconnects with backoff.
@@ -406,6 +426,7 @@ export function subscribeToAgents(handlers: {
   const connect = () => {
     if (closing) return;
     const target = getAgentTarget();
+    let listed = false;
     eventSource = new EventSource(apiUrl('/agents/stream'));
     eventSource.addEventListener('connected', () => {
       attempts = 0;
@@ -414,13 +435,18 @@ export function subscribeToAgents(handlers: {
     eventSource.addEventListener('sessions', (event) => {
       try {
         handlers.onSessions(pinAll(JSON.parse((event as MessageEvent).data), target));
+        // a peer's list came up: its orchestrator marks belong to the view settings from now on
+        if (target && !listed) handlers.onSettingsChanged?.();
+        listed = true;
       } catch (err) {
         console.error('Failed to parse agents sessions event', err);
       }
     });
     eventSource.addEventListener('notify', (event) => {
       try {
-        handlers.onNotify?.(JSON.parse((event as MessageEvent).data));
+        const note: AgentNotification = JSON.parse((event as MessageEvent).data);
+        const id = rowIdOn(note.session.id, target);
+        handlers.onNotify?.({ ...note, session: { ...note.session, id } });
       } catch (err) {
         console.error('Failed to parse agents notify event', err);
       }

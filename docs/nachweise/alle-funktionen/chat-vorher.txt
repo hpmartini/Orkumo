@@ -1,0 +1,5 @@
+FAIL #355 Tippen ersetzt den alten Text: {"markiert":"","danach":"neualter Text"}
+FAIL #354 genau ein Attach: {"attach":0}
+FAIL #354 Tab bleibt offen: {"jeHalbeSekunde":"00000000000000000000"}
+FAIL omp-Start scheitert einmal und sagt es: {"starts":9,"meldung":0}
+FAIL #356 Detail zeigt die Schritte: {"chips":1,"leerhinweis":false}

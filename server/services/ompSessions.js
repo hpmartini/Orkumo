@@ -83,7 +83,8 @@ export function parseSessionHead(head) {
 function run(command, args) {
   return new Promise((resolve) => {
     execFile(command, args, { timeout: 5000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) =>
-      resolve(error && !stdout ? null : String(stdout))
+      // over its time: whatever it printed until then is a part, not the answer
+      resolve(error && (error.killed || !stdout) ? null : String(stdout))
     );
   });
 }
@@ -670,11 +671,16 @@ export async function findOmpSessionFile(sessionId, sessionsDir = ompSessionsDir
  */
 export async function stopOmpSession(
   sessionId,
-  { sessionsDir = ompSessionsDir(), running, timeoutMs = 5000 } = {}
+  { sessionsDir = ompSessionsDir(), running, timeoutMs = 5000, scan = runningSessionFiles } = {}
 ) {
   const file = await findOmpSessionFile(sessionId, sessionsDir);
   if (!file) throw new Error('Oh My Pi session not found');
-  const pid = (running ?? (await runningSessionFiles(sessionsDir)))?.get(file);
+  // A scan that failed (ps or lsof over their time on a busy machine) says nothing about the
+  // process: taken as "not running" the pane closed and the agent ran on unseen
+  let holders = running;
+  for (let tries = 0; !holders && tries < 3; tries++) holders = await scan(sessionsDir);
+  if (!holders) throw new Error('Could not check whether the session runs. Try again.');
+  const pid = holders.get(file);
   if (!pid) return { stopped: null };
   process.kill(pid, 'SIGTERM');
   for (const end = Date.now() + timeoutMs; Date.now() < end; ) {

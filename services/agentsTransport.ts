@@ -3,13 +3,19 @@
  * `agentsApi` / `orchestratorApi`, grouped by capability, plus the PTY WebSocket and the local
  * file / Ghostty endpoints. Orkumo has every capability.
  */
-import type { AgentsTransport, OpenFileOptions } from '@hpmartini/agents-ui';
+import type {
+  AgentsTransport,
+  OpenFileOptions,
+  PtyAttachRequest,
+  PtySpawnRequest,
+} from '@hpmartini/agents-ui';
 import { ATTACHMENT_EXTENSIONS } from '../config/limits.js';
 import { API_BASE_URL, getWsUrl, isOwnerClient } from '../utils/apiConfig';
 import {
   agentWsUrl,
   getAgentTarget,
   pinTarget,
+  serverId,
   targetOf,
   useAgentTarget,
 } from '../utils/agentTarget';
@@ -34,12 +40,14 @@ export function buildAttachUrl(
   cwd: string,
   cols: number,
   rows: number,
-  cliArgs: string[] = ['attach', sessionId],
-  command: NonNullable<AgentSession['ptyCommand']> = 'claude'
+  cliArgs: string[] = ['attach', serverId(sessionId)],
+  command: NonNullable<AgentSession['ptyCommand']> = 'claude',
+  /** The pane came back by itself: the server must not start an agent that was stopped meanwhile */
+  reconnect = false
 ): string {
-  const ptySession = `agent-${sessionId}-${Date.now()}`;
+  const ptySession = `agent-${serverId(sessionId)}-${Date.now()}`;
   const args = encodeURIComponent(JSON.stringify(cliArgs));
-  return `${agentWsUrl(sessionId)}?sessionId=${ptySession}&cwd=${encodeURIComponent(cwd)}&cols=${cols}&rows=${rows}&command=${command}&args=${args}`;
+  return `${agentWsUrl(sessionId)}?sessionId=${ptySession}&cwd=${encodeURIComponent(cwd)}&cols=${cols}&rows=${rows}&command=${command}&args=${args}${reconnect ? '&reconnect=1' : ''}`;
 }
 
 /** PTY WebSocket URL for a plain shell in `cwd` (#207): no command, so the server starts its default shell */
@@ -62,6 +70,9 @@ async function postLocal(path: string, body: unknown): Promise<Record<string, un
   return data;
 }
 
+/** Part of the requests since the agents-ui version this app pins next */
+type Reconnect = { reconnect?: boolean };
+
 export const orkumoTransport: AgentsTransport = {
   agents: {
     fetchAgents: api.fetchAgents,
@@ -74,10 +85,11 @@ export const orkumoTransport: AgentsTransport = {
     updateAgentViewSettings: api.updateAgentViewSettings,
   },
   pty: {
-    attach: ({ id, cwd, cols, rows }) => new WebSocket(buildAttachUrl(id, cwd, cols, rows)),
+    attach: ({ id, cwd, cols, rows, reconnect }: PtyAttachRequest & Reconnect) =>
+      new WebSocket(buildAttachUrl(id, cwd, cols, rows, undefined, undefined, reconnect)),
     // Client-side sessions (harness starts, --session-id/--resume/--continue/--cloud)
-    spawn: ({ id, cwd, cols, rows, command, args }) =>
-      new WebSocket(buildAttachUrl(id, cwd, cols, rows, args, command)),
+    spawn: ({ id, cwd, cols, rows, command, args, reconnect }: PtySpawnRequest & Reconnect) =>
+      new WebSocket(buildAttachUrl(id, cwd, cols, rows, args, command, reconnect)),
     shell: ({ cwd, cols, rows, id }) => new WebSocket(buildShellUrl(cwd, cols, rows, id)),
   },
   manage: {

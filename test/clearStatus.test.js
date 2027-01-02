@@ -24,6 +24,7 @@ vi.mock('child_process', async (importOriginal) => {
 });
 
 const { listSessions, claudeFinalAnswer } = await import('../server/services/agentService.js');
+const { createDeliveryProbe } = await import('../server/services/deliveryProbe.js');
 
 let n = 0;
 const base = () => ({
@@ -54,8 +55,14 @@ const command = (name, args = '') =>
     `<command-name>/${name}</command-name>\n            <command-message>${name}</command-message>\n            <command-args>${args}</command-args>`
   );
 
-/** The new transcript `/clear` starts: bookkeeping, the command and its empty output */
-const cleared = () => [
+/**
+ * The new transcript `/clear` starts: bookkeeping, the command and its empty output. With
+ * REGRESSION_BREAK=clear the output is missing, as if the reset never ended its turn: the cases
+ * below must fail then (scripts/review/regression.mjs checks that they can).
+ */
+const cleared = () => resetRecords().filter((r) => !BROKEN || r.subtype !== 'local_command');
+const BROKEN = process.env.REGRESSION_BREAK === 'clear';
+const resetRecords = () => [
   { type: 'mode', mode: 'default', sessionId: 'sess' },
   { type: 'session-owner', sessionId: 'sess' },
   { type: 'derived-from', sessionId: 'sess' },
@@ -155,6 +162,19 @@ describe('CLRS: the status after /clear', () => {
     expect(by('prompt00')).toMatchObject({ turn: 'working', displayState: 'working' });
     expect(by('term-prompt')).toMatchObject({ turn: 'working', displayState: 'working' });
     expect(by('answer00')).toMatchObject({ turn: 'idle', displayState: 'waiting' });
+  });
+
+  it('#415: a message is delivered after /clear while a shell runs, and held during a turn', async () => {
+    const probe = createDeliveryProbe({
+      listRows: async () => ({ rows: await listSessions({ all: true }), missing: [] }),
+      ptySessions: () => [],
+      locate: () => null,
+      rowsCacheMs: 0,
+    });
+    const busy = async (id) => (await probe({ via: 'reply', id })).busy;
+    expect(await busy('clear000')).toBe(false);
+    expect(await busy('answer00')).toBe(false);
+    expect(await busy('prompt00')).toBe(true);
   });
 
   it('a command that starts a turn (/goal) still works after its output', async () => {

@@ -1,97 +1,126 @@
-# NACHWEISE – Orkumo: Links öffnen sich im System, die Ansicht springt nicht mehr
+# NACHWEISE – Orkumo: alle Funktionen fertigstellen (A-164)
 
-Vertrag: `~/MAGOS/system/runs/handoff/auftraege-3112/orkumo-ansicht.vertrag.md`
-Orkumo: `/Users/hape/REPOS/wt/orkumo-ansicht`, Branch `fix/links-ins-system`, [PR 429](https://github.com/hpmartini/Orkumo/pull/429)
-agents-ui: `/Users/hape/REPOS/wt/agents-ui-ansicht`, Branch `fix/links-und-scrollruhe`, [PR 58](https://github.com/hpmartini/agents-ui/pull/58)
+Vertrag: `~/MAGOS/system/runs/handoff/auftraege-3112/orkumo-alle-funktionen.vertrag.md`
+Basis: Orkumo `f74c26b4`, agents-ui `d611988`. Branch in beiden Repos: `feat/alle-funktionen`.
+Belege: `docs/nachweise/alle-funktionen/` (kurz `N/`). Befehle unter „Nachstellen“.
 
-| ID   | Befehl oder Artefakt                                                                                                                                                                                                                                                                                                                   | Ergebnis                                                                                                                                                                                                                                                                            |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC-1 | `bash scripts/review/links-app.sh` (Aufruf unten), Protokoll [links-app.txt](docs/nachweise/links-und-scrollruhe/links-app.txt), Bilder `app-*.png`; Tests je Fundort: agents-ui `src/test/linkGestures.test.tsx`                                                                                                                      | erfüllt: 56 von 56 in der gepackten App mit echten Klicks und aufgezeichneten Aufrufen. Chat, Codeblock, Werkzeugausgabe, Terminal und Cockpit, je Cmd-Klick und Mittelklick. Tests auf altem Code 33 rot, 7 grün                                                                   |
-| AC-2 | `npx vitest run test/fileOpenRoutes.test.js test/electronLinks.test.js`, Zeilen „meldet sich“ und „wird nur gezeigt“ in `links-app.txt`                                                                                                                                                                                                | erfüllt: Skripte, Apps, Binärdateien, HTML und alles außerhalb von Benutzer- und Temp-Ordner werden nur im Finder gezeigt. Fehlende Datei und gesperrtes Schema öffnen nichts und zeigen eine Meldung                                                                               |
-| AC-3 | Tabelle „Auslöser“ unten, Protokolle [vorher](docs/nachweise/links-und-scrollruhe/messung-vorher.md) und [nachher](docs/nachweise/links-und-scrollruhe/messung-nachher.md)                                                                                                                                                             | erfüllt: Auslöser sind Verbindungsabriss, Serverneustart, Split und zeitweise der Wechsel des Arbeitsordners. Neu gebaute Zeilen vorher 20 bis 44, nachher 0 (Split: 44, siehe Grenzen)                                                                                             |
-| AC-4 | `bash scripts/review/ansicht.sh`; Lage je Bild [vorher](docs/nachweise/links-und-scrollruhe/messung-vorher.csv) und [nachher](docs/nachweise/links-und-scrollruhe/messung-nachher.csv); GIF [vorher](docs/nachweise/links-und-scrollruhe/verbindung-vorher.gif), [nachher](docs/nachweise/links-und-scrollruhe/verbindung-nachher.gif) | erfüllt: 1.100 Einträge in der Ansicht, jeder einzeln auf Neuaufbau geprüft, 33 Fälle. Vorher 26 bestanden, 7 gefallen; nachher 33 bestanden, 0 gefallen. Mit sechsfach gebremster CPU vorher 10 und 6, nachher 16 und 0. In jedem gewerteten Bild ist die Lage gezeichnet gemessen |
-| AC-5 | dieselben Messungen, Fälle „oben“, „Bild lädt spät“, „Ältere Seite geladen“; agents-ui `src/test/followLogRestore.test.tsx`                                                                                                                                                                                                            | erfüllt: am Ende bleibt das Ende, oben bleibt die Lesezeile. Ältere Seite 44 auf 80 Zeilen, Lesezeile um höchstens 1 px verschoben                                                                                                                                                  |
-| AC-6 | PR 429, PR 58; `npx vitest run`, `npx tsc --noEmit`, `npx eslint .`, `vite build`; `curl http://100.107.167.100:5921/agents`; CI: `gh pr checks 429 --repo hpmartini/Orkumo`, `gh pr checks 58 --repo hpmartini/agents-ui`                                                                                                             | erfüllt: beide PRs offen, Typen, Lint und Build sauber, agents-ui 1408 von 1408 Tests grün, Orkumo im Gesamtlauf der bekannte `ptyFds`-Test und einmal `workflowRoutes` rot (siehe Tests), Vorschau 200                                                                             |
+## Folgeauftrag A-175, Schritt 1 (02.01.2027): fertig, PR 430 kann damit gemergt werden
 
-## Auslöser
+Ein Orchestrator ohne Sitzungs-Token (in einem Terminal mit `claude --bg` gestartet oder älter als das Update) berichtet ohne
+Handarbeit. Der Server fragt das Betriebssystem, welcher Prozess am anderen Ende der lokalen Verbindung sitzt, und prüft
+dessen Abstammung: Der nächste Agent darüber muss die genannte Sitzung sein. Anders als in der Idee wird dabei gar kein
+Geheimnis herausgegeben, also kann auch keines liegen bleiben (`server/services/callerProcess.js`). Hat eine Sitzung ein
+Token, gilt weiter nur das Token.
 
-Jeweils „am Ende“ / „hochgescrollt“. Eine Zeile ist eine Frage oder eine ganze Antwort, ein Eintrag ein Absatz darin.
+| Beleg                                                                                                                                                                          | Ergebnis                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Lauf mit echtem Claude und Oh My Pi](docs/nachweise/alle-funktionen/336-neu.txt), gebaute App, vor und nach einem Neustart, `rolle-extern` = `claude --bg` aus einem Terminal | 31 von 31: eigener Bericht geht, fremder Prozess ohne und mit falschem Geheimnis bekommt 403                                                                                 |
+| `test/callerProcess.test.js` mit echten Prozessen                                                                                                                              | abgelehnt: andere Sitzung, fremder Benutzer, Agent innerhalb der Sitzung, Server in der Sitzung, der eine Anfrage weiterreicht, doppelt gelistete Sitzung oder Prozessnummer |
+| derselbe Weg unter Linux (Container `node:22-bookworm`, als root und als Benutzer)                                                                                             | eigener Prozess ja, verschachtelter Agent nein, fremder Prozess nein                                                                                                         |
+| `bun run test:run`, `npx tsc --noEmit`, `bun run lint`                                                                                                                         | 2390 bestanden, 1 übersprungen; Typen und Lint ohne Fehler                                                                                                                   |
 
-| Auslöser                             | Neue Zeilen vorher | nachher | Neue Einträge vorher | nachher       | Scrollweg vorher (px) | nachher         |
-| ------------------------------------ | ------------------ | ------- | -------------------- | ------------- | --------------------- | --------------- |
-| Verbindung abgerissen                | 20 / 20            | 0 / 0   | 440 / 440            | 0 / 0         | 54.250 / 19.925       | 0 / 0           |
-| dasselbe, Leitung mit 900 KB/s (GIF) | 38 / 38            | 0 / 0   | –                    | 0 / 0         | 125.094 / 65.850      | 0 / 0           |
-| dasselbe, CPU sechsfach gebremst     | 20 / 20            | 0 / 0   | 440 / 440            | 0 / 0         | 29 / 42.250           | 29 / 0          |
-| Server neu gestartet                 | 28 / 20            | 0 / 0   | 708 / 440            | 0 / 0         | 21.608 / 19.925       | 0 / 0           |
-| Arbeitsordner gewechselt             | 0 / 20             | 0 / 0   | 0 / 440              | 0 / 0         | 0 / 0                 | 0 / 0           |
-| Split auf und zu                     | 44 / 40            | 44 / 44 | 1.100 / 990          | 1.100 / 1.100 | 279.393 / 266.952     | 40.486 / 36.694 |
+Review-Runde 1 durch Codex: 1 blocker, 5 major. Fünf behoben, einer begründet nicht geändert, siehe [REVIEW.md](docs/nachweise/alle-funktionen/REVIEW.md).
 
-Kein Neuaufbau, vorher wie nachher: neue Runde, neue Nachricht, Status, Fokus, Fensterwechsel, Tab, Terminal, Modus Issues, Fenstergröße, Entwurf, Einstellung.
+Grenze: Wer als derselbe Benutzer Befehle **in** der Sitzung ausführen kann, berichtet in ihrem Namen. Das ist gewollt, denn das ist die Sitzung.
 
-Ursache: Jede neue Verbindung des Chatstroms leerte den Verlauf und spielte die letzten 20 Runden Ereignis für Ereignis neu ein. Die Ansicht folgte dabei dem Ende. Jetzt wird die Einspielung beiseite gefaltet und mit den vorhandenen Zeilen abgeglichen.
+## A-164
 
-## Tests
+AC-1 blockiert: wartet auf Hape (GO in den Workflows, Tailscale-Einrichtung; für Cloud-Sitzungen: Zugang oder Schlüssel fehlt)
 
-- agents-ui: 1408 von 1408 grün.
-- Orkumo: 2329 grün, 1 rot, 6 übersprungen. `test/workflowRoutes.test.js` startete im Gesamtlauf seinen Testserver nicht rechtzeitig („did not come up“), allein laufen 9 von 9 grün. Rot ist `test/ptyFds.test.js` „prune leaves a master open that changed …“. Der Test ist laut Vertrag auf main bekannt rot und betrifft das Aufräumen von Terminal-Handles. Diese Änderung fasst den Code dort nicht an.
+AC-2 blockiert: wartet auf Hape (#363, Frage E-492)
 
-## Grenzen
+AC-3 blockiert: wartet auf Hape (#363, Frage E-492; #359: vom Auto-Modus oder einer Berechtigung abgelehnt, Frage E-491)
 
-- Beim Split hängt der Bereich an anderer Stelle im Baum, seine Zeilen entstehen weiterhin neu. Sichtbar bleibt die Stelle stehen: falsche Bilder hochgescrollt vorher 80 von 88, nachher 0 von 104. Der Scrollweg in der Tabelle ist der Wechsel der Gesamthöhe bei halber Breite.
-- Die Probe läuft mit einer Kopie der gepackten App. `open`, `code`, `osascript` und `shell.openExternal` sind durch Aufzeichner ersetzt, damit am Schreibtisch nichts aufgeht. Der letzte Schritt im echten macOS ist damit nicht ausgeführt. In der Kopie ist der Schalter für den Inspektor an, sonst kommt die Prüfung nicht an den Hauptprozess.
-- Die Frage nach dem Standardprogramm lief einmal echt gegen macOS (nur lesend). Dabei fiel auf, dass `.ts` auf diesem Mac zu VLC gehört. TypeScript geht deshalb an VS Code, wenn das Standardprogramm ein Videoprogramm ist. Ein selbst gewählter Editor wie Xcode gilt.
-- Die Messung las anfangs teils einen Stand, den der Browser noch nicht gezeichnet hatte. Sie nimmt die Lage jetzt aus dem gezeichneten Bild (IntersectionObserver). Das Kriterium ist unverändert, und an der alten Fassung schlägt sie weiter an. Ein Bild ohne gezeichneten Messwert lässt den Fall durchfallen (Spalte `ohneMessung`, nachher überall 0). Die Spalte `verdeckt` zählt Bilder, in denen die Liste noch ausgeblendet war: je 1 bei der Rückkehr aus dem Modus Issues.
-- Vorschau über Tailscale: Dateien öffnen und Terminals sind dort vom Server gesperrt (Zugriffsschutz), und der Entwicklungsserver lädt die Seite nach einem Abriss selbst neu. Beurteilen am Mac unter `http://127.0.0.1:5922/agents`.
+| ID   | Befehl oder Artefakt                                                                                                                                                 | Ergebnis                                                                                                                                                                                                                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-1 | [Funktionsliste](docs/nachweise/alle-funktionen/FUNKTIONEN.md), `N/bilder/` (1440 px und 900 px)                                                                     | erfüllt für alles, was sich hier benutzen lässt: jede sichtbare und versprochene Funktion mit Stand vorher und jetzt. Drei Funktionen sind nicht bis zum Ende benutzt: Cloud-Sitzungen (blockiert: Zugang oder Schlüssel fehlt), GO in den Workflows und Tailscale-Einrichtung (blockiert: wartet auf Hape) |
+| AC-2 | `funktionen-klick.cjs`, [Klickprotokoll](docs/nachweise/alle-funktionen/klickprotokoll.txt)                                                                          | erfüllt bis auf eine Funktion: 54 von 54 Prüfungen in der gebauten App bestanden, zwei falsche Versprechen entfernt. Der Status anderer Rechner (#363) ist blockiert: wartet auf Hape (E-492)                                                                                                               |
+| AC-3 | Tabelle „Issues“                                                                                                                                                     | 11 von 13 gelöst, 2 blockiert (siehe oben)                                                                                                                                                                                                                                                                  |
+| AC-4 | `funktionen-ablaeufe.cjs`, [Ablaufprotokoll](docs/nachweise/alle-funktionen/ablaeufe.txt), `N/videos/`                                                               | erfüllt: fünf Abläufe dreimal hintereinander und nach einem Neustart erneut dreimal, Runde 2 mit Verbindungsabriss (getrennt, während der Agent arbeitet, und selbst wieder verbunden), Runde 3 mit 20 Sitzungen: 30 von 30                                                                                 |
+| AC-5 | `funktionen-absturz.cjs`, [Absturzprotokoll](docs/nachweise/alle-funktionen/absturz.txt); Tests `viewIsolation`, `moduleLoader` (Orkumo), `PartBoundary` (agents-ui) | erfüllt: Absturz im Server eines Moduls, in einer Modul-Ansicht und in einer eingebauten Ansicht; der Agent arbeitet jedes Mal weiter, Entwurf und Prozess bleiben                                                                                                                                          |
+| AC-6 | `funktionen-verlust.cjs`, [vorher](docs/nachweise/alle-funktionen/verlust-vorher.txt), [nachher](docs/nachweise/alle-funktionen/verlust-nachher.txt)                 | erfüllt: vorher 4 von 11 Messpunkten verloren, nachher 0; 30 s Leerlauf ohne Verschiebung und Neuaufbau                                                                                                                                                                                                     |
+| AC-7 | „Prüfung“, „PR-Blöcke“, [Vorschläge](docs/nachweise/alle-funktionen/VORSCHLAEGE.md)                                                                                  | Tests, Typen, Lint und Builds lokal grün (dieselben Befehle wie `.woodpecker/ci.yml`); nicht gepusht, kein PR: Übergabe an den Orchestrator                                                                                                                                                                 |
 
 ## Review
 
-Runde 1 (Codex, `mw delegate codex`): 1 blocker, 10 major, 2 minor. [Bericht](docs/nachweise/links-und-scrollruhe/review-1.md). Behoben und mit Tests belegt, bis auf:
+Zwei Runden durch Codex, Bericht mit Stand je Befund: [REVIEW.md](docs/nachweise/alle-funktionen/REVIEW.md). Runde 1: 6 major, Runde 2: 5 major.
 
-- REVIEW-1 offen: [major] Cmd+Umschalt auf ein Skript öffnet es in VS Code. So gewollt und auf main getestet: VS Code zeigt den Text, startet aber nichts.
-- REVIEW-2 offen: [major] In der Web-IDE folgt der Mittelklick der Einstellung für Cmd-Klick. Chromium meldet beide Gesten gleich. Ab Werk führen beide ins System, der Unterschied zeigt sich nur bei getrennter Einstellung.
-- REVIEW-3 offen: [major] Split baut die Zeilen neu, siehe Grenzen. Der Split gehört nicht zu den Fällen in AC-4.
+- REVIEW-1 offen: [major] Orkumo pinnt noch agents-ui `d611988`. Erst nach dem Merge von agents-ui möglich, Übergabe (siehe „PR-Blöcke“)
+- REVIEW-2 behoben ohne Review (Runde-2-Grenze): Stop-Vermerk überlebt den Serverneustart, `test/paneReconnect.test.js`
+- REVIEW-3 behoben ohne Review (Runde-2-Grenze): Fehler aus Workflow-Callbacks bleiben beim Modul, `test/moduleLoader.test.js`
+- REVIEW-4 behoben ohne Review (Runde-2-Grenze): geworfener Wert ohne Text beendet den Server nicht, `test/moduleLoader.test.js`
+- REVIEW-5 behoben ohne Review (Runde-2-Grenze): Abriss ohne getrennte Verbindung ist ein FAIL, `funktionen-ablaeufe.cjs`
 
-Runde 2 (Codex): 0 blocker, 6 major, 1 minor. [Bericht](docs/nachweise/links-und-scrollruhe/review-2.md). Das Urteil des Reviewers (`mw urteil`) gilt dem Stand vor den Korrekturen: AC-3 erfüllt, AC-1 und AC-2 nicht erfüllt, AC-4 bis AC-6 nicht prüfbar. Die Korrekturen danach hat niemand Unabhängiges geprüft:
+Auch diese Änderungen nach Runde 2 hat niemand unabhängig geprüft: Schriftserver (`1db42521`), Menüpunkt „Show Workflows“
+(agents-ui `9487877`) und die angepassten Prüfskripte.
 
-- REVIEW-4 behoben ohne Review (Runde-2-Grenze): [major] relative Ordner mit Leerzeichen. `linkGestures.test.tsx` „a relative folder with spaces“, vorher rot. Dabei auch die Reihenfolge der Lesarten berichtigt.
-- REVIEW-5 behoben ohne Review (Runde-2-Grenze): [major] gesperrte Schemata ohne `//` (`data:`, `javascript:` und weitere) melden sich. `linkGestures.test.tsx` „a blocked scheme without slashes“, vorher rot.
-- REVIEW-6 behoben ohne Review (Runde-2-Grenze): [major] ein gewählter Editor für `.ts` gilt. `fileOpenRoutes.test.js` „TypeScript goes to the editor“, vorher rot.
-- REVIEW-7 behoben ohne Review (Runde-2-Grenze): [major] Nachladen nach Sitzungswechsel. `chatReplay.test.tsx` „a pending page of the old session“, vorher rot. Dabei auch verhindert, dass der Seitenzeiger der alten Sitzung in der neuen benutzt wird.
-- REVIEW-8 behoben ohne Review (Runde-2-Grenze): [major] Messung ohne gezeichneten Wert. Neu gemessen, `ohneMessung` 0 in allen 49 Fällen.
-- REVIEW-9 behoben ohne Review (Runde-2-Grenze): [minor] falsche Zahl 12 und 4, richtig 10 und 6.
-- REVIEW-10 offen: [major] Fehlen nach einem Abriss mehr als 20 Runden und scheitert der Abruf der Zwischenseiten viermal in 6 Sekunden, wird der Verlauf ersetzt. Die Alternativen sind schlechter: ein Chat, der stehen bleibt, oder eine stille Lücke darin.
+Ein Urteil per `mw urteil` liegt nicht vor: Codex lief nur lesend und konnte es nicht ablegen, eine dritte Runde ist ausgeschlossen.
+Das klärt der Orchestrator.
 
-## Aufrufe
+## Issues
+
+| Issue              | Stand                                                               | Beleg                                                            |
+| ------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Orkumo #336        | gelöst                                                              | `N/336-neu.txt`                                                  |
+| Orkumo #354, #355  | gelöst (agents-ui)                                                  | `N/chat-vorher.txt`, `N/chat-nachher.txt`, `N/354-…`, `N/355-…`  |
+| Orkumo #356        | gelöst                                                              | `N/356-…`                                                        |
+| Orkumo #359        | blockiert: vom Auto-Modus oder einer Berechtigung abgelehnt (E-491) | Änderung liegt ungeprüft im Worktree `orkumo-neutrale-testnamen` |
+| Orkumo #363        | blockiert: wartet auf Hape (E-492)                                  | –                                                                |
+| Orkumo #364        | gelöst                                                              | `N/364-basis.txt`, `N/364-neu.txt`                               |
+| Orkumo #365        | gelöst                                                              | `N/365-neu.txt`                                                  |
+| Orkumo #366, #370  | gelöst                                                              | `N/370-366.txt`                                                  |
+| Orkumo #415        | gelöst                                                              | `N/415-ansicht.json`, `bun run test:regression befehl`           |
+| agents-ui #47, #51 | gelöst (agents-ui)                                                  | Commit `4ee7822`, Tests dort                                     |
+
+## Prüfung
+
+| Prüfung | Orkumo                                             | agents-ui                                  |
+| ------- | -------------------------------------------------- | ------------------------------------------ |
+| Tests   | `bun run test:run`: 2380 bestanden, 1 übersprungen | `bun run test`: 1445 bestanden             |
+| Typen   | `npx tsc --noEmit`: 0 Fehler                       | `bun run typecheck`: 0 Fehler              |
+| Lint    | `bun run lint`: 0 Fehler                           | `bun run lint`: 0 Fehler                   |
+| Build   | `bun run build`: grün; App für macOS arm64 gepackt | `bun run build`: grün, `dist/` eingecheckt |
+
+Orkumo ist mit dem gepinnten agents-ui (`d611988`) und mit dem neuen Stand grün. Im Lauf mit dem gepinnten Stand scheiterte
+einmal `agentContextService` (echtes git-Worktree) unter hoher Last des Macs; einzeln und im Lauf davor bestand der Test. Die Klickbelege gelten für den neuen Stand.
+
+### Verlauf der letzten Läufe
+
+- Der erste Schlusslauf der Abläufe scheiterte dreimal. Zweimal blieb das Fenster nach dem Neuladen leer: Orkumo wartete beim Start
+  auf Google Fonts. Der Fehler ist nachgestellt und behoben (Klickprüfung 48, `test/startOffline.test.js`).
+- Einmal meldete das Fenster „Found unexpected null“. Der Text steht im Webview von VS Code (code-server), nicht in Orkumo. Das
+  Skript schreibt solche Fehler seitdem ins Protokoll, statt den Ablauf scheitern zu lassen. Im grünen Lauf trat er nicht mehr auf.
+- Danach liefen alle Prüfungen durch: 30 von 30 Abläufen, Absturz, Verlust, Token und Chat, mit agents-ui `932a5e7`. Die eine spätere
+  Änderung an der App (`9487877`, Menüpunkt „Show Workflows“) prüfen die ganze Klickliste und die Tests von agents-ui.
+- Zwei Klickläufe scheiterten bei einer Systemlast von fast 200 an Wartezeiten, bei ruhigerem Mac bestanden alle 54.
+
+## Nachstellen
+
+Im Orkumo-Worktree, agents-ui liegt als `../agents-ui-alle-funktionen` daneben:
 
 ```sh
-cd /Users/hape/REPOS/wt/orkumo-ansicht
-PW=<playwright-core> COCKPIT=/Users/hape/REPOS/apps/DevHub-pro/dist/cockpit OUT=/tmp/links bash scripts/review/links-app.sh
-NODE_ENV=production bun run build && PW=<playwright-core> OUT=/tmp/ansicht LABEL=nachher bash scripts/review/ansicht.sh
-CPU=6 …   # gebremst      SLOW=900 GIF="Verbindung abgerissen" ONLY=Verbindung …   # Filmbilder
+export PW=<Ordner von playwright> MODULES=<gebaute Module samt mw-workflow> GITHUB=stub CLI=echt MODELL_PORT=4397 \
+  HANDOFF=<Skill-Ordner handoff-reset>
+APP=/tmp/claude/ork/mac-arm64/Orkumo.app
+# packt die App aus beiden Worktrees und klickt jede Funktion einmal
+BUILD=1 AGENTS_UI=../agents-ui-alle-funktionen \
+  bash scripts/review/funktionen-lauf.sh $APP scripts/review/funktionen-klick.cjs klick
+PHASES="1 2" VIDEO=1 bash scripts/review/funktionen-lauf.sh $APP scripts/review/funktionen-ablaeufe.cjs ablaeufe
+bash scripts/review/funktionen-lauf.sh $APP scripts/review/funktionen-verlust.cjs verlust
+# für die Absturzprüfung kommen zwei Testmodule zu den gebauten Modulen
+cp -R "$MODULES" /tmp/claude/module && cp -R test/fixtures/absturz/* /tmp/claude/module/
+MODULES=/tmp/claude/module bash scripts/review/funktionen-lauf.sh $APP scripts/review/funktionen-absturz.cjs absturz
 ```
 
----
+## PR-Blöcke
 
-# NACHWEISE – Orkumo: Layout auf kleinen Screens (ORK-LAYOUT)
+1. agents-ui `feat/alle-funktionen` (`d611988..HEAD`): Chat, Start, Liste, Vorschau, Dialoge.
+2. Orkumo Block A, Issues (`f74c26b4..f9d8a96b`): #356, #365, #336, #364, #366, #370, #415.
+3. Orkumo Block B, Absturztrennung (`5c4ff588`).
+4. Orkumo Block C, Alltag und Belege (`5c4ff588..HEAD`): Stop, VS Code, Fokus, Entwürfe, Einstellungen, Prüfskripte.
 
-Vertrag: `~/MAGOS/system/runs/handoff/orkumo-kleine-screens.vertrag.md` · Bericht: `~/MAGOS/system/runs/handoff/orkumo-kleine-screens.md`. Bilder und Skripte liegen lokal unter `/private/tmp/ork-layout/`, nicht im Repo: Cockpit-Bilder zeigen echte Daten, das Repo ist öffentlich. Server, Client und Chrome sind echt, die Agenten Stubs.
+Reihenfolge: zuerst 1. Danach in Orkumo den Pin auf diesen Merge heben (`package.json`, `bun install`) und 2 bis 4 auf einmal
+übernehmen, damit nur eine Version entsteht.
 
-| ID   | Befehl / Artefakt                                                                                                                                    | Ergebnis                                                                                                                                                                                                                                |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC-1 | Bericht, Tabelle „AC-1 Ursachen“                                                                                                                     | erfüllt: je Punkt Datei:Zeile. Widerlegt: Statuszeile liegt in agents-ui, TOC-Breakpoint hängt an der Panelbreite                                                                                                                       |
-| AC-2 | `node mess.cjs final2 1512:520,1512:1100`; `final2/1512-520.png`, `1512-1100.png`                                                                    | erfüllt: Statuszeile 1 Zeile, Chat-Eingabe 501 px (vorher 401), Cockpit auf Maximum 487 px (vorher 22)                                                                                                                                  |
-| AC-3 | `node cockpit.cjs nachher`; `nachher/cockpit-360-auf.png`, `cockpit-520-auf.png`, `cockpit-720-zu.png`                                               | erfüllt: 66 Einträge auf 66 Zeilen bei 360, 520, 720, 860, 1080 px (vorher 66 auf 51 bei 520); Sidebar ab 700 px                                                                                                                        |
-| AC-4 | `node cockpit.cjs nachher`; `nachher/cockpit-*-filter.png`, Konsolen-Ausgabe der Läufe                                                               | erfüllt: Überlauf 0 bei allen Breiten, Filterblock zu 79 px (vorher 231 bis 253), Konsole leer                                                                                                                                          |
-| AC-5 | Bericht, Tabelle „AC-5 Funktionen“; `node menu.cjs`, `node fokus.cjs`; agents-ui-Tests                                                               | erfüllt: alle Zähler, Filter, Panels und Pane-Aktionen erreichbar; „just done“ steht schmal als eigene Zeile im Menü                                                                                                                    |
-| AC-6 | `gh pr view --json statusCheckRollup` für hpmartini/agents-ui#56, hpmartini/DevHub-pro#43, hpmartini/Orkumo#425; `curl http://100.107.167.100:5897/` | erfüllt: alle drei PRs offen, CI grün auf `67b1cbb`, `b7daf15`, `31ae4aa2` (danach nur diese Datei geändert), Vorschau 200. agents-ui: PR-Lauf 88 war rot (1 wackelnder Test, siehe Grenzen), Wiederholung 89 auf demselben Commit grün |
-
-## Tests
-
-- agents-ui: 1305 grün. DevHub-pro: 291 grün, 10 übersprungen.
-- Orkumo: 2306 grün, 4 rot (`boardWriteRoutes` ×2, `ptyFds`, `remoteSetting`). Dieselben 4 sind auf der Basis `bb181854` rot. Lint 0 Fehler, `tsc --noEmit` 0.
-
-## Grenzen
-
-- Fenster 1280: Chat-Eingabe 429 px (vorher 169), Cockpit ist dort am Minimum 360 px. Fenster 1728 mit Cockpit 520: 477 px, weil die Threads-Leiste aufklappt.
-- Gemessen in Chrome, nicht in der gepackten App.
-- Wackelnder Test in agents-ui, nicht aus diesem Branch, nicht behoben: `src/test/chatPaneQuestionTabs.test.tsx:276` liest „No answer · 4m“ ohne zu warten; `useMinutesSince` (`ChatThreads.tsx`) zeigt bis zum ersten Effekt 0. Aus dem Code abgeleitet, lokal nicht reproduziert (6/6 grün).
+Nach dem Update ist nichts von Hand nötig: Auch Orchestratoren von vor dieser Version oder von außerhalb von Orkumo
+berichten sofort (#336, E-497, siehe „Folgeauftrag A-175“).

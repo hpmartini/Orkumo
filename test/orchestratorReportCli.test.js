@@ -71,7 +71,7 @@ const stopServer = () =>
   });
 
 /** Runs the CLI as orchestrators do: `orkumo report -` with the report on stdin */
-const report = (body, agentId) =>
+const report = (body, agentId, token = agentId === 'sess-orch' ? 'geheim-orch' : undefined) =>
   spawnSync(process.execPath, [CLI, 'report', '-'], {
     input: typeof body === 'string' ? body : JSON.stringify(body),
     encoding: 'utf8',
@@ -80,8 +80,13 @@ const report = (body, agentId) =>
       HOME: home,
       ORKUMO_API_URL: api,
       ...(agentId ? { ORKUMO_AGENT_ID: agentId } : {}),
+      ...(token ? { ORKUMO_SESSION_TOKEN: token } : {}),
     },
   });
+
+/** What `claude agents --json` lists */
+const listing = path.join(tmp, 'sessions.json');
+const list = (sessions) => fs.writeFileSync(listing, JSON.stringify(sessions));
 
 const stored = async () => (await fetch(`${api}/orchestrator/reports`)).json();
 
@@ -89,16 +94,53 @@ beforeAll(async () => {
   fs.mkdirSync(data, { recursive: true });
   fs.mkdirSync(home, { recursive: true });
   const sessions = [
-    { kind: 'interactive', sessionId: 'sess-orch', cwd: tmp, pid: 4242, status: 'idle' },
     { kind: 'interactive', sessionId: 'sess-worker', cwd: tmp, pid: 4343, status: 'idle' },
+    // an orchestrator from before the tokens (or started outside Orkumo)
+    { kind: 'interactive', sessionId: 'sess-alt', cwd: tmp, pid: 4545, status: 'idle' },
+    ...[
+      ['bbbb2222', 'sess-orch', 4242],
+      ['aaaa1111', 'sess-job', 4444],
+      ['cccc3333', 'sess-ohne-datei', 4646],
+    ].map(([id, sessionId, pid]) => ({
+      kind: 'background',
+      id,
+      sessionId,
+      cwd: tmp,
+      pid,
+      status: 'idle',
+    })),
   ];
-  fs.writeFileSync(path.join(home, 'claude'), `#!/bin/sh\necho '${JSON.stringify(sessions)}'\n`, {
-    mode: 0o755,
-  });
+  // each job was started with its own copy of the orchestrator profile, which carries its token
+  const copies = path.join(data, 'orchestrator-sessions');
+  fs.mkdirSync(copies, { recursive: true });
+  for (const [id, sessionId, token] of [
+    ['bbbb2222', 'sess-orch', 'geheim-orch'],
+    ['aaaa1111', 'sess-job', 'geheim-1'],
+    ['cccc3333', 'sess-ohne-datei', null], // its copy is gone
+  ]) {
+    const settings = path.join(copies, `${id}.json`);
+    const job = path.join(home, '.claude/jobs', id);
+    fs.mkdirSync(job, { recursive: true });
+    if (token) fs.writeFileSync(settings, JSON.stringify({ env: { ORKUMO_SESSION_TOKEN: token } }));
+    fs.writeFileSync(
+      path.join(job, 'state.json'),
+      JSON.stringify({ sessionId, cwd: tmp, respawnFlags: ['--settings', settings] })
+    );
+  }
+  list(sessions);
+  fs.writeFileSync(path.join(home, 'claude'), `#!/bin/sh\ncat '${listing}'\n`, { mode: 0o755 });
   fs.writeFileSync(
     path.join(data, 'settings.json'),
     JSON.stringify({
-      agentView: { orchestrators: ['sess-orch'], orchestratorRoles: { 'sess-orch': 'release' } },
+      agentView: {
+        orchestrators: ['sess-orch', 'aaaa1111', 'sess-alt', 'cccc3333'],
+        orchestratorRoles: {
+          'sess-orch': 'release',
+          aaaa1111: 'lotse',
+          'sess-alt': 'alt',
+          cccc3333: 'verwaist',
+        },
+      },
     })
   );
   await startServer();
@@ -140,6 +182,12 @@ describe('orkumo report', () => {
     expect(foreign.status).not.toBe(0);
 
     await stopServer();
+    // the orchestrator now runs in a terminal elsewhere: listed, but nothing can be typed into it
+    list([
+      ...JSON.parse(fs.readFileSync(listing, 'utf8')).filter((s) => s.sessionId !== 'sess-orch'),
+      { kind: 'interactive', sessionId: 'sess-orch', cwd: tmp, pid: 4242, status: 'idle' },
+    ]);
+    fs.rmSync(path.join(home, '.claude/jobs/bbbb2222'), { recursive: true });
     await startServer();
     const after = await stored();
     expect(after.reports).toHaveLength(1);
@@ -263,4 +311,71 @@ describe('instruct (AC-15)', () => {
       'The orchestrator cannot be reached',
     ]);
   });
+
+  it('a valid agent id without the token of that session is refused (#336)', async () => {
+    const body = { ...example, orchestrator: { id: 'lotse' } };
+    for (const token of [undefined, 'geraten']) {
+      const run = report(body, 'aaaa1111', token);
+      expect(run.status).not.toBe(0);
+      expect(run.stderr).toMatch(/403.*has to come from inside the session/);
+    }
+    const ids = async () => (await stored()).reports.map((r) => r.report.orchestrator.id);
+    expect(await ids()).not.toContain('lotse');
+    expect(report(body, 'aaaa1111', 'geheim-1').stdout).toMatch(/Report stored for lotse/);
+    expect(await ids()).toContain('lotse');
+  });
+
+  it('a foreign process cannot report for a session without a readable token (#336)', async () => {
+    for (const [session, role] of [
+      ['sess-alt', 'alt'],
+      ['cccc3333', 'verwaist'],
+    ])
+      for (const token of [undefined, 'geraten']) {
+        const run = report({ ...example, orchestrator: { id: role } }, session, token);
+        expect(run.status).not.toBe(0);
+        expect(run.stderr).toMatch(/403.*has to come from inside the session/);
+      }
+    const ids = (await stored()).reports.map((r) => r.report.orchestrator.id);
+    expect(ids).not.toContain('alt');
+    expect(ids).not.toContain('verwaist');
+  });
+
+  it('the same session reports from inside itself, with nothing set up (#336)', async () => {
+    // named like the CLI, run by node: an agent started in a terminal, its tool runs `orkumo report`
+    const agent = path.join(tmp, 'claude.cjs');
+    const file = path.join(tmp, 'bericht.json');
+    fs.writeFileSync(file, JSON.stringify({ ...example, orchestrator: { id: 'alt' } }));
+    fs.writeFileSync(
+      agent,
+      `process.stdin.once('data', () => {
+  const run = require('child_process').spawnSync('/bin/sh', ['-c', process.argv[2]], { encoding: 'utf8' });
+  process.stdout.write(run.stdout + run.stderr);
+  process.exit(0);
+});`
+    );
+    const session = spawn(
+      process.execPath,
+      [agent, `"${process.execPath}" "${CLI}" report "${file}"`],
+      {
+        env: {
+          PATH: process.env.PATH,
+          HOME: home,
+          ORKUMO_API_URL: api,
+          ORKUMO_AGENT_ID: 'sess-alt',
+        },
+      }
+    );
+    let said = '';
+    session.stdout.on('data', (data) => (said += data));
+    const before = JSON.parse(fs.readFileSync(listing, 'utf8'));
+    list(before.map((s) => (s.sessionId === 'sess-alt' ? { ...s, pid: session.pid } : s)));
+    await expect
+      .poll(async () => JSON.stringify(await (await fetch(`${api}/agents`)).json()), {
+        timeout: 20_000,
+      })
+      .toContain(`"pid":${session.pid}`);
+    session.stdin.write('los\n');
+    await new Promise((resolve) => session.once('exit', resolve));
+    expect(said).toMatch(/Report stored for alt/);
+  }, 40_000);
 });

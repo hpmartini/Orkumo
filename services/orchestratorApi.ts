@@ -2,7 +2,7 @@
  * API client for orchestrators (`/api/orchestrator/*`, server/services/orchestratorService.js).
  */
 import { API_BASE_URL } from '../utils/apiConfig';
-import { targetOf } from '../utils/agentTarget';
+import { serverId, targetOf } from '../utils/agentTarget';
 import type {
   ChatThread,
   ChatThreadList,
@@ -64,7 +64,11 @@ export const instructOrchestrator = (
  * session's instance (its orchestrators and thread store), so a peer pane asks the peer (#220)
  */
 export const fetchThreads = (session: string): Promise<ChatThreadList> =>
-  request(`/orchestrator/threads?session=${encodeURIComponent(session)}`, {}, targetOf(session));
+  request(
+    `/orchestrator/threads?session=${encodeURIComponent(serverId(session))}`,
+    {},
+    targetOf(session)
+  );
 
 export const createThread = async (
   session: string,
@@ -79,7 +83,7 @@ export const createThread = async (
       '/orchestrator/threads',
       {
         method: 'POST',
-        body: JSON.stringify({ session, ...body }),
+        body: JSON.stringify({ session: serverId(session), ...body }),
       },
       targetOf(session)
     )
@@ -101,7 +105,7 @@ export const updateThread = async (
       `/orchestrator/threads/${encodeURIComponent(id)}`,
       {
         method: 'PATCH',
-        body: JSON.stringify({ session, ...patch }),
+        body: JSON.stringify({ session: serverId(session), ...patch }),
       },
       targetOf(session)
     )
@@ -109,4 +113,8 @@ export const updateThread = async (
 
 /** Takes back the orchestrator's last tidy-up action (the panel's "Undo tidy-up") */
 export const undoTidy = (session: string): Promise<ChatThreadList> =>
-  request('/orchestrator/threads/undo', { method: 'POST', body: JSON.stringify({ session }) });
+  request(
+    '/orchestrator/threads/undo',
+    { method: 'POST', body: JSON.stringify({ session: serverId(session) }) },
+    targetOf(session)
+  );

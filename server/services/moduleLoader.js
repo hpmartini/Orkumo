@@ -9,6 +9,7 @@
  * A module that fails to load is logged and skipped; load() never throws.
  */
 
+import { AsyncLocalStorage } from 'async_hooks';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -40,6 +41,18 @@ const RESERVED_IDS = new Set([
 export function getModulesDir() {
   return process.env.DEVHUB_PREMIUM_DIR || path.join(getDataPath(), 'modules');
 }
+
+/** Text of a thrown value: also one that has no text (`Object.create(null)`, a throwing getter) */
+function thrownText(error) {
+  try {
+    return String(error?.message ?? error);
+  } catch {
+    return 'threw a value without a message';
+  }
+}
+
+/** The module whose code runs, also in the timers and events it started: `{ id, entry }` */
+const running = new AsyncLocalStorage();
 
 /** Validated `mode` of a module (only the documented fields), or undefined */
 function parseMode({ mode, ui }) {
@@ -126,7 +139,8 @@ function readVersion(moduleDir) {
  *   routes (owner only) and is the local half of ctx.isOwner; onReload runs after every reload
  *   (host caches built from module output); hostRoot has the host's sources or `dist/` (_ui.css)
  * @returns {{ router: import('express').Router, load: (dir: string) => Promise<object[]>,
- *   reload: () => Promise<object[]>, upgradeHandler: (id: string) => Function | undefined }}
+ *   reload: () => Promise<object[]>, upgradeHandler: (id: string) => Function | undefined,
+ *   noteCrash: (error: unknown) => string | null }}
  *   router is mounted once, synchronously; it dispatches to the routers of the current module
  *   generation, which reload() replaces.
  */
@@ -204,7 +218,7 @@ export function createModuleHost({
 
   router.use((req, res, next) => modules(req, res, next));
 
-  async function loadOne(dir, entry) {
+  async function loadOne(dir, entry, scope) {
     const moduleDir = path.join(dir, entry);
     // A new URL per generation: Node caches ES modules per URL, so a reload re-evaluates index.js
     const url = `${pathToFileURL(path.join(moduleDir, 'index.js')).href}?v=${generation}`;
@@ -226,6 +240,7 @@ export function createModuleHost({
       validateProvider(mod.workflow);
     }
 
+    scope.id = mod.id;
     const moduleRouter = express.Router();
     let uiFile = null;
     if (mod.ui !== undefined) {
@@ -285,17 +300,41 @@ export function createModuleHost({
     }
 
     // Mount only after register succeeded: a failing module leaves no route or hook behind.
-    modules.use(`/${mod.id}`, moduleRouter);
-    if (onUpgrade) upgradeHandlers.set(mod.id, onUpgrade);
-    const removeAuthorizers = authorizers.map(addAuthorizer);
-    if (mod.workflow !== undefined) setProvider(mod.workflow);
+    const within =
+      (fn) =>
+      (...args) =>
+        running.run(scope, fn, ...args);
+    modules.use(`/${mod.id}`, within(moduleRouter));
+    if (onUpgrade) upgradeHandlers.set(mod.id, within(onUpgrade));
+    const removeAuthorizers = authorizers.map((fn) => addAuthorizer(within(fn)));
+    if (mod.workflow !== undefined) {
+      const workflow = Object.create(mod.workflow);
+      for (const name of ['annotate', 'start', 'go'])
+        if (mod.workflow[name]) workflow[name] = within(mod.workflow[name].bind(mod.workflow));
+      setProvider(workflow);
+    }
     const dispose = async () => {
       removeAuthorizers.forEach((remove) => remove());
       if (mod.workflow !== undefined) setProvider(null);
       await runDisposers();
     };
     const version = typeof mod.version === 'string' ? mod.version : undefined;
-    loaded.push({ id: mod.id, name: mod.name, version, ui: uiFile, mode, slot, settings, dispose });
+    // stack frames name a file by the URL it was imported from or by its path
+    const urls = [moduleDir, fs.realpathSync(moduleDir)].flatMap((d) => [
+      pathToFileURL(d + path.sep).href,
+      d + path.sep,
+    ]);
+    loaded.push({
+      id: mod.id,
+      name: mod.name,
+      version,
+      ui: uiFile,
+      mode,
+      slot,
+      settings,
+      dispose,
+      urls,
+    });
   }
 
   /** Ends the current generation: hooks off, routes gone, dispose callbacks run (last loaded first) */
@@ -351,8 +390,9 @@ export function createModuleHost({
     for (const entry of entries) {
       if (!fs.existsSync(path.join(dir, entry, 'index.js'))) continue;
       const version = readVersion(path.join(dir, entry));
+      const scope = { id: null, entry };
       try {
-        await loadOne(dir, entry);
+        await running.run(scope, loadOne, dir, entry, scope);
         const { id, name, version: own, settings } = loaded[loaded.length - 1];
         results.push({
           entry,
@@ -370,8 +410,36 @@ export function createModuleHost({
     }
   }
 
+  /**
+   * An uncaught error: the module whose code threw it, or null (the host's own). The first frame
+   * outside Node and node_modules decides; without one (`throw 'text'`, a socket error nobody
+   * handled) the module whose code started the timer or event does. Its row shows the error, the other modules keep running.
+   * @returns {string | null} module id
+   */
+  const noteCrash = (error) => {
+    let stack = '';
+    try {
+      stack = String(error?.stack ?? '');
+    } catch {
+      // no readable stack: as without one
+    }
+    const frame = stack
+      .split('\n')
+      .slice(1)
+      .find((line) => !/\(?node:/.test(line) && !/[\\/]node_modules[\\/]/.test(line));
+    const owner = frame
+      ? loaded.find((m) => m.urls.some((url) => frame.includes(url)))
+      : running.getStore();
+    if (!owner) return null;
+    const id = owner.id ?? owner.entry;
+    const row = results.find((r) => (r.id ?? r.entry) === id);
+    if (row) Object.assign(row, { status: 'error', error: thrownText(error) });
+    logger.error(`Module "${id}" threw outside a request:`, stack || thrownText(error));
+    return id;
+  };
+
   /** WebSocket upgrade handler of module `id` (ctx.onUpgrade), or undefined */
   const upgradeHandler = (id) => upgradeHandlers.get(id);
 
-  return { router, load, reload, upgradeHandler };
+  return { router, load, reload, upgradeHandler, noteCrash };
 }

@@ -190,6 +190,8 @@ A slot UI gets the same `mount(el, host)` contract with `active: true`. Without 
 `host.agentTarget` is `''` (this machine) or an API prefix of a module route, e.g. `/modules/mesh/peer/<host>` (`utils/agentTarget.ts`). With a prefix set, the AgentsView sends every `/api/agents/*` call to `/api<prefix>/agents/*` and opens agent PTYs at `/api<prefix>/pty` on the local server; the module relays them. The agent view settings (`/api/settings/agent-view`), Code mode, board and everything else stay local.
 
 - `setAgentTarget(target)` accepts only `''` or `/modules/<id>/...` (`[A-Za-z0-9._~-]` segments); anything else is ignored. Every UI module gets a fresh host on a change.
+- A terminal's row id is its process id, which two machines can share: a peer's row is `interactive-<pid>@<target>` in the page (`rowIdOn`), requests carry the plain id (`serverId`). Orchestrator marks and roles are read from and saved to the instance of each session (`services/agentMarks.ts`, #364); everything else in the view settings is this machine's.
+- `POST /orchestrator/reports` wants the session's own token (`X-Orkumo-Session-Token`, set by the `orkumo` CLI; #336), on every instance.
 - A session or chat id remembers the target it was first listed on: an open tab keeps talking to its instance after a switch, and a switch closes or re-attaches nothing. Tabs of other instances are not pruned while their instance is not picked.
 - The prefix module answers `<prefix>/agents/*` like `/api/agents/*` and an upgrade at `<prefix>/pty` like `/api/pty`; it must refuse to relay to anything but the instances it knows.
 

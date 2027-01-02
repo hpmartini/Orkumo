@@ -204,6 +204,19 @@ describe('agentContextService - PRs and issues over REST with ETags', () => {
     });
   });
 
+  it('a change right after a read is not lost: the next call reads although all is quiet', async () => {
+    vi.useFakeTimers({ now: 2_000_000 });
+    const state = { list: 1, pulls: [], reviews: [], ci: 'success' };
+    ghApi(routes(state));
+    expect((await ghInfo('o/rest-due')).pulls.open).toBe(0);
+    state.list = 2;
+    state.pulls = [pull(1)];
+    vi.setSystemTime(2_000_000 + 3_000); // the turn that opened the PR ends within the TTL
+    expect((await ghInfo('o/rest-due')).pulls.open).toBe(0);
+    vi.setSystemTime(2_000_000 + 12_000);
+    expect((await ghInfo('o/rest-due', true)).pulls.open).toBe(1);
+  });
+
   it('an unchanged PR with finished CI costs only the two 304 list reads on the next poll', async () => {
     vi.useFakeTimers({ now: 1_000_000 });
     const state = { list: 1, pulls: [pull(1)], reviews: [], ci: 'success' };

@@ -175,10 +175,10 @@ describe('WebIDEPanel code-server URL', () => {
 
   it('this machine: a path outside the allowed prefixes is still refused', () => {
     state.backend = null;
-    // the panel throws to its error boundary ("Web IDE Crashed"); React logs the error
+    // the panel throws to its error boundary ("The editor stopped"); React logs the error
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => render(<WebIDEPanel directory="/opt/orkumo-pro" />)).toThrow(
-      'Invalid or unsafe path: /opt/orkumo-pro'
+      /only opens project folders below \/Users.*Not opened: \/opt\/orkumo-pro/
     );
   });
 });

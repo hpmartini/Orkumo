@@ -1,0 +1,6 @@
+PASS  claude: vorher kennt die Sitzung den Verlauf  {"nachrichten":4}
+PASS  claude: stop hält bei offener Pane  {"meldung":"Stopped interactive-11584 (proj2-4d).","pid":[11584,null],"prozesse":"0"}
+PASS  claude: stop hält nach Neuladen  {"pid":null}
+PASS  omp: vorher kennt die Sitzung den Verlauf  {"nachrichten":3}
+FAIL  omp: stop hält bei offener Pane  {"meldung":"Stopped omp-01a2d1eb-e80d-777b-afb6-1bdd45fdbf87 (Probe).","pid":[12714,13108],"prozesse":"0"}
+FAIL  omp: stop hält nach Neuladen  {"pid":13108}

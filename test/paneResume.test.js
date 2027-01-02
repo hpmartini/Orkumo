@@ -7,7 +7,8 @@ import path from 'path';
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'pane-resume-'));
 process.env.DEVORBIT_DATA_PATH = data;
 
-const { withResumablePanes, forgetSession } = await import('../server/services/paneResume.js');
+const { withResumablePanes, forgetSession, isPaneEnded } =
+  await import('../server/services/paneResume.js');
 const { ptyEvents } = await import('../server/services/ptyService.js');
 
 const claudeRow = {
@@ -98,6 +99,29 @@ describe('pane resume after a reboot', () => {
     ptyEvents.emit('pane-ended', 'p1');
     withResumablePanes([], new Set());
     expect(withResumablePanes([], new Set())).toEqual([]);
+  });
+
+  it('an open pane learns whether its agent was stopped; a failed stop keeps it resumable', () => {
+    const row = { ...claudeRow, id: 'omp-s', paneId: 'p8', pid: 80, sessionId: 'S8' };
+    const live = new Set(['p8']);
+    withResumablePanes([row], live);
+    expect(isPaneEnded('p8')).toBe(false);
+    const undo = forgetSession('omp-s');
+    expect(isPaneEnded('p8')).toBe(true);
+    undo();
+    expect(isPaneEnded('p8')).toBe(false);
+    withResumablePanes([row], live);
+    expect(withResumablePanes([], new Set()).some((r) => r.paneId === 'p8')).toBe(true);
+    ptyEvents.emit('pane-ended', 'p8');
+  });
+
+  it('a stopped pane is still known as stopped after a listing, until an agent starts in it', () => {
+    ptyEvents.emit('pane-ended', 'p9');
+    withResumablePanes([], new Set());
+    withResumablePanes([], new Set());
+    expect(isPaneEnded('p9')).toBe(true);
+    ptyEvents.emit('pane-started', 'p9');
+    expect(isPaneEnded('p9')).toBe(false);
   });
 
   it('reports a session change of a Claude pane once (/clear), not omp or a first record', () => {

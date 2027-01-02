@@ -1,0 +1,55 @@
+PASS  01 Agenten: Hintergrund-Auftrag mit Claude Code starten (95add223)
+PASS  02 Agenten: Chat mit Oh My Pi starten (omp-01a2d325-874f-75b7-9484-325b40bd568c)
+PASS  03 Agenten: kurz ansehen und antworten (Peek)
+PASS  04 Agenten: umbenennen
+PASS  05 Agenten: Favorit setzen und lösen
+PASS  06 Agenten: anheften (läuft im Leerlauf weiter)
+PASS  07 Agenten: Session-ID kopieren
+PASS  08 Agenten: suchen in Sitzungen und Verläufen
+PASS  09 Agenten: nach Projekt gruppieren
+PASS  10 Agenten: Tastenkürzel-Übersicht
+PASS  11 Agenten: Einstellungen der Ansicht
+PASS  12 Agenten: falsche Cloud-Adresse wird erklärt
+PASS  13 Terminal: Ansicht wechseln und Tastatureingabe
+PASS  14 Chat: Modell und Aufwand wählbar
+PASS  15 Chat: Nebenfrage (BTW) öffnet
+PASS  16 Browser-Tab öffnen und Seite laden
+PASS  17 Meldung und Titelzähler, wenn ein Agent wartet (1 waiting for you · claude agents)
+PASS  18 Agenten: neu starten (Respawn)
+PASS  19 General Director: Dialog
+PASS  20 Übersicht: Lage, Sitzungen, Verbrauch, Rechner
+PASS  21 Verbrauch: Zeitraum und Anbieter
+PASS  22 Board: Karten filtern
+PASS  23 Board: Status ändern
+PASS  24 Board: Kommentar schreiben
+PASS  25 Board: Issue anlegen
+PASS  26 Board: Karte ziehen
+PASS  27 Issues: suchen und öffnen
+PASS  28 Code: Projektordner wählen
+PASS  29 Code: der Editor im Hintergrund nimmt die Tastatur nicht
+PASS  30 Workflows: Ablauf ansehen
+PASS  31 Agentenkarte zeigt die Agenten
+PASS  32 Cockpit-Leiste neben der Arbeit
+PASS  33 Befehlspalette: per Tastatur zu einer Ansicht
+PASS  34 Ansichten per Strg+Ziffer
+PASS  35 Einstellungen: Projektordner hinzufügen und entfernen
+PASS  36 Einstellungen: ungültiger Ordner wird erklärt
+PASS  37 Einstellungen: installierte Editoren
+PASS  38 Kontext: Agent legt einen Pull Request an, Liste nennt ihn
+PASS  39 Kontext: Pull Request → Agent
+PASS  40 Kontext: Pull Request → Code
+PASS  41 Kontext: Pull Request neben der Liste öffnen
+PASS  42 Kontext: Agent → Board
+PASS  43 Kontext: Agent → Workflows
+PASS  44 Kontext: Agent → Code
+PASS  45 Kontext: Link aus einer Sitzung öffnet daneben
+PASS  46 Schutz: gefährliche Schalter und fremde Ordner abgelehnt
+PASS  47 Fehler: Server nicht erreichbar, Board und Issues sagen es
+PASS  48 Start: das Fenster kommt auch, wenn der Schriftserver nicht antwortet
+PASS  49 Cluster: Rechner, Agenten, zurück zu den Tabs
+PASS  50 Agenten: filtern, umkehren, falten
+PASS  51 Agenten: laufende Server und offene Pull Requests in der Leiste
+PASS  52 Board: Bahnen wechseln
+PASS  53 Workflows: Umschalten zwischen Gleis und Leitstand
+PASS  54 Agenten: beenden und löschen
+SUMME 54 geprüft, 0 fehlgeschlagen

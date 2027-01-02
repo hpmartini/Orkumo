@@ -554,6 +554,30 @@ describe('commands', () => {
     expect((await cli(['stop', 'interactive-88'])).err).toMatch(/PID 88/);
   });
 
+  it('clear: by job id or pane, waits for the new session, reports a failure', async () => {
+    const job = (partial) => () => [200, { job: { active: false, phase: 'done', ...partial } }];
+    const states = [job({ active: true, phase: 'resetting' }), job({ newSessionId: 'uuid-new' })];
+    const routes = {
+      'POST /agents/job1/clear': () => [500, {}],
+      'POST /agents/panes/job1/clear': job({ newSessionId: 'n' }),
+      'POST /agents/panes/work-1/clear': job({ active: true, phase: 'resetting' }),
+      'GET /agents/panes/work-1/handoff-reset': () => states.shift()(),
+    };
+    const sleep = async () => {};
+    expect((await cli(['clear', 'job1'], routes, { deps: { sleep } })).code).toBe(0);
+    const done = await cli(['clear', 'work-1'], routes, { deps: { sleep } });
+    expect(done.code).toBe(0);
+    expect(done.out).toMatch(/in work-1: new session uuid-new/);
+    const failed = await cli(
+      ['clear', 'work-1'],
+      { 'POST /agents/panes/work-1/clear': job({ phase: 'error', error: 'Reset not observed' }) },
+      { deps: { sleep } }
+    );
+    expect(failed.code).toBe(1);
+    expect(failed.err).toMatch(/Not cleared: Reset not observed/);
+    expect((await cli(['clear', 'interactive-88'])).err).toMatch(/PID 88/);
+  });
+
   it('sends its pane in X-Orkumo-Pane (ORKUMO_PANE_ID), and none outside a pane', async () => {
     const routes = { 'POST /agents/omp-u3/stop': () => [200, { output: '' }] };
     const inPane = await cli(['stop', 'omp-u3'], routes, { env: { ORKUMO_PANE_ID: 'orch-9' } });

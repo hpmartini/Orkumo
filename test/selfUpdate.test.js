@@ -407,7 +407,8 @@ describe('removeTree (staged bundle with app.asar)', () => {
     expect(process.noAsar).toBeFalsy();
   });
 
-  it.skipIf(!electron || !asar)(
+  // the updater swaps a macOS bundle; Electron does not start in the bare Linux container of the CI
+  it.skipIf(!electron || !asar || process.platform !== 'darwin')(
     'under Electron: plain rmSync fails on app.asar (the start-up crash), removeTree and the updater clean up',
     async () => {
       const crash = await stagedBundle();

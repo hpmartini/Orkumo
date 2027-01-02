@@ -34,6 +34,7 @@ import {
   resizePty,
   killPtySession,
   killPanePtys,
+  paneTokenHash,
   typeIntoPanePty,
   paneHasAgentPty,
   ptyEvents,
@@ -65,6 +66,9 @@ import {
   createPaneTyper,
 } from './services/handoffReset.js';
 import { paneIdOf } from '../config/ptyEnv.js';
+import { isPaneEnded } from './services/paneResume.js';
+import { TOKEN_HEADER, jobTokenHash, tokenMatches } from './services/sessionToken.js';
+import { requestComesFrom } from './services/callerProcess.js';
 import * as orchestrator from './services/orchestratorService.js';
 import * as orchestratorReports from './services/orchestratorReports.js';
 import { parseReport } from './services/orchestratorReport.js';
@@ -86,9 +90,12 @@ import * as chatStatus from './services/chatStatus.js';
 import { ompSkillsArgs } from './services/ompSkills.js';
 import { getSelfDnsName, getServeUrl } from './services/tailscale.js';
 import { webApp } from './services/webApp.js';
+import { isAgentRead } from './services/agentLimits.js';
 import * as remoteAccess from './services/remoteAccess.js';
 import {
   codeServerArgs,
+  codeServerEnv,
+  codeServerReason,
   codeServerStatus,
   codeServerTarget,
   createCodeServerProxy,
@@ -167,6 +174,8 @@ const MAX_ARGS_LENGTH = TERMINAL.maxArgsLength;
 
 // Detect if running inside Docker container
 const isRunningInDocker = (() => {
+  // The CI tests the desktop behaviour inside a container.
+  if (process.env.RUNNING_IN_DOCKER === 'false') return false;
   // Check for /.dockerenv file (most reliable)
   if (fs.existsSync('/.dockerenv')) {
     return true;
@@ -1076,7 +1085,7 @@ app.get('/api/system/versions', async (req, res) => {
 
 // Track code-server process
 let codeServerProcess = null;
-let codeServerPort = 8080;
+const codeServerPort = Number(process.env.ORKUMO_CODE_SERVER_PORT) || 8080;
 // Loopback when it is trusted, else a Unix socket of mode 600 in the data dir: code-server runs
 // without auth, so other local users or containers must not reach it (codeServerProxy.js)
 const currentCodeServerTarget = () =>
@@ -1164,9 +1173,16 @@ const startCodeServer = singleFlight(async () => {
     const { spawn } = await import('child_process');
     // A socket file left by a crashed run makes code-server fail with EADDRINUSE
     if (target.socketPath) fs.rmSync(target.socketPath, { force: true });
-    codeServerProcess = spawn(codeServerPath, codeServerArgs(target), {
+    const child = spawn(codeServerPath, codeServerArgs(target), {
+      env: codeServerEnv(),
       stdio: ['ignore', 'pipe', 'pipe'], // Capture stdout and stderr
     });
+    codeServerProcess = child;
+    let said = '';
+    let ended = false;
+    const hear = (data) => (said = `${said}${data}`.slice(-4000));
+    child.stdout.on('data', hear);
+    child.stderr.on('data', hear);
 
     // Log code-server output for debugging
     codeServerProcess.stdout.on('data', (data) => {
@@ -1191,12 +1207,15 @@ const startCodeServer = singleFlight(async () => {
     // Handle code-server exit to detect crashes
     codeServerProcess.on('exit', (code, signal) => {
       console.log(`[code-server] Process exited with code=${code}, signal=${signal}`);
-      codeServerProcess = null;
+      ended = true;
+      if (codeServerProcess === child) codeServerProcess = null;
     });
 
     codeServerProcess.on('error', (err) => {
       console.error('[code-server] Process error:', err.message);
-      codeServerProcess = null;
+      ended = true;
+      hear(`\nerror ${err.message}`);
+      if (codeServerProcess === child) codeServerProcess = null;
     });
 
     // Wait for it to be ready
@@ -1208,6 +1227,10 @@ const startCodeServer = singleFlight(async () => {
           status: 200,
           body: { success: true, url, socket, message: 'code-server started successfully' },
         };
+      }
+      if (ended) {
+        const error = codeServerReason(said) || 'code-server ended right after its start';
+        return { status: 500, body: { success: false, error } };
       }
 
       await new Promise((resolve) => setTimeout(resolve, 500));
@@ -1234,7 +1257,7 @@ app.post('/api/code-server/start', async (req, res) => {
 
 /**
  * POST /api/code-server/stop
- * Stop code-server if we started it
+ * Stop code-server if this server started it
  */
 app.post('/api/code-server/stop', (req, res) => {
   try {
@@ -1242,18 +1265,9 @@ app.post('/api/code-server/stop', (req, res) => {
       codeServerProcess.kill();
       codeServerProcess = null;
       res.json({ success: true, message: 'code-server stopped' });
-    } else if (currentCodeServerTarget().socketPath) {
-      // Socket mode: only the one we started is ours to stop
-      res.json({ success: true, message: 'No code-server process to stop' });
     } else {
-      // Try to kill any running code-server
-      exec(`lsof -ti:${codeServerPort} | xargs kill -9`, (error) => {
-        if (error) {
-          res.json({ success: true, message: 'No code-server process to stop' });
-        } else {
-          res.json({ success: true, message: 'code-server stopped' });
-        }
-      });
+      // Only the one this server started is its to stop: another program may use the port
+      res.json({ success: true, message: 'No code-server process to stop' });
     }
   } catch (error) {
     res.status(500).json({
@@ -1518,6 +1532,10 @@ const agentLimiter = rateLimit({
   windowMs: RATE_LIMIT.windowMs,
   max: 60,
   message: { error: 'Too many agent operations, please slow down' },
+  // Counts what changes something. Reads stay under the general limit above: a window with 20
+  // agents reads more than 60 times a minute by itself (contexts, servers, one view per open pane),
+  // and then an open chat stayed empty or a stop was refused
+  skip: isAgentRead,
 });
 
 function sendAgentError(res, error) {
@@ -2406,7 +2424,9 @@ app.get('/api/agents/commands', async (req, res) => {
 
 app.get('/api/agents/repos', async (req, res) => {
   try {
-    const cwd = agentScopeCwd(req) || process.env.HOME;
+    const scope = agentScopeCwd(req);
+    const start = agentService.defaultStart();
+    const cwd = scope || os.homedir();
     const sessions = await agentService.listSessions({ all: true }).catch(() => []);
     const repos = await agentService.listRepos(cwd, sessions);
     // Configured scan directories and discovered apps are valid dispatch targets too
@@ -2417,7 +2437,13 @@ app.get('/api/agents/repos', async (req, res) => {
       }
     }
     // chats: where chats without a project run (#19), created on first use
-    res.json({ cwd, repos, home: os.homedir(), chats: ensureChatsDir() });
+    res.json({
+      cwd: scope || start.cwd,
+      repos,
+      home: os.homedir(),
+      homeAllowed: start.homeAllowed,
+      chats: ensureChatsDir(),
+    });
   } catch (error) {
     sendAgentError(res, error);
   }
@@ -2608,6 +2634,11 @@ const handoffResetRoute = (action, status = 200, limit = [handoffResetLimiter], 
 app.post(
   '/api/agents/panes/:paneId/handoff-reset',
   ...handoffResetRoute(handoffReset.start, 202, [handoffResetLimiter], handoffResetTriggerSchema)
+);
+// `orkumo clear`: the same job without the handoff steps, `/clear` (omp `/new`) in the same pane
+app.post(
+  '/api/agents/panes/:paneId/clear',
+  ...handoffResetRoute((paneId) => handoffReset.start(paneId, { clear: true }), 202)
 );
 // the UI polls this every 2 s while a job runs: not on the budget of the CLI's agent calls
 app.get('/api/agents/panes/:paneId/handoff-reset', ...handoffResetRoute(handoffReset.get, 200, []));
@@ -2928,11 +2959,25 @@ app.post('/api/orchestrator/reports', agentLimiter, sameSiteOnly, async (req, re
   const { report } = parsed;
   try {
     const { sessions, agents } = await reportAgents();
-    const auth = orchestratorReports.authorizeReporter(
+    const auth = await orchestratorReports.authorizeReporter(
       report.orchestrator.id,
       report.orchestrator.agentId,
       sessions,
-      settingsService.getAgentViewSettings()
+      settingsService.getAgentViewSettings(),
+      async (session) => {
+        const hash =
+          session.kind === 'background'
+            ? jobTokenHash(session.respawnFlags)
+            : session.paneId && paneTokenHash(session.paneId);
+        if (hash) return tokenMatches(req.get(TOKEN_HEADER), hash);
+        // started outside Orkumo or before the tokens: the process that calls must be part of it
+        if (!remoteAccess.isLocalRequest(req)) return false;
+        if (!(await requestComesFrom(req.socket, session, sessions))) return false;
+        // the cached list may name a process id that has gone to another agent since
+        const fresh = await agentService.listSessions({ all: true });
+        const now = fresh.find((s) => s.id === session.id && s.pid === session.pid);
+        return !!now && requestComesFrom(req.socket, now, fresh);
+      }
     );
     if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
     const { change } = reportStore.submit(report, {
@@ -5051,6 +5096,14 @@ wss.on('connection', (ws, req) => {
   }
 
   const startPty = () => {
+    // The pane lost its socket and comes back by itself: a stop it did not hear of holds, only the
+    // user's Reattach starts the agent again
+    const paneId = url.searchParams.get('reconnect') === '1' && paneIdOf(sessionId);
+    if (paneId && isPaneEnded(paneId)) {
+      ws.send(JSON.stringify({ type: 'exit', exitCode: null, signal: null, stopped: true }));
+      ws.close();
+      return;
+    }
     // Agent panes (`agent-<pane>-<ts>`) outlive their socket, except `claude attach`: detaching
     // that one is ending it, the background job keeps running on its own
     const detachOnClose =
@@ -5086,11 +5139,19 @@ ptyEvents.on('data', ({ sessionId, data }) => {
 });
 
 // Handle PTY exit events (local mode only)
-ptyEvents.on('exit', ({ sessionId, exitCode, signal }) => {
+ptyEvents.on('exit', ({ sessionId, exitCode, signal, stopped = false }) => {
   console.log(`[PTY] Session ${sessionId} exited with code=${exitCode}, signal=${signal}`);
   for (const [ws, wsSessionId] of wsSessionMap) {
     if (wsSessionId === sessionId && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'exit', exitCode, signal }));
+      // `stopped`: ended on purpose, the pane offers Reattach instead of starting the agent again
+      ws.send(
+        JSON.stringify({
+          type: 'exit',
+          exitCode,
+          signal,
+          stopped: stopped || isPaneEnded(paneIdOf(sessionId)),
+        })
+      );
     }
   }
 });
@@ -5210,6 +5271,8 @@ process.on('exit', chatService.stopAllChats);
 
 // Handle uncaught exceptions and rejections
 process.on('uncaughtException', (error) => {
+  // a module's own timer or event threw: the agents and the other modules keep running
+  if (moduleHost.noteCrash(error)) return;
   console.error('[Server] Uncaught exception:', error);
   cleanup();
 });

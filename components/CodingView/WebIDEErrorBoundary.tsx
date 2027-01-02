@@ -56,9 +56,7 @@ export class WebIDEErrorBoundary extends Component<Props, State> {
         <div className="h-full flex items-center justify-center bg-gray-900">
           <div className="text-center max-w-md px-4">
             <AlertTriangle className="w-16 h-16 mx-auto mb-4 text-red-500" />
-            <h2 className="text-xl font-semibold text-white mb-2">
-              Web IDE Crashed
-            </h2>
+            <h2 className="text-xl font-semibold text-white mb-2">The editor stopped</h2>
             <p className="text-sm text-gray-400 mb-4">
               {this.state.error?.message || 'An unexpected error occurred'}
             </p>

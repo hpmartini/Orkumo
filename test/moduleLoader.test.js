@@ -43,12 +43,60 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
+/** What the host says about the next uncaught error, asked in its handler like server/index.js */
+const crashOf = async (cause) => {
+  const noted = new Promise((resolve) => {
+    const before = process.listeners('uncaughtException');
+    process.removeAllListeners('uncaughtException');
+    process.once('uncaughtException', (error) => {
+      before.forEach((listener) => process.on('uncaughtException', listener));
+      resolve(host.noteCrash(error));
+    });
+  });
+  await cause();
+  return noted;
+};
+
 describe('moduleLoader', () => {
   it('without a modules directory: empty list, no routes', async () => {
     const { loaded, get } = await start(path.join(os.tmpdir(), 'orkumo-does-not-exist'));
     expect(loaded).toEqual([]);
     expect(await (await get('/')).json()).toEqual([]);
     expect((await get('/premium-placeholder')).status).toBe(404);
+  });
+
+  it('an error a module timer throws is pinned on that module; the others and the host run on', async () => {
+    const { get } = await start(fixture('absturz'));
+    expect(await crashOf(() => get('/ticker/boom'))).toBe('ticker');
+    expect(await (await get('/ruhig/ping')).json()).toEqual({ ok: true });
+    const rows = await (await get('/_status')).json();
+    expect(rows.find((r) => r.id === 'ticker')).toMatchObject({
+      status: 'error',
+      error: 'ticker timer failed',
+    });
+    expect(rows.find((r) => r.id === 'ruhig')).toMatchObject({ status: 'loaded' });
+    expect(host.noteCrash(new Error('host error'))).toBeNull();
+    expect(host.noteCrash('no error object')).toBeNull();
+  });
+
+  it.each([
+    ['boom-text', 'plain text'],
+    ['boom-bare', /without a message/],
+    ['boom-socket', /ECONNREFUSED/],
+  ])('an error without a line of the module is pinned on it too (%s)', async (route, text) => {
+    const { get } = await start(fixture('absturz'));
+    expect(await crashOf(() => get(`/ticker/${route}`))).toBe('ticker');
+    const rows = await (await get('/_status')).json();
+    expect(rows.find((r) => r.id === 'ticker')).toMatchObject({
+      status: 'error',
+      error: expect.stringMatching(text),
+    });
+    expect(rows.find((r) => r.id === 'ruhig')).toMatchObject({ status: 'loaded' });
+  });
+
+  it('an error from a timer of a workflow callback is pinned on its module', async () => {
+    await start(fixture('absturz-workflow'));
+    expect(await crashOf(() => getProvider().annotate({}, null))).toBe('flow');
   });
 
   it('lists the placeholder and serves its route; broken modules are skipped', async () => {

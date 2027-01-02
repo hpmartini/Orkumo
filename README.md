@@ -6,7 +6,7 @@
 
 ## 🚀 Features
 
-- **Overview**: agent situation (needs input, cache expiring, compaction needed), usage card, system health with top processes.
+- **Overview**: agent situation (needs input, cache expiring, compaction needed), recent sessions, usage card, tool versions.
 - **Usage** (`/usage`): tokens per day, model and provider (Claude Code, Codex accounts via `DEVORBIT_CODEX_HOMES`, MiniMax) and plan limits from local logs.
 - **Integrated Terminal**: Full-featured web-based terminal emulator for interacting with your services.
 - **IDE Integration**: Seamlessly open projects in VS Code, Cursor, WebStorm, and other IDEs.

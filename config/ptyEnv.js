@@ -39,6 +39,7 @@ const DROP = new Set([
   'CLAUDE_CODE_CHILD_SESSION',
   // an agent pane gets its own (ptyService.js); the launcher's names another pane
   'ORKUMO_PANE_ID',
+  'ORKUMO_SESSION_TOKEN',
   // the app's data folder: a dev server started in a pane would write its port into our orkumo.json
   'DEVORBIT_DATA_PATH',
 ]);

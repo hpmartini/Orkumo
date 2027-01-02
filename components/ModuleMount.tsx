@@ -71,6 +71,8 @@ interface MountHandle {
 }
 
 type MountStatus = { phase: 'loading' } | { phase: 'ready' } | { phase: 'failed'; reason: string };
+/** How long a module view may be empty after an error before it counts as stopped */
+const EMPTY_MS = 300;
 const LOADING: MountStatus = { phase: 'loading' };
 
 const urls: ModuleHost['urls'] = {
@@ -201,7 +203,34 @@ export function ModuleMount({
     };
   }, [id, gen, attempt]);
 
-  const covered = showStatus && status.phase !== 'ready';
+  // A module brings its own React: an error while it renders empties its div and is reported to the
+  // window, no boundary of ours sees it. A view that stays empty after such an error stopped.
+  const ready = status.phase === 'ready';
+  useEffect(() => {
+    const el = ref.current;
+    if (!showStatus || !ready || !el) return;
+    let reason = '';
+    let timer = 0;
+    const check = () => {
+      window.clearTimeout(timer);
+      if (!reason || el.childNodes.length > 0) return;
+      timer = window.setTimeout(() => setStatus({ phase: 'failed', reason }), EMPTY_MS);
+    };
+    const onError = (event: Event & { message?: string; error?: unknown }) => {
+      reason = event.message || String(event.error);
+      check();
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(el, { childList: true });
+    window.addEventListener('error', onError);
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+      window.removeEventListener('error', onError);
+    };
+  }, [showStatus, ready]);
+
+  const covered = showStatus && !ready;
   return (
     <>
       {covered && (
@@ -211,7 +240,7 @@ export function ModuleMount({
           {status.phase === 'failed' ? (
             <>
               <div role="alert" className="max-w-prose text-center">
-                <p className="text-red-300">This view could not be loaded.</p>
+                <p className="text-red-300">This view could not be shown.</p>
                 <p className="mt-1 break-words">{status.reason}</p>
               </div>
               <button

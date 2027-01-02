@@ -1,0 +1,12 @@
+ERHALTEN  Entwurf im Startdialog nach Escape: „angefangener Auftrag“
+ERHALTEN  Tab eines neuen Chats bleibt: 0 von 106 Proben ohne Fenster
+ERHALTEN  Chat-Entwurf nach Neuladen direkt nach dem Start: „noch nicht gesendet“
+ERHALTEN  Chat-Entwurf, Auswahl und Fenster über alle Ansichten: „noch nicht gesendet“, Auswahl ab 5, nicht neu aufgebaut (9 Ansichten)
+ERHALTEN  Einstellung „Gruppieren“ nach Neuladen: Directory
+ERHALTEN  Offene Tabs nach Neuladen: 1 offen
+ERHALTEN  Nichts springt im Leerlauf (30 s): Layoutverschiebung 0.0000, 0 Bewegungen, 0 Neuaufbauten
+ERHALTEN  Nachricht nach /clear erscheint im Chat: nach 892 ms
+ERHALTEN  Entwurf in der Vorschau (Peek) nach Schließen: „halbe Antwort“
+ERHALTEN  Umbenennen kommt an: Name auf dem Server
+ERHALTEN  Stop beendet den Auftrag trotz offenem Tab: beendet und bleibt beendet
+SUMME 11 gemessen, 0 verloren

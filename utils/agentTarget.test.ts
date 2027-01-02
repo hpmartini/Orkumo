@@ -5,6 +5,8 @@ import {
   getAgentTarget,
   pinTarget,
   resetAgentTarget,
+  rowIdOn,
+  serverId,
   setAgentTarget,
   targetOf,
 } from './agentTarget';
@@ -57,5 +59,31 @@ describe('agentTarget', () => {
       `${API_BASE_URL}${PEER}/agents/chat/c1/stream`
     );
     expect(agentApiUrl('/agents/chat')).toBe(`${API_BASE_URL}/agents/chat`);
+  });
+
+  it('the same terminal id on two machines stays two sessions, each on its own instance (#364)', () => {
+    const here = rowIdOn('interactive-4711', '');
+    const there = rowIdOn('interactive-4711', PEER);
+    expect(here).toBe('interactive-4711');
+    expect(there).not.toBe(here);
+    for (const picked of ['', PEER]) {
+      resetAgentTarget(); // nothing pinned: also right after a reload
+      pinTarget(here, '');
+      setAgentTarget(picked);
+      expect(agentApiUrl(`/agents/${encodeURIComponent(here)}/stop`)).toBe(
+        `${API_BASE_URL}/agents/interactive-4711/stop`
+      );
+      expect(agentApiUrl(`/agents/${encodeURIComponent(there)}/logs?lines=6`)).toBe(
+        `${API_BASE_URL}${PEER}/agents/interactive-4711/logs?lines=6`
+      );
+      expect(agentWsUrl(there)).toMatch(new RegExp(`${PEER}/pty$`));
+      expect(agentWsUrl(here)).toMatch(/\/api\/pty$/);
+    }
+    expect(serverId(there)).toBe('interactive-4711');
+  });
+
+  it('random ids and pane ids are not touched', () => {
+    for (const id of ['a1b2c3d4', 'interactive-1798818096216', 'omp-01a2'])
+      expect(rowIdOn(id, PEER)).toBe(id);
   });
 });
