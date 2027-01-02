@@ -30,10 +30,13 @@ steps:
       - bunx tsc --noEmit
 
   - name: test
-    image: node:20-bookworm
+    # Node 22 wie in Electron 39; die Tests nutzen node:sqlite und Promise.withResolvers.
+    image: node:22-bookworm
     when:
       - status: [success, failure]
     commands:
+      # Werkzeuge, die auf dem Mac immer da sind: Statuszeile (jq), Server-Erkennung (lsof), Terminals (zsh).
+      - apt-get update -qq && apt-get install -y -qq jq lsof zsh >/dev/null
       - npm install -g bun@1.2.18
       - bun run test:run
       # Die Fälle aus #415 gezielt: bricht ab, wenn keiner läuft oder die kaputte Fixture nicht auffällt.
