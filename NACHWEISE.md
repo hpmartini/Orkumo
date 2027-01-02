@@ -4,6 +4,25 @@ Vertrag: `~/MAGOS/system/runs/handoff/auftraege-3112/orkumo-alle-funktionen.vert
 Basis: Orkumo `f74c26b4`, agents-ui `d611988`. Branch in beiden Repos: `feat/alle-funktionen`.
 Belege: `docs/nachweise/alle-funktionen/` (kurz `N/`). Befehle unter „Nachstellen“.
 
+## Folgeauftrag A-175, Schritt 1 (02.01.2027): fertig, PR 430 kann damit gemergt werden
+
+Ein Orchestrator ohne Sitzungs-Token (in einem Terminal mit `claude --bg` gestartet oder älter als das Update) berichtet ohne
+Handarbeit. Der Server fragt das Betriebssystem, welcher Prozess am anderen Ende der lokalen Verbindung sitzt, und prüft
+dessen Abstammung: Der nächste Agent darüber muss die genannte Sitzung sein. Anders als in der Idee wird dabei gar kein
+Geheimnis herausgegeben, also kann auch keines liegen bleiben (`server/services/callerProcess.js`). Hat eine Sitzung ein
+Token, gilt weiter nur das Token.
+
+| Beleg                                                                                                                                                                          | Ergebnis                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| [Lauf mit echtem Claude und Oh My Pi](docs/nachweise/alle-funktionen/336-neu.txt), gebaute App, vor und nach einem Neustart, `rolle-extern` = `claude --bg` aus einem Terminal | 31 von 31: eigener Bericht geht, fremder Prozess ohne und mit falschem Geheimnis bekommt 403                                              |
+| `test/callerProcess.test.js` mit echten Prozessen                                                                                                                              | abgelehnt: andere Sitzung, fremder Benutzer, Agent innerhalb der Sitzung, doppelt gelistete Sitzung oder Prozessnummer                    |
+| derselbe Weg unter Linux (Container `node:22-bookworm`, als root und als Benutzer)                                                                                             | eigener Prozess ja, verschachtelter Agent nein, fremder Prozess nein                                                                      |
+| `bun run test:run`, `npx tsc --noEmit`, `bun run lint`                                                                                                                         | 2385 bestanden; 3 Tests überschritten bei einer Systemlast von 350 das Zeitlimit von 5 s, einzeln danach grün. Typen und Lint ohne Fehler |
+
+Grenze: Wer als derselbe Benutzer Befehle **in** der Sitzung ausführen kann, berichtet in ihrem Namen. Das ist gewollt, denn das ist die Sitzung.
+
+## A-164
+
 AC-1 blockiert: wartet auf Hape (GO in den Workflows, Tailscale-Einrichtung; für Cloud-Sitzungen: Zugang oder Schlüssel fehlt)
 
 AC-2 blockiert: wartet auf Hape (#363, Frage E-492)
@@ -101,6 +120,5 @@ MODULES=/tmp/claude/module bash scripts/review/funktionen-lauf.sh $APP scripts/r
 Reihenfolge: zuerst 1. Danach in Orkumo den Pin auf diesen Merge heben (`package.json`, `bun install`) und 2 bis 4 auf einmal
 übernehmen, damit nur eine Version entsteht.
 
-Nach dem Update einmal nötig: Orchestratoren, die vor dieser Version gestartet wurden oder außerhalb von Orkumo laufen,
-haben kein Sitzungs-Token. Ihre Statusberichte werden mit 403 und einem Hinweis abgelehnt, bis Orkumo sie neu startet oder
-wieder aufnimmt (#336). Ob das so bleibt, entscheidet Hape (E-497).
+Nach dem Update ist nichts von Hand nötig: Auch Orchestratoren von vor dieser Version oder von außerhalb von Orkumo
+berichten sofort (#336, E-497, siehe „Folgeauftrag A-175“).

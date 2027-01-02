@@ -35,7 +35,7 @@ export function newDecisionIds(prev, next) {
  * id (AC-3). `senderRef` is the session the CLI runs in (row id, transcript uuid or pane id).
  * `provesIt(session)`: false when the caller lacks the token that session was started with (#336).
  */
-export function authorizeReporter(
+export async function authorizeReporter(
   orchestratorId,
   senderRef,
   sessions,
@@ -47,11 +47,11 @@ export function authorizeReporter(
   const session = findSessionByRef(sessions, senderRef);
   if (!session || !isOrchestratorSession(session, settings.orchestrators))
     return { ok: false, status: 403, error: 'Only an orchestrator session may report' };
-  if (!provesIt(session))
+  if (!(await provesIt(session)))
     return {
       ok: false,
       status: 403,
-      error: `The session token does not match ${session.name || session.id}: run \`orkumo report\` inside that session. A session started without a token (outside Orkumo or before this version) gets one when Orkumo starts or resumes it`,
+      error: `This is not ${session.name || session.id}: a report has to come from inside the session it names. Run \`orkumo report\` there`,
     };
   const own = sessionRole(session, settings.orchestratorRoles) ?? session.id;
   if (orchestratorId !== own)

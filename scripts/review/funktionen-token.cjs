@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Check of #336 in a packaged app with the real claude and omp (funktionen-lauf.sh, CLI=echt, PHASES="1 2"):
 // each orchestrator runs `orkumo report` in its own shell, in a pane and as a background job, also after the
-// app restarted and after a resume; the same report with a valid id but without the token gets 403.
+// app restarted and after a resume; the same report with a valid id but without the token gets 403. So does one
+// for a job started with `claude --bg` in a terminal, which has no token: the process that calls proves it.
 // Usage: PHASE=<1|2> node scripts/review/funktionen-token.cjs <cdpPort> <fixture> <out>
 const { spawnSync } = require('child_process');
 const fs = require('fs');
@@ -128,6 +129,21 @@ const outside = (agent, role, token) => {
     if (started.status) throw new Error(started.stderr);
     const { id } = JSON.parse(started.stdout);
     const job = await settled((a) => a.id === id);
+    // started in a terminal, without Orkumo: it never gets a token
+    const before = new Set((await agents()).map((a) => a.id));
+    const bg = spawnSync(path.join(FX, 'bin/claude'), ['--bg', 'Orchestrator aus dem Terminal'], {
+      cwd: path.join(FX, 'proj2'),
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        HOME: path.join(FX, 'home'),
+        CLAUDE_CONFIG_DIR: path.join(FX, 'claude'),
+        ANTHROPIC_BASE_URL: `http://127.0.0.1:${process.env.MODELL_PORT}`,
+        ANTHROPIC_API_KEY: 'stub',
+      },
+    });
+    if (bg.status) throw new Error(bg.stderr || bg.stdout);
+    const extern = await settled((a) => !before.has(a.id) && a.kind === 'background' && a.pid);
     await page.getByRole('button', { name: /^More: new agent/ }).click();
     await page.getByRole('menuitem', { name: /chat/i }).first().click();
     const dialog = page.getByRole('dialog', { name: 'New chat' });
@@ -138,6 +154,7 @@ const outside = (agent, role, token) => {
       { role: 'rolle-omp', find: { paneId: omp.paneId }, ref: omp.sessionId },
       { role: 'rolle-pane', find: { paneId }, ref: pane.sessionId },
       { role: 'rolle-job', find: { id }, ref: job.id },
+      { role: 'rolle-extern', find: { id: extern.id }, ref: extern.id },
     ];
     const settings = await api('GET', '/settings/agent-view');
     delete settings.version;
@@ -168,7 +185,12 @@ const outside = (agent, role, token) => {
       const row = async () =>
         (await api('GET', '/agents')).sessions?.find((s) => s.id === agent.id);
       const before = used(await row());
-      const old = JSON.parse(fs.readFileSync(before, 'utf8')).env.ORKUMO_SESSION_TOKEN;
+      const old = before && JSON.parse(fs.readFileSync(before, 'utf8')).env.ORKUMO_SESSION_TOKEN;
+      check(
+        `${role}: ${old ? 'mit' : 'ohne'} Geheimnis gestartet`,
+        !old === (role === 'rolle-extern'),
+        {}
+      );
       // only the owner may restart an orchestrator: from the app's own window
       const status = await page.evaluate(async (url) => {
         const res = await fetch(url, { method: 'POST' });
@@ -186,6 +208,7 @@ const outside = (agent, role, token) => {
         neuesGeheimnis: used(await row()) !== before,
       });
       await settled(is);
+      if (!old) continue;
       const stale = outside(again, role, old);
       check(
         `${role}: das alte Geheimnis gilt nicht mehr`,

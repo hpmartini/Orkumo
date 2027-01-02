@@ -317,7 +317,7 @@ describe('instruct (AC-15)', () => {
     for (const token of [undefined, 'geraten']) {
       const run = report(body, 'aaaa1111', token);
       expect(run.status).not.toBe(0);
-      expect(run.stderr).toMatch(/403.*session token does not match/);
+      expect(run.stderr).toMatch(/403.*has to come from inside the session/);
     }
     const ids = async () => (await stored()).reports.map((r) => r.report.orchestrator.id);
     expect(await ids()).not.toContain('lotse');
@@ -325,7 +325,7 @@ describe('instruct (AC-15)', () => {
     expect(await ids()).toContain('lotse');
   });
 
-  it('a session that has no readable token cannot prove itself and is refused (#336)', async () => {
+  it('a foreign process cannot report for a session without a readable token (#336)', async () => {
     for (const [session, role] of [
       ['sess-alt', 'alt'],
       ['cccc3333', 'verwaist'],
@@ -333,10 +333,49 @@ describe('instruct (AC-15)', () => {
       for (const token of [undefined, 'geraten']) {
         const run = report({ ...example, orchestrator: { id: role } }, session, token);
         expect(run.status).not.toBe(0);
-        expect(run.stderr).toMatch(/403.*gets one when Orkumo starts or resumes it/);
+        expect(run.stderr).toMatch(/403.*has to come from inside the session/);
       }
     const ids = (await stored()).reports.map((r) => r.report.orchestrator.id);
     expect(ids).not.toContain('alt');
     expect(ids).not.toContain('verwaist');
   });
+
+  it('the same session reports from inside itself, with nothing set up (#336)', async () => {
+    // named like the CLI, run by node: an agent started in a terminal, its tool runs `orkumo report`
+    const agent = path.join(tmp, 'claude.cjs');
+    const file = path.join(tmp, 'bericht.json');
+    fs.writeFileSync(file, JSON.stringify({ ...example, orchestrator: { id: 'alt' } }));
+    fs.writeFileSync(
+      agent,
+      `process.stdin.once('data', () => {
+  const run = require('child_process').spawnSync('/bin/sh', ['-c', process.argv[2]], { encoding: 'utf8' });
+  process.stdout.write(run.stdout + run.stderr);
+  process.exit(0);
+});`
+    );
+    const session = spawn(
+      process.execPath,
+      [agent, `"${process.execPath}" "${CLI}" report "${file}"`],
+      {
+        env: {
+          PATH: process.env.PATH,
+          HOME: home,
+          ORKUMO_API_URL: api,
+          ORKUMO_AGENT_ID: 'sess-alt',
+        },
+      }
+    );
+    let said = '';
+    session.stdout.on('data', (data) => (said += data));
+    const before = JSON.parse(fs.readFileSync(listing, 'utf8'));
+    list(before.map((s) => (s.sessionId === 'sess-alt' ? { ...s, pid: session.pid } : s)));
+    await expect
+      .poll(async () => JSON.stringify(await (await fetch(`${api}/agents`)).json()), {
+        timeout: 20_000,
+      })
+      .toContain(`"pid":${session.pid}`);
+    session.stdin.write('los\n');
+    await new Promise((resolve) => session.once('exit', resolve));
+    expect(said).toMatch(/Report stored for alt/);
+  }, 40_000);
 });

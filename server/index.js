@@ -68,6 +68,7 @@ import {
 import { paneIdOf } from '../config/ptyEnv.js';
 import { isPaneEnded } from './services/paneResume.js';
 import { TOKEN_HEADER, jobTokenHash, tokenMatches } from './services/sessionToken.js';
+import { requestComesFrom } from './services/callerProcess.js';
 import * as orchestrator from './services/orchestratorService.js';
 import * as orchestratorReports from './services/orchestratorReports.js';
 import { parseReport } from './services/orchestratorReport.js';
@@ -2958,7 +2959,7 @@ app.post('/api/orchestrator/reports', agentLimiter, sameSiteOnly, async (req, re
   const { report } = parsed;
   try {
     const { sessions, agents } = await reportAgents();
-    const auth = orchestratorReports.authorizeReporter(
+    const auth = await orchestratorReports.authorizeReporter(
       report.orchestrator.id,
       report.orchestrator.agentId,
       sessions,
@@ -2968,7 +2969,9 @@ app.post('/api/orchestrator/reports', agentLimiter, sameSiteOnly, async (req, re
           session.kind === 'background'
             ? jobTokenHash(session.respawnFlags)
             : session.paneId && paneTokenHash(session.paneId);
-        return tokenMatches(req.get(TOKEN_HEADER), hash);
+        if (hash) return tokenMatches(req.get(TOKEN_HEADER), hash);
+        // started outside Orkumo or before the tokens: the process that calls must be part of it
+        return remoteAccess.isLocalRequest(req) && requestComesFrom(req.socket, session, sessions);
       }
     );
     if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
